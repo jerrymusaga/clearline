@@ -171,8 +171,12 @@ abstract contract ReactiveSim is Test {
         if (used > maxReactGas) maxReactGas = used;
         reactions++;
         vm.chainId(prev);
+        _collectCallbacks();
+    }
 
-        // Collect the callback requests the hub just made (logged by the system contract).
+    /// @notice Queue the callback requests the hub just made (logged by the system contract).
+    ///         Called after every react(), and by tests after an owner call that requests one.
+    function _collectCallbacks() internal {
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 i; i < logs.length; ++i) {
             if (logs[i].emitter != SYSTEM || logs[i].topics[0] != MockSystemContract.CallbackRequest.selector)

@@ -157,6 +157,20 @@ contract ClearlineUnitTest is ReactiveSim {
         hub.setCronTopic(cron1);
     }
 
+    function test_hub_withdrawReact_ownerOnly() public {
+        vm.chainId(LASNA);
+        address payable owner = payable(makeAddr("new owner"));
+        hub.transferOwnership(owner);
+        uint256 before = address(hub).balance;
+        vm.prank(owner);
+        hub.withdrawReact(1 ether);
+        assertEq(owner.balance, 1 ether);
+        assertEq(address(hub).balance, before - 1 ether);
+
+        vm.expectRevert();
+        hub.withdrawReact(1 ether); // this test contract is no longer the owner
+    }
+
     function test_hub_kickRejectsHealthyKeys() public {
         vm.chainId(LASNA);
         vm.expectRevert(abi.encodeWithSelector(ClearlineHub.NotStuck.selector, bytes32(uint256(7))));

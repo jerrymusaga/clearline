@@ -15,6 +15,10 @@ interface IClearlineSpoke {
     /// @notice The order expired on the destination; the escrow went back to the sender.
     event Refunded(bytes32 indexed orderId, address indexed sender, uint256 amount);
 
+    /// @notice The hub asked to settle an order this spoke holds no open escrow for. On a healthy
+    ///         chain that cannot happen; it is what a reorganized origin deposit looks like.
+    event SettleRejected(bytes32 indexed orderId);
+
     // ----------------------------------------------------------- destination side
     /// @notice The recipient was paid `amountOut`.
     event Delivered(bytes32 indexed orderId, address indexed recipient, uint256 amountOut);
@@ -47,6 +51,9 @@ interface IClearlineSpoke {
     function settle(address rvm, bytes32 orderId) external;
     /// @notice Origin: the order expired on the destination; return the escrow to the sender.
     function refund(address rvm, bytes32 orderId) external;
+    /// @notice Set the fee for orders from this chain to `dstChainId`. The hub quotes it from the
+    ///         pool's inventory on every chain; `epoch` orders the quotes so a late one is ignored.
+    function setRouteFee(address rvm, uint256 dstChainId, uint16 feeBps, uint64 epoch) external;
     /// @notice Pay an approved LP withdrawal from this spoke's liquidity.
     function payLp(address rvm, address lp, uint256 requestId, uint256 amount) external;
     /// @notice Cancel an LP withdrawal that is still unpaid (user payouts took the liquidity).

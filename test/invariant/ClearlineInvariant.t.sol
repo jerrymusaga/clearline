@@ -18,6 +18,9 @@ contract ClearlineHandler is ReactiveSim {
         _deploy();
         users = [makeAddr("u0"), makeAddr("u1"), makeAddr("u2")];
         lps = [makeAddr("lp0"), makeAddr("lp1")];
+        // Inventory pricing on, so the campaign also covers requotes and their callbacks.
+        vm.chainId(LASNA);
+        hub.setFeeSchedule([uint16(1), 5, 10, 20, 40]);
         _deposit(BASE, lps[0], 2000e6);
         _deposit(UNI, lps[0], 500e6);
         minted = 2500e6;

@@ -678,7 +678,7 @@ contract ClearlineE2ETest is ReactiveSim {
 
         assertEq(usdcBase.allowance(dave, address(spokeBase)), 0);
         vm.prank(dave);
-        bytes32 id = spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, permit);
+        bytes32 id = spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, 0, permit);
         _pump();
 
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6));
@@ -699,7 +699,7 @@ contract ClearlineE2ETest is ReactiveSim {
         usdcBase.permit(dave, address(spokeBase), 100e6, deadline, permit.v, permit.r, permit.s);
 
         vm.prank(dave);
-        bytes32 id = spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, permit);
+        bytes32 id = spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, 0, permit);
         _pump();
         assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
     }
@@ -715,7 +715,7 @@ contract ClearlineE2ETest is ReactiveSim {
 
         vm.prank(dave);
         vm.expectRevert();
-        spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, permit);
+        spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, 0, permit);
     }
 
     // =====================================================================================
@@ -724,18 +724,23 @@ contract ClearlineE2ETest is ReactiveSim {
 
     /// @dev What a reorg looks like from the hub: an OrderOpened log was reported, the payout
     ///      went out, and the escrow it should settle against does not exist on the origin.
-    function _reportPhantomOrder(uint256 amount) internal returns (bytes32 id) {
-        OrderLib.Order memory order = OrderLib.Order({
-            originChainId: BASE,
-            originSpoke: address(spokeBase),
-            dstChainId: UNI,
-            nonce: 777,
-            sender: alice,
-            recipient: bob,
-            amount: amount,
-            amountOut: _amountOut(amount),
-            fillDeadline: uint64(block.timestamp) + 1 days
-        });
+    function _reportPhantomOrder(uint256 amount) internal returns (bytes32) {
+        return _reportOrder(
+            OrderLib.Order({
+                originChainId: BASE,
+                originSpoke: address(spokeBase),
+                dstChainId: UNI,
+                nonce: 777,
+                sender: alice,
+                recipient: bob,
+                amount: amount,
+                amountOut: _amountOut(amount),
+                fillDeadline: uint64(block.timestamp) + 1 days
+            })
+        );
+    }
+
+    function _reportOrder(OrderLib.Order memory order) internal returns (bytes32 id) {
         id = OrderLib.id(order);
         IReactive.LogRecord memory rec;
         rec.chainId = BASE;
@@ -747,22 +752,17 @@ contract ClearlineE2ETest is ReactiveSim {
         _react(rec);
     }
 
-    function test_reorgedDeposit_isWrittenOff_andEveryLpSharesTheLoss() public {
+    function test_reorgedDeposit_isWrittenOffAtOnce_andEveryLpSharesTheLoss() public {
         _deposit(BASE, lp1, 600e6);
         _deposit(UNI, lp2, 400e6);
         _pump();
 
         bytes32 id = _reportPhantomOrder(100e6);
-        _pump();
+        _pump(); // paid on Unichain, settle rejected on Base, hub writes it off: no cron tick needed
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6), "paid within the instant budget");
-
-        _ticks(8, 20); // settle keeps failing on the origin: there is no escrow
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Stuck));
-        assertEq(hub.totalAssets(), 1000e6 + 100e6 - _amountOut(100e6), "still counts the missing escrow");
-
-        vm.chainId(LASNA);
-        hub.writeOff(id);
         assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.WrittenOff));
+        assertEq(hub.liveCount(), 0);
+
         uint256 loss = _amountOut(100e6);
         assertEq(hub.totalAssets(), 1000e6 - loss);
         // 60/40 pool: both LPs carry the loss in proportion, not just whoever leaves last.
@@ -770,6 +770,69 @@ contract ClearlineE2ETest is ReactiveSim {
         assertEq(hub.previewRedeem(hub.sharesOf(lp2)), 400e6 - (loss * 4) / 10);
         _assertSpokeSolvent(BASE);
         _assertSpokeSolvent(UNI);
+    }
+
+    function test_reorgedDeposit_haltsInstantDeliveryFromThatChainOnly() public {
+        _seed(1000e6, 1000e6);
+        _reportPhantomOrder(100e6);
+        _pump();
+        assertTrue(hub.instantHalted(BASE));
+        assertFalse(hub.instantHalted(UNI));
+
+        bytes32 fromBase = _open(BASE, alice, bob, 50e6, 600);
+        bytes32 fromUni = _open(UNI, alice, carol, 50e6, 600);
+        _pump();
+        assertEq(uint8(_stage(fromBase)), uint8(ClearlineHub.Stage.Delayed), "Base deposits now wait");
+        assertEq(uint8(_stage(fromUni)), uint8(ClearlineHub.Stage.Settled), "Unichain is unaffected");
+
+        _ticks(8, 10);
+        assertEq(
+            uint8(_stage(fromBase)), uint8(ClearlineHub.Stage.Settled), "still delivered, after the delay"
+        );
+
+        vm.chainId(LASNA);
+        hub.resumeInstant(BASE);
+        bytes32 again = _open(BASE, alice, bob, 50e6, 600);
+        _pump();
+        assertEq(uint8(_stage(again)), uint8(ClearlineHub.Stage.Settled));
+    }
+
+    function test_retrySettle_recoversADepositThatWasIncludedAgain() public {
+        _seed(1000e6, 1000e6);
+        // The hub is shown a deposit, pays it, and the origin has no such escrow.
+        uint64 deadline = uint64(block.timestamp) + 1 days;
+        OrderLib.Order memory order = OrderLib.Order({
+            originChainId: BASE,
+            originSpoke: address(spokeBase),
+            dstChainId: UNI,
+            nonce: spokeBase.nonce() + 1,
+            sender: alice,
+            recipient: bob,
+            amount: 100e6,
+            amountOut: _amountOut(100e6),
+            fillDeadline: deadline
+        });
+        bytes32 id = _reportOrder(order);
+        _pump();
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.WrittenOff));
+
+        // After the reorg the same transaction lands again and creates the same order.
+        vm.chainId(BASE);
+        usdcBase.mint(alice, 100e6);
+        vm.startPrank(alice);
+        usdcBase.approve(address(spokeBase), 100e6);
+        assertEq(spokeBase.open(UNI, bob, 100e6, deadline), id);
+        vm.stopPrank();
+        _pump();
+        assertEq(usdcUni.balanceOf(bob), _amountOut(100e6), "not paid a second time");
+
+        vm.chainId(LASNA);
+        hub.retrySettle(id);
+        _collectCallbacks();
+        _pump();
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(hub.totalAssets(), 2000e6 + 100e6 - _amountOut(100e6), "loss reversed, fee kept");
+        _assertHubMatchesSpokes();
     }
 
     function test_writeOff_onlyForOrdersStuckInSettlement() public {

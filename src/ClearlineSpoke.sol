@@ -47,6 +47,13 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         uint256 amount;
     }
 
+    /// @notice Fee for one outbound route, as last quoted by the hub.
+    struct RouteFee {
+        uint16 feeBps;
+        bool quoted;
+        uint64 epoch;
+    }
+
     struct Payout {
         bytes32 key;
         address to;
@@ -92,6 +99,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     mapping(bytes32 orderId => Escrow) public escrows;
     mapping(bytes32 key => PayoutStatus) public payoutStatus;
     mapping(address => uint256) public unclaimed;
+    mapping(uint256 dstChainId => RouteFee) public routeFees;
 
     Payout[] internal _queue;
     uint256 public queueHead;
@@ -106,6 +114,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     error FeeTooHigh(uint16 feeBps);
     error BadWindows(uint64 minWindow, uint64 maxWindow);
     error InvalidResolution(bytes32 orderId, EscrowStatus status);
+    error BelowMinimum(uint256 amountOut, uint256 minAmountOut);
 
     constructor(IERC20 token_, IPayable callbackProxy_, address hub_, uint16 feeBps_, address owner_)
         payable
@@ -130,7 +139,19 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         nonReentrant
         returns (bytes32 orderId)
     {
-        return _open(dstChainId, recipient, amount, fillDeadline);
+        return _open(dstChainId, recipient, amount, fillDeadline, 0);
+    }
+
+    /// @notice `open`, reverting unless at least `minAmountOut` will be delivered. The route fee
+    ///         follows the pool's inventory and can change between quoting and inclusion.
+    function openAtLeast(
+        uint256 dstChainId,
+        address recipient,
+        uint256 amount,
+        uint64 fillDeadline,
+        uint256 minAmountOut
+    ) external nonReentrant returns (bytes32 orderId) {
+        return _open(dstChainId, recipient, amount, fillDeadline, minAmountOut);
     }
 
     /// @notice `open` without a separate approval transaction, for tokens with EIP-2612 (USDC has it).
@@ -141,18 +162,22 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         address recipient,
         uint256 amount,
         uint64 fillDeadline,
+        uint256 minAmountOut,
         Permit calldata permit
     ) external nonReentrant returns (bytes32 orderId) {
         try IERC20Permit(address(token))
             .permit(msg.sender, address(this), amount, permit.deadline, permit.v, permit.r, permit.s) {}
             catch {}
-        return _open(dstChainId, recipient, amount, fillDeadline);
+        return _open(dstChainId, recipient, amount, fillDeadline, minAmountOut);
     }
 
-    function _open(uint256 dstChainId, address recipient, uint256 amount, uint64 fillDeadline)
-        internal
-        returns (bytes32 orderId)
-    {
+    function _open(
+        uint256 dstChainId,
+        address recipient,
+        uint256 amount,
+        uint64 fillDeadline,
+        uint256 minAmountOut
+    ) internal returns (bytes32 orderId) {
         if (paused) revert Paused();
         if (dstChainId == block.chainid || !isRoute[dstChainId]) revert UnsupportedRoute(dstChainId);
         if (recipient == address(0)) revert ZeroAddress();
@@ -161,8 +186,9 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         {
             revert BadDeadline(fillDeadline);
         }
-        uint256 amountOut = amount - (amount * feeBps) / 10_000;
+        uint256 amountOut = amount - (amount * feeFor(dstChainId)) / 10_000;
         if (amountOut == 0) revert AmountTooSmall(amount, minAmount);
+        if (amountOut < minAmountOut) revert BelowMinimum(amountOut, minAmountOut);
 
         token.safeTransferFrom(msg.sender, address(this), amount);
 
@@ -284,7 +310,12 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             emit Settled(orderId, e.amount);
             return;
         }
-        if (e.status != EscrowStatus.Open) revert InvalidResolution(orderId, e.status);
+        if (e.status != EscrowStatus.Open) {
+            // Nothing here to settle against. Tell the hub instead of reverting, so it can stop
+            // trusting unfinalized deposits from this chain right away.
+            emit SettleRejected(orderId);
+            return;
+        }
         e.status = EscrowStatus.Settled;
         escrowed -= e.amount;
         liquidity += e.amount;
@@ -308,6 +339,20 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             unclaimedTotal += e.amount;
         }
         emit Refunded(orderId, e.sender, e.amount);
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    /// @dev Emits nothing on purpose: the hub is subscribed to every event of this contract and
+    ///      pays for each reaction. The quote is recorded by the hub's RouteRepriced event.
+    function setRouteFee(address rvm, uint256 dstChainId, uint16 feeBps_, uint64 epoch)
+        external
+        onlyHub(rvm)
+    {
+        RouteFee storage r = routeFees[dstChainId];
+        if (epoch <= r.epoch) return;
+        r.feeBps = feeBps_ > MAX_FEE_BPS ? MAX_FEE_BPS : feeBps_;
+        r.quoted = true;
+        r.epoch = epoch;
     }
 
     /// @inheritdoc IClearlineSpoke
@@ -399,6 +444,18 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     // =====================================================================================
     //                                        Views
     // =====================================================================================
+
+    /// @notice Fee for an order to `dstChainId`: the hub's latest quote, or the base fee until it quotes.
+    function feeFor(uint256 dstChainId) public view returns (uint16) {
+        RouteFee storage r = routeFees[dstChainId];
+        return r.quoted ? r.feeBps : feeBps;
+    }
+
+    /// @notice What `amount` sent to `dstChainId` would deliver right now.
+    function quote(uint256 dstChainId, uint256 amount) external view returns (uint256 amountOut, uint16 bps) {
+        bps = feeFor(dstChainId);
+        amountOut = amount - (amount * bps) / 10_000;
+    }
 
     function lpKey(uint256 requestId) public pure returns (bytes32) {
         return keccak256(abi.encode("clearline.lp", requestId));

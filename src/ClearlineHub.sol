@@ -84,6 +84,14 @@ contract ClearlineHub is AbstractReactive, Ownable {
     uint64 public constant GAS_SETTLE = 800_000;
     uint64 public constant GAS_REFUND = 300_000;
     uint64 public constant GAS_PAY_LP = 800_000;
+    uint64 public constant GAS_SET_FEE = 200_000;
+
+    /// @notice A chain holding exactly its even share of the pool's free liquidity has ratio 10_000.
+    uint256 public constant BALANCED = 10_000;
+    /// @notice A route changes fee tier only once the ratio is this far past the boundary, so a
+    ///         pool sitting on a boundary does not pay for a callback on every order.
+    uint256 public constant TIER_HYSTERESIS = 500;
+    uint8 internal constant BASE_TIER = 1;
 
     /// @notice Live items serviced per cron tick; keeps a tick far below the 900k reactive gas cap.
     uint256 public constant MAX_SWEEP = 6;
@@ -106,6 +114,17 @@ contract ClearlineHub is AbstractReactive, Ownable {
     mapping(uint256 chainId => address spoke) public spokeOf;
     uint256[] public chains;
     mapping(uint256 dstChainId => Bucket) public budgets;
+    /// @notice Set when a deposit from this chain turned out not to exist after it was paid for.
+    ///         While set, every order from the chain waits `finalityDelay`.
+    mapping(uint256 originChainId => bool) public instantHalted;
+
+    /// @notice Fee in bps per tier, from "destination holds far more than its share" (cheapest)
+    ///         to "destination nearly empty" (dearest). Tier 1 is the balanced, base fee.
+    uint16[5] public feeSchedule;
+    bool public repricing;
+    uint64 public feeEpoch;
+    /// @dev Tier last quoted for origin -> destination, stored as tier + 1 (0 = never quoted).
+    mapping(uint256 originChainId => mapping(uint256 dstChainId => uint8)) internal _routeTier;
 
     // ---------------------------------------------------------------------- orders
     mapping(bytes32 orderId => Track) internal _tracks;
@@ -153,6 +172,12 @@ contract ClearlineHub is AbstractReactive, Ownable {
     event WithdrawalClosed(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, bool paid);
     event LpRequestStuck(bytes32 indexed key);
     event OrderWrittenOff(bytes32 indexed orderId, uint256 amount);
+    event InstantHalted(uint256 indexed originChainId, bytes32 indexed orderId);
+    event InstantResumed(uint256 indexed originChainId);
+    event FeeScheduleSet(uint16[5] feeBps);
+    event RouteRepriced(
+        uint256 indexed originChainId, uint256 indexed dstChainId, uint16 feeBps, uint256 dstRatio
+    );
 
     // ---------------------------------------------------------------------- errors
     error ZeroAddress();
@@ -160,6 +185,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
     error CronActive();
     error BadTiming();
     error NotStuck(bytes32 key);
+    error BadSchedule();
+    error WithdrawFailed();
 
     uint8 internal constant REJECT_MALFORMED = 1;
     uint8 internal constant REJECT_SHARES = 2;
@@ -198,6 +225,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
             _onExpired(chainId, key);
         } else if (topic0 == IClearlineSpoke.Settled.selector) {
             _onSettled(chainId, key);
+        } else if (topic0 == IClearlineSpoke.SettleRejected.selector) {
+            _onSettleRejected(chainId, key);
         } else if (topic0 == IClearlineSpoke.Refunded.selector) {
             _onRefunded(chainId, key);
         } else if (topic0 == IClearlineSpoke.LiquidityDeposited.selector) {
@@ -236,7 +265,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         committed[order.dstChainId] += order.amountOut;
         _addLive(orderId);
 
-        bool instant = _takeBudget(order.dstChainId, order.amountOut);
+        bool instant = !instantHalted[chainId] && _takeBudget(order.dstChainId, order.amountOut);
         t.instant = instant;
         emit OrderTracked(orderId, chainId, order.dstChainId, order.amountOut, instant);
 
@@ -247,6 +276,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
             _setStage(orderId, t, Stage.Delayed);
         }
         _ensureCron();
+        _reprice();
     }
 
     function _onDelivered(uint256 chainId, bytes32 orderId) internal {
@@ -282,6 +312,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         // e.g. when the recipient cannot receive). Until then, park it; the sweeper sends the refund.
         if (_pastDeadline(t)) _advance(orderId, t, Stage.Refunding);
         else _setStage(orderId, t, Stage.Refunding);
+        _reprice();
     }
 
     function _onSettled(uint256 chainId, bytes32 orderId) internal {
@@ -298,6 +329,26 @@ contract ClearlineHub is AbstractReactive, Ownable {
         if (!writtenOff) pendingCredit -= t.order.amount;
         _setStage(orderId, t, Stage.Settled);
         _removeLive(orderId);
+        _reprice();
+    }
+
+    /// @dev The origin holds no escrow for an order the destination already paid. The only way
+    ///      that happens is that the deposit this hub was shown no longer exists: the origin
+    ///      chain reorganized after the instant payout. Take the loss now, across all shares,
+    ///      and stop paying instantly for deposits from that chain until the owner has looked.
+    function _onSettleRejected(uint256 chainId, bytes32 orderId) internal {
+        Track storage t = _tracks[orderId];
+        if (t.order.originChainId != chainId) return;
+        if (t.stage != Stage.Settling && !(t.stage == Stage.Stuck && t.stuckFrom == Stage.Settling)) return;
+        uint256 amount = t.order.amount;
+        pendingCredit -= amount;
+        _setStage(orderId, t, Stage.WrittenOff);
+        _removeLive(orderId);
+        emit OrderWrittenOff(orderId, amount);
+        if (!instantHalted[chainId]) {
+            instantHalted[chainId] = true;
+            emit InstantHalted(chainId, orderId);
+        }
     }
 
     function _onRefunded(uint256 chainId, bytes32 orderId) internal {
@@ -320,6 +371,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         totalShares += shares;
         _creditInventory(chainId, amount);
         emit SharesMinted(lp, chainId, amount, shares);
+        _reprice();
     }
 
     function _onWithdrawalRequested(uint256 chainId, address lp, uint256 requestId, uint256 shares) internal {
@@ -356,6 +408,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
             chainId, abi.encodeCall(IClearlineSpoke.payLp, (address(0), lp, requestId, amount)), GAS_PAY_LP
         );
         _ensureCron();
+        _reprice();
     }
 
     function _onLpPaid(uint256 chainId, uint256 requestId) internal {
@@ -391,6 +444,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         totalShares += shares;
         _removeLive(key);
         emit WithdrawalClosed(r.lp, chainId, requestId, false);
+        _reprice();
     }
 
     // =====================================================================================
@@ -583,6 +637,60 @@ contract ClearlineHub is AbstractReactive, Ownable {
         return level > b.capacity ? b.capacity : level;
     }
 
+    /// @dev Requote every route whose destination moved to a different inventory tier. The hub
+    ///      is the only contract that knows each chain's free liquidity, so it is the only place
+    ///      a route can be priced by how scarce its destination is. Sending into a chain that is
+    ///      running low costs more; sending into one that holds more than its share costs less,
+    ///      which pays users to rebalance the pool.
+    function _reprice() internal {
+        if (!repricing) return;
+        uint256 n = chains.length;
+        uint256 total;
+        for (uint256 i; i < n; ++i) {
+            total += available(chains[i]);
+        }
+        if (total == 0) return;
+        for (uint256 i; i < n; ++i) {
+            uint256 dst = chains[i];
+            uint256 ratio = (available(dst) * n * BALANCED) / total;
+            for (uint256 j; j < n; ++j) {
+                if (j != i) _requote(chains[j], dst, ratio);
+            }
+        }
+    }
+
+    function _requote(uint256 origin, uint256 dst, uint256 ratio) internal {
+        uint8 stored = _routeTier[origin][dst];
+        uint8 current = stored == 0 ? BASE_TIER : stored - 1;
+        uint8 tier = _tierOf(ratio);
+        if (tier == current) return;
+        // Only move once the ratio is clearly inside the new tier.
+        if (tier > current) {
+            tier = _tierOf(ratio + TIER_HYSTERESIS);
+            if (tier <= current) return;
+        } else {
+            tier = _tierOf(ratio > TIER_HYSTERESIS ? ratio - TIER_HYSTERESIS : 0);
+            if (tier >= current) return;
+        }
+        _routeTier[origin][dst] = tier + 1;
+        uint16 fee = feeSchedule[tier];
+        emit RouteRepriced(origin, dst, fee, ratio);
+        _callback(
+            origin,
+            abi.encodeCall(IClearlineSpoke.setRouteFee, (address(0), dst, fee, ++feeEpoch)),
+            GAS_SET_FEE
+        );
+    }
+
+    /// @dev Tier 0: destination holds 1.5x its share or more. Tier 4: under a quarter of it.
+    function _tierOf(uint256 ratio) internal pure returns (uint8) {
+        if (ratio >= 15_000) return 0;
+        if (ratio >= 8000) return 1;
+        if (ratio >= 5000) return 2;
+        if (ratio >= 2500) return 3;
+        return 4;
+    }
+
     function _ensureCron() internal {
         if (cronActive) return;
         cronActive = true;
@@ -723,6 +831,41 @@ contract ClearlineHub is AbstractReactive, Ownable {
         emit OrderWrittenOff(orderId, amount);
     }
 
+    /// @notice Turn instant delivery back on for deposits from `originChainId` after a halt.
+    function resumeInstant(uint256 originChainId) external onlyOwner {
+        instantHalted[originChainId] = false;
+        emit InstantResumed(originChainId);
+    }
+
+    /// @notice Ask the origin once more to settle a written-off order. If the deposit was only
+    ///         delayed by the reorg and has been included again, the pool gets the escrow back.
+    function retrySettle(bytes32 orderId) external onlyOwner {
+        Track storage t = _tracks[orderId];
+        if (t.stage != Stage.WrittenOff) revert NotStuck(orderId);
+        _callback(
+            t.order.originChainId, abi.encodeCall(IClearlineSpoke.settle, (address(0), orderId)), GAS_SETTLE
+        );
+    }
+
+    /// @notice Turn on inventory pricing. `feeBps[1]` is the fee while a destination holds
+    ///         roughly its share; fees may not fall as the destination gets scarcer.
+    function setFeeSchedule(uint16[5] calldata feeBps) external onlyOwner {
+        for (uint256 i = 1; i < 5; ++i) {
+            if (feeBps[i] < feeBps[i - 1]) revert BadSchedule();
+        }
+        feeSchedule = feeBps;
+        repricing = true;
+        emit FeeScheduleSet(feeBps);
+        _reprice();
+    }
+
+    /// @notice Take back REACT the hub is not going to spend on reactions. The hub never holds
+    ///         user or LP tokens, so this is only ever its own running costs.
+    function withdrawReact(uint256 amount) external onlyOwner {
+        (bool ok,) = msg.sender.call{value: amount}("");
+        if (!ok) revert WithdrawFailed();
+    }
+
     /// @notice Settle any debt with the system contract. Anyone may restart the hub.
     function coverDebt() external {
         _coverDebt();
@@ -742,6 +885,12 @@ contract ClearlineHub is AbstractReactive, Ownable {
 
     function stageOf(bytes32 orderId) external view returns (Stage) {
         return _tracks[orderId].stage;
+    }
+
+    /// @notice Fee tier last quoted for orders from `originChainId` to `dstChainId` (1 = balanced).
+    function routeTier(uint256 originChainId, uint256 dstChainId) external view returns (uint8) {
+        uint8 stored = _routeTier[originChainId][dstChainId];
+        return stored == 0 ? BASE_TIER : stored - 1;
     }
 
     function liveCount() external view returns (uint256) {
