@@ -141,7 +141,7 @@ export type Entry = { chain: Chain; label: string; tx: Hex; block: number; ts: n
 
 /** Logical order of steps, to break ties between entries in the same second. */
 const HUB_RANK: Record<string, number> = {
-  Delayed: 1, Delivering: 2, Queued: 4, Expiring: 5, Settling: 8, Refunding: 8, Settled: 10, Refunded: 10, Stuck: 11,
+  Delayed: 1, Delivering: 2, Queued: 4, Expiring: 5, Settling: 8, Refunding: 8, Settled: 10, Refunded: 10, Stuck: 11, WrittenOff: 12,
 };
 
 const blockTs = new Map<string, number>();

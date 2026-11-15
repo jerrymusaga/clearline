@@ -25,7 +25,7 @@ const outDir = resolve(arg("out-dir", ROOT));
 const repoUrl = process.env.REPO_URL ?? "https://github.com/OWNER/clearline";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 51;
+const TEST_COUNT = 57;
 
 // ------------------------------------------------------------------------------ evidence
 

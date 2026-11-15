@@ -36,7 +36,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
         Refunding,
         Settled,
         Refunded,
-        Stuck
+        Stuck,
+        WrittenOff
     }
 
     struct Track {
@@ -151,6 +152,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
     );
     event WithdrawalClosed(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, bool paid);
     event LpRequestStuck(bytes32 indexed key);
+    event OrderWrittenOff(bytes32 indexed orderId, uint256 amount);
 
     // ---------------------------------------------------------------------- errors
     error ZeroAddress();
@@ -285,9 +287,15 @@ contract ClearlineHub is AbstractReactive, Ownable {
     function _onSettled(uint256 chainId, bytes32 orderId) internal {
         Track storage t = _tracks[orderId];
         if (t.order.originChainId != chainId) return;
-        if (t.stage != Stage.Settling && !(t.stage == Stage.Stuck && t.stuckFrom == Stage.Settling)) return;
+        bool writtenOff = t.stage == Stage.WrittenOff;
+        if (
+            t.stage != Stage.Settling && !(t.stage == Stage.Stuck && t.stuckFrom == Stage.Settling)
+                && !writtenOff
+        ) return;
         _creditInventory(chainId, t.order.amount);
-        pendingCredit -= t.order.amount;
+        // A written-off order already left pendingCredit; if its escrow turns up after all,
+        // the pool simply recovers it.
+        if (!writtenOff) pendingCredit -= t.order.amount;
         _setStage(orderId, t, Stage.Settled);
         _removeLive(orderId);
     }
@@ -699,6 +707,20 @@ contract ClearlineHub is AbstractReactive, Ownable {
         }
         _addLive(key);
         _ensureCron();
+    }
+
+    /// @notice Recognize the loss on an order that was paid on the destination but can never be
+    ///         settled, because its origin deposit was reorganized away. Until this is called the
+    ///         missing escrow still counts toward `totalAssets`, so the share price overstates
+    ///         the pool and the last LPs out would carry the whole loss. Writing it off spreads
+    ///         the loss across all shares. Only possible once settlement has run out of retries.
+    function writeOff(bytes32 orderId) external onlyOwner {
+        Track storage t = _tracks[orderId];
+        if (t.stage != Stage.Stuck || t.stuckFrom != Stage.Settling) revert NotStuck(orderId);
+        uint256 amount = t.order.amount;
+        pendingCredit -= amount;
+        _setStage(orderId, t, Stage.WrittenOff);
+        emit OrderWrittenOff(orderId, amount);
     }
 
     /// @notice Settle any debt with the system contract. Anyone may restart the hub.

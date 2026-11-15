@@ -56,6 +56,8 @@ whole bridge, and anyone can open a route with nothing but liquidity providers.
 - **Self-healing.** A cron subscription, active only while something is in flight, re-sends any callback
   that was not acknowledged, releases delayed orders, expires late ones and nudges queued payouts. Every
   callback is idempotent.
+- **One signature, one transaction.** `openWithPermit` takes an EIP-2612 signature, so bridging USDC
+  needs no separate approval.
 - **Liquidity providers.** LPs deposit on either chain and earn the fee (5 bps by default). Shares live on
   the hub, the only contract that sees the pool's inventory on both chains at once. Withdrawals are approved
   only against liquidity that is not promised to pending orders. Users always come first: an LP payout that
@@ -106,7 +108,7 @@ JUDGES.md                    generated: contracts, every flow with tx links, lat
 Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
 
 ```bash
-forge test                                   # 51 tests: e2e, unit, fuzz, invariants
+forge test                                   # 57 tests: e2e, unit, fuzz, invariants
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
 ```
 

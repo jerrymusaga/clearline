@@ -2,6 +2,7 @@
 pragma solidity ^0.8.29;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IERC20Permit} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Permit.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
@@ -53,6 +54,14 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         bool isLp;
         uint256 amount;
         uint256 requestId; // LP payouts only
+    }
+
+    /// @notice An EIP-2612 signature approving this spoke to pull the order amount.
+    struct Permit {
+        uint256 deadline;
+        uint8 v;
+        bytes32 r;
+        bytes32 s;
     }
 
     uint16 public constant MAX_FEE_BPS = 100; // 1%
@@ -119,6 +128,29 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     function open(uint256 dstChainId, address recipient, uint256 amount, uint64 fillDeadline)
         external
         nonReentrant
+        returns (bytes32 orderId)
+    {
+        return _open(dstChainId, recipient, amount, fillDeadline);
+    }
+
+    /// @notice `open` without a separate approval transaction, for tokens with EIP-2612 (USDC has it).
+    /// @dev A permit sits in the mempool where anyone can submit it first. The allowance exists
+    ///      either way, so a permit that fails is ignored and the transfer decides.
+    function openWithPermit(
+        uint256 dstChainId,
+        address recipient,
+        uint256 amount,
+        uint64 fillDeadline,
+        Permit calldata permit
+    ) external nonReentrant returns (bytes32 orderId) {
+        try IERC20Permit(address(token))
+            .permit(msg.sender, address(this), amount, permit.deadline, permit.v, permit.r, permit.s) {}
+            catch {}
+        return _open(dstChainId, recipient, amount, fillDeadline);
+    }
+
+    function _open(uint256 dstChainId, address recipient, uint256 amount, uint64 fillDeadline)
+        internal
         returns (bytes32 orderId)
     {
         if (paused) revert Paused();

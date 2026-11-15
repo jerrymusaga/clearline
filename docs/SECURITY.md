@@ -36,6 +36,17 @@ its own Fast Transfer Allowance; here the allowance is owned by LPs and enforced
 `finalityDelay` is a waiting policy, not a proof: the hub cannot observe a reorg. Its job is to move
 large orders to a point where a reorg is far less likely.
 
+### What happens when the loss is real
+
+If an instant payout's origin deposit is reorganized away, the settle callback on the origin has no
+escrow to release and fails until it runs out of retries. The order stops at `Stuck`. Until then the
+missing escrow still counts toward `totalAssets`, so the share price overstates the pool and whoever
+withdraws last would carry the entire loss. `writeOff(orderId)` removes it from the books, which spreads
+the loss across all shares in proportion. It is only callable for orders stuck in settlement, and if the
+escrow does settle later the pool recovers the amount. Tests:
+`test_reorgedDeposit_isWrittenOff_andEveryLpSharesTheLoss`,
+`test_writtenOffOrder_isRecoveredIfItsEscrowSettlesAfterAll`.
+
 ## What each owner can do
 
 **Spoke owner (per chain):** enable/disable routes, set the fee (capped at 1%), set fill-window bounds and
@@ -43,7 +54,8 @@ the minimum amount, pause new orders and deposits (in-flight orders still delive
 Cannot move escrow or liquidity. Cannot change the trusted hub or callback proxy (both immutable).
 
 **Hub owner:** register a spoke once per chain (cannot replace it), set budgets and timing, change the
-cron topic while idle, `kick` an order or LP payout that ran out of retries. Cannot call `react` (only the
+cron topic while idle, `kick` an order or LP payout that ran out of retries, `writeOff` an order whose
+settlement ran out of retries (this lowers the share price; it moves no tokens). Cannot call `react` (only the
 system contract can), so cannot invent orders. A malicious hub owner registering a fake "spoke" on a new
 chain still cannot get paid on Base or Unichain unless that spoke's owner has also enabled the fake
 chain as a route: both owners would have to collude.
@@ -56,6 +68,11 @@ Every callback on a spoke checks two things: the caller is this chain's Reactive
 any reactive contract on the network could drive it through the proxy. Tests:
 `test_forgedCallbacks_areRejected`, `test_reactIsOnlyCallableBySystem`,
 `test_hubIgnoresLogsFromUnknownContracts`, `test_hubRejectsOrderWhoseIdDoesNotMatch`.
+
+`openWithPermit` ignores a permit that fails, because anyone can submit a pending permit first; the
+token transfer that follows still requires the allowance. Tests:
+`test_openWithPermit_worksWhenThePermitWasSubmittedFirst`,
+`test_openWithPermit_badSignatureAndNoAllowance_reverts`.
 
 The destination recomputes the order id from the full order it is asked to pay, so the hub cannot pay a
 different amount or recipient than the one the user signed up for on the origin.

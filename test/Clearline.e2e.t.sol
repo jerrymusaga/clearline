@@ -647,4 +647,168 @@ contract ClearlineE2ETest is ReactiveSim {
         _assertHubMatchesSpokes();
         assertEq(hub.liveCount(), 0);
     }
+
+    // =====================================================================================
+    //                                       Permit
+    // =====================================================================================
+
+    bytes32 internal constant PERMIT_TYPEHASH =
+        keccak256("Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)");
+
+    function _signPermit(uint256 key, address spender, uint256 value, uint256 deadline)
+        internal
+        view
+        returns (ClearlineSpoke.Permit memory)
+    {
+        address owner = vm.addr(key);
+        bytes32 structHash =
+            keccak256(abi.encode(PERMIT_TYPEHASH, owner, spender, value, usdcBase.nonces(owner), deadline));
+        bytes32 digest = keccak256(abi.encodePacked("\x19\x01", usdcBase.DOMAIN_SEPARATOR(), structHash));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, digest);
+        return ClearlineSpoke.Permit({deadline: deadline, v: v, r: r, s: s});
+    }
+
+    function test_openWithPermit_needsNoApproval() public {
+        _seed(1000e6, 1000e6);
+        (address dave, uint256 daveKey) = makeAddrAndKey("dave");
+        vm.chainId(BASE);
+        usdcBase.mint(dave, 100e6);
+        ClearlineSpoke.Permit memory permit =
+            _signPermit(daveKey, address(spokeBase), 100e6, block.timestamp + 600);
+
+        assertEq(usdcBase.allowance(dave, address(spokeBase)), 0);
+        vm.prank(dave);
+        bytes32 id = spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, permit);
+        _pump();
+
+        assertEq(usdcUni.balanceOf(bob), _amountOut(100e6));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(usdcBase.allowance(dave, address(spokeBase)), 0, "allowance fully used");
+    }
+
+    function test_openWithPermit_worksWhenThePermitWasSubmittedFirst() public {
+        _seed(1000e6, 1000e6);
+        (address dave, uint256 daveKey) = makeAddrAndKey("dave");
+        vm.chainId(BASE);
+        usdcBase.mint(dave, 100e6);
+        uint256 deadline = block.timestamp + 600;
+        ClearlineSpoke.Permit memory permit = _signPermit(daveKey, address(spokeBase), 100e6, deadline);
+
+        // Someone copies the signature out of the mempool and submits it themselves.
+        vm.prank(carol);
+        usdcBase.permit(dave, address(spokeBase), 100e6, deadline, permit.v, permit.r, permit.s);
+
+        vm.prank(dave);
+        bytes32 id = spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, permit);
+        _pump();
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+    }
+
+    function test_openWithPermit_badSignatureAndNoAllowance_reverts() public {
+        _seed(1000e6, 1000e6);
+        (address dave,) = makeAddrAndKey("dave");
+        (, uint256 otherKey) = makeAddrAndKey("someone else");
+        vm.chainId(BASE);
+        usdcBase.mint(dave, 100e6);
+        ClearlineSpoke.Permit memory permit =
+            _signPermit(otherKey, address(spokeBase), 100e6, block.timestamp + 600);
+
+        vm.prank(dave);
+        vm.expectRevert();
+        spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, permit);
+    }
+
+    // =====================================================================================
+    //                              Reorganized origin deposit
+    // =====================================================================================
+
+    /// @dev What a reorg looks like from the hub: an OrderOpened log was reported, the payout
+    ///      went out, and the escrow it should settle against does not exist on the origin.
+    function _reportPhantomOrder(uint256 amount) internal returns (bytes32 id) {
+        OrderLib.Order memory order = OrderLib.Order({
+            originChainId: BASE,
+            originSpoke: address(spokeBase),
+            dstChainId: UNI,
+            nonce: 777,
+            sender: alice,
+            recipient: bob,
+            amount: amount,
+            amountOut: _amountOut(amount),
+            fillDeadline: uint64(block.timestamp) + 1 days
+        });
+        id = OrderLib.id(order);
+        IReactive.LogRecord memory rec;
+        rec.chainId = BASE;
+        rec.contractAddress = address(spokeBase);
+        rec.topic0 = uint256(IClearlineSpoke.OrderOpened.selector);
+        rec.topic1 = uint256(id);
+        rec.opCode = 2;
+        rec.data = abi.encode(order);
+        _react(rec);
+    }
+
+    function test_reorgedDeposit_isWrittenOff_andEveryLpSharesTheLoss() public {
+        _deposit(BASE, lp1, 600e6);
+        _deposit(UNI, lp2, 400e6);
+        _pump();
+
+        bytes32 id = _reportPhantomOrder(100e6);
+        _pump();
+        assertEq(usdcUni.balanceOf(bob), _amountOut(100e6), "paid within the instant budget");
+
+        _ticks(8, 20); // settle keeps failing on the origin: there is no escrow
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Stuck));
+        assertEq(hub.totalAssets(), 1000e6 + 100e6 - _amountOut(100e6), "still counts the missing escrow");
+
+        vm.chainId(LASNA);
+        hub.writeOff(id);
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.WrittenOff));
+        uint256 loss = _amountOut(100e6);
+        assertEq(hub.totalAssets(), 1000e6 - loss);
+        // 60/40 pool: both LPs carry the loss in proportion, not just whoever leaves last.
+        assertEq(hub.previewRedeem(hub.sharesOf(lp1)), 600e6 - (loss * 6) / 10);
+        assertEq(hub.previewRedeem(hub.sharesOf(lp2)), 400e6 - (loss * 4) / 10);
+        _assertSpokeSolvent(BASE);
+        _assertSpokeSolvent(UNI);
+    }
+
+    function test_writeOff_onlyForOrdersStuckInSettlement() public {
+        _seed(1000e6, 1000e6);
+        bytes32 id = _open(BASE, alice, bob, 100e6, 600);
+        _pump();
+        vm.chainId(LASNA);
+        vm.expectRevert(abi.encodeWithSelector(ClearlineHub.NotStuck.selector, id));
+        hub.writeOff(id);
+
+        vm.prank(alice);
+        vm.expectRevert();
+        hub.writeOff(id);
+    }
+
+    function test_writtenOffOrder_isRecoveredIfItsEscrowSettlesAfterAll() public {
+        _seed(1000e6, 1000e6);
+        bytes32 id = _open(BASE, alice, bob, 100e6, 1 days);
+        _relayLogs(); // hub sees the order
+        _relayCallbacks(); // destination pays
+        _relayLogs(); // hub sees Delivered and asks the origin to settle
+        dropNextCallbacks = 1000;
+        _ticks(8, 20);
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Stuck));
+
+        vm.chainId(LASNA);
+        hub.writeOff(id);
+        assertEq(hub.totalAssets(), 2000e6 - _amountOut(100e6));
+
+        dropNextCallbacks = 0;
+        vm.chainId(BASE);
+        assertTrue(
+            proxyBase.deliver(
+                address(spokeBase), 800_000, abi.encodeCall(IClearlineSpoke.settle, (address(hub), id))
+            )
+        );
+        _pump();
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(hub.totalAssets(), 2000e6 + 100e6 - _amountOut(100e6), "fee kept, nothing lost");
+        _assertHubMatchesSpokes();
+    }
 }

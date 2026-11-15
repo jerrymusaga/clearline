@@ -5,6 +5,7 @@ const ORDER =
 
 export const spokeAbi = parseAbi([
   "function open(uint256 dstChainId, address recipient, uint256 amount, uint64 fillDeadline) returns (bytes32)",
+  "function openWithPermit(uint256 dstChainId, address recipient, uint256 amount, uint64 fillDeadline, (uint256 deadline, uint8 v, bytes32 r, bytes32 s) permit) returns (bytes32)",
   "function depositLiquidity(uint256 amount)",
   "function requestWithdrawal(uint256 shares) returns (uint256)",
   "function drainQueue(uint256 maxItems)",
@@ -75,6 +76,7 @@ export const proxyAbi = parseAbi([
 /** Hub stages, in ClearlineHub.Stage order. */
 export const STAGES = [
   "None", "Delayed", "Delivering", "Queued", "Expiring", "Settling", "Refunding", "Settled", "Refunded", "Stuck",
+  "WrittenOff",
 ] as const;
 
 /** IPayable: the system contract and every callback proxy expose debt(). */
