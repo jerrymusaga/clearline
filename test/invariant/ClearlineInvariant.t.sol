@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.29;
+
+import {Test} from "forge-std/Test.sol";
+import {ReactiveSim} from "../utils/ReactiveSim.sol";
+import {ClearlineHub} from "../../src/ClearlineHub.sol";
+import {ClearlineSpoke} from "../../src/ClearlineSpoke.sol";
+
+/// @notice Drives random traffic through the simulated network.
+contract ClearlineHandler is ReactiveSim {
+    bytes32[] public orderIds;
+    mapping(bytes32 => uint256) public originOf;
+    address[3] internal users;
+    address[2] internal lps;
+    uint256 public minted;
+
+    constructor() {
+        _deploy();
+        users = [makeAddr("u0"), makeAddr("u1"), makeAddr("u2")];
+        lps = [makeAddr("lp0"), makeAddr("lp1")];
+        _deposit(BASE, lps[0], 2000e6);
+        _deposit(UNI, lps[0], 500e6);
+        minted = 2500e6;
+        _pump();
+    }
+
+    function open(uint256 seed, uint256 amount, bool fromBase, uint256 window) external {
+        amount = bound(amount, 1e6, 1500e6);
+        window = bound(window, 30, 600);
+        address user = users[seed % 3];
+        address recipient = users[(seed / 3) % 3];
+        uint256 origin = fromBase ? BASE : UNI;
+        bytes32 id = _open(origin, user, recipient, amount, uint64(window));
+        minted += amount;
+        orderIds.push(id);
+        originOf[id] = origin;
+        _pump();
+    }
+
+    function deposit(uint256 seed, uint256 amount, bool onBase) external {
+        amount = bound(amount, 1e6, 1000e6);
+        _deposit(onBase ? BASE : UNI, lps[seed % 2], amount);
+        minted += amount;
+        _pump();
+    }
+
+    bytes32[] public lpKeys;
+
+    function withdraw(uint256 seed, uint256 shares, bool onBase) external {
+        address lp = lps[seed % 2];
+        uint256 have = hub.sharesOf(lp);
+        if (have == 0) return;
+        shares = bound(shares, 1, have);
+        uint256 chainId = onBase ? BASE : UNI;
+        uint256 requestId = _requestWithdrawal(chainId, lp, shares);
+        lpKeys.push(hub.lpRequestKey(chainId, requestId));
+        _pump();
+    }
+
+    function tick(uint256 secs) external {
+        _tick(bound(secs, 1, 60));
+    }
+
+    function dropNext(uint256 n) external {
+        dropNextCallbacks = bound(n, 0, 2);
+    }
+
+    /// @notice Let the network finish everything in flight. Anything that ran out of retries
+    ///         while callbacks were being dropped is kicked, as an operator would.
+    function quiesce() external {
+        dropNextCallbacks = 0;
+        for (uint256 round; round < 5; ++round) {
+            vm.chainId(LASNA);
+            for (uint256 i; i < orderIds.length; ++i) {
+                if (hub.stageOf(orderIds[i]) == ClearlineHub.Stage.Stuck) hub.kick(orderIds[i]);
+            }
+            for (uint256 i; i < lpKeys.length; ++i) {
+                try hub.kick(lpKeys[i]) {} catch {}
+            }
+            for (uint256 i; i < 200 && hub.liveCount() > 0; ++i) {
+                _tick(20);
+            }
+        }
+    }
+
+    // --------------------------------------------------------------- views for asserts
+
+    function orderCount() external view returns (uint256) {
+        return orderIds.length;
+    }
+
+    function spokes() external view returns (ClearlineSpoke, ClearlineSpoke) {
+        return (spokeBase, spokeUni);
+    }
+
+    function theHub() external view returns (ClearlineHub) {
+        return hub;
+    }
+
+    function resolution(bytes32 id) external view returns (bool paid, ClearlineSpoke.EscrowStatus escrow) {
+        uint256 origin = originOf[id];
+        paid = _payout(_other(origin), id) == ClearlineSpoke.PayoutStatus.Paid;
+        escrow = _escrowStatus(origin, id);
+    }
+
+    function spokeSolvent(bool base) external view returns (bool) {
+        ClearlineSpoke s = base ? spokeBase : spokeUni;
+        return
+            _usdc(base ? BASE : UNI).balanceOf(address(s))
+                == s.liquidity() + s.escrowed() + s.unclaimedTotal();
+    }
+
+    function totalSupply() external view returns (uint256) {
+        return usdcBase.totalSupply() + usdcUni.totalSupply();
+    }
+
+    function hubMatchesSpokes() external view returns (bool) {
+        return hub.inventory(BASE) == spokeBase.liquidity() && hub.inventory(UNI) == spokeUni.liquidity()
+            && hub.pendingCredit() == 0 && hub.totalLpReserved() == 0;
+    }
+}
+
+contract ClearlineInvariantTest is Test {
+    ClearlineHandler internal handler;
+
+    function setUp() public {
+        handler = new ClearlineHandler();
+        targetContract(address(handler));
+        bytes4[] memory selectors = new bytes4[](5);
+        selectors[0] = ClearlineHandler.open.selector;
+        selectors[1] = ClearlineHandler.deposit.selector;
+        selectors[2] = ClearlineHandler.withdraw.selector;
+        selectors[3] = ClearlineHandler.tick.selector;
+        selectors[4] = ClearlineHandler.dropNext.selector;
+        targetSelector(FuzzSelector({addr: address(handler), selectors: selectors}));
+    }
+
+    /// @notice Each spoke's token balance always equals what its books say it holds.
+    function invariant_spokesAreSolvent() public view {
+        assertTrue(handler.spokeSolvent(true), "Base spoke");
+        assertTrue(handler.spokeSolvent(false), "Unichain spoke");
+    }
+
+    /// @notice No order is ever both paid on the destination and refunded on the origin, and an
+    ///         escrow is only released to the pool for an order that was paid.
+    function invariant_noOrderIsPaidAndRefunded() public view {
+        uint256 n = handler.orderCount();
+        for (uint256 i; i < n; ++i) {
+            (bool paid, ClearlineSpoke.EscrowStatus escrow) = handler.resolution(handler.orderIds(i));
+            if (escrow == ClearlineSpoke.EscrowStatus.Refunded) assertFalse(paid, "paid and refunded");
+            if (escrow == ClearlineSpoke.EscrowStatus.Settled) assertTrue(paid, "settled but not paid");
+        }
+    }
+
+    /// @notice Tokens are only created by the test's own mints.
+    function invariant_noTokensCreated() public view {
+        assertEq(handler.totalSupply(), handler.minted());
+    }
+
+    /// @notice After the network goes quiet, every order is resolved and the hub's ledger
+    ///         matches the spokes exactly.
+    function afterInvariant() public {
+        handler.quiesce();
+        ClearlineHub hub = handler.theHub();
+        assertEq(hub.liveCount(), 0, "nothing left in flight");
+        assertTrue(handler.hubMatchesSpokes(), "hub books == spokes");
+        uint256 n = handler.orderCount();
+        for (uint256 i; i < n; ++i) {
+            bytes32 id = handler.orderIds(i);
+            ClearlineHub.Stage s = hub.stageOf(id);
+            assertTrue(s == ClearlineHub.Stage.Settled || s == ClearlineHub.Stage.Refunded, "order resolved");
+            (bool paid, ClearlineSpoke.EscrowStatus escrow) = handler.resolution(id);
+            if (paid) assertEq(uint8(escrow), uint8(ClearlineSpoke.EscrowStatus.Settled));
+            else assertEq(uint8(escrow), uint8(ClearlineSpoke.EscrowStatus.Refunded));
+        }
+        assertTrue(handler.spokeSolvent(true) && handler.spokeSolvent(false));
+    }
+}

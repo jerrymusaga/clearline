@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.29;
+
+import {ISystemContract} from "@reactive/src/interfaces/ISystemContract.sol";
+import {IReactive} from "@reactive/src/interfaces/IReactive.sol";
+
+/// @notice Stand-in for Reactive Network's system contract (0x8888...8888). Etched at the real
+///         address in tests. Records subscriptions with the network's matching rules and queues
+///         callback requests for the test relayer to deliver.
+contract MockSystemContract {
+    uint256 internal constant REACTIVE_IGNORE =
+        0xa65f96fc951c35ead38878e0f0b7a3c744a6f5ccc1476b313353ce31712313ad;
+
+    struct Sub {
+        address subscriber;
+        uint256 chainId;
+        address contractAddr;
+        uint256 topic0;
+        uint256 topic1;
+        uint256 topic2;
+        uint256 topic3;
+    }
+
+    struct Request {
+        address sender;
+        uint256 chainId;
+        address recipient;
+        uint64 gasLimit;
+        bytes payload;
+    }
+
+    Sub[] internal _subs;
+    uint256 public totalRequests;
+
+    /// @notice Same shape as the real system contract's CallbackRequest event. Requests are
+    ///         logged, not stored, so `react()` costs what it would on the real network.
+    event CallbackRequest(
+        uint256 indexed chainId,
+        address indexed sender,
+        address indexed recipient,
+        uint8 version,
+        bytes configuration
+    );
+
+    error EmptySubscription();
+
+    receive() external payable {}
+
+    function debt(address) external pure returns (uint256) {
+        return 0;
+    }
+
+    function subscribe(uint256 chainId, address contractAddr, uint256 t0, uint256 t1, uint256 t2, uint256 t3)
+        external
+    {
+        // The real network rejects a subscription with no specific criterion.
+        if (
+            chainId == 0 && contractAddr == address(0) && t0 == REACTIVE_IGNORE && t1 == REACTIVE_IGNORE
+                && t2 == REACTIVE_IGNORE && t3 == REACTIVE_IGNORE
+        ) revert EmptySubscription();
+        _subs.push(Sub(msg.sender, chainId, contractAddr, t0, t1, t2, t3));
+    }
+
+    function unsubscribe(
+        uint256 chainId,
+        address contractAddr,
+        uint256 t0,
+        uint256 t1,
+        uint256 t2,
+        uint256 t3
+    ) external {
+        for (uint256 i = _subs.length; i > 0; --i) {
+            Sub storage s = _subs[i - 1];
+            if (
+                s.subscriber == msg.sender && s.chainId == chainId && s.contractAddr == contractAddr
+                    && s.topic0 == t0 && s.topic1 == t1 && s.topic2 == t2 && s.topic3 == t3
+            ) {
+                _subs[i - 1] = _subs[_subs.length - 1];
+                _subs.pop();
+            }
+        }
+    }
+
+    function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 memory config) external {
+        totalRequests++;
+        emit CallbackRequest(config.chainId, msg.sender, config.recipient, 0, abi.encode(config));
+    }
+
+    function requestCallback(ISystemContract.CallbackVersion version, bytes memory config) external {
+        ISystemContract.CallbackConfiguration_V_1_0 memory c =
+            abi.decode(config, (ISystemContract.CallbackConfiguration_V_1_0));
+        totalRequests++;
+        emit CallbackRequest(c.chainId, msg.sender, c.recipient, uint8(version), config);
+    }
+
+    // ------------------------------------------------------------------ test helpers
+
+    function subscriptionCount(address subscriber) external view returns (uint256 n) {
+        for (uint256 i; i < _subs.length; ++i) {
+            if (_subs[i].subscriber == subscriber) n++;
+        }
+    }
+
+    function matches(address subscriber, IReactive.LogRecord memory log) external view returns (bool) {
+        for (uint256 i; i < _subs.length; ++i) {
+            Sub storage s = _subs[i];
+            if (s.subscriber != subscriber) continue;
+            if (s.chainId != 0 && s.chainId != log.chainId) continue;
+            if (s.contractAddr != address(0) && s.contractAddr != log.contractAddress) continue;
+            if (s.topic0 != REACTIVE_IGNORE && s.topic0 != log.topic0) continue;
+            if (s.topic1 != REACTIVE_IGNORE && s.topic1 != log.topic1) continue;
+            if (s.topic2 != REACTIVE_IGNORE && s.topic2 != log.topic2) continue;
+            if (s.topic3 != REACTIVE_IGNORE && s.topic3 != log.topic3) continue;
+            return true;
+        }
+        return false;
+    }
+}
