@@ -13,6 +13,9 @@ export const lasna = defineChain({
   blockExplorers: { default: { name: "Reactscan", url: "https://lasna.reactscan.net" } },
 });
 
+/** Lasna rejects a zero tip ("gas tip cap 0, minimum needed 1"), yet its RPC suggests 0. Pass this on every Lasna transaction. */
+export const LASNA_TIP = { maxPriorityFeePerGas: 1n } as const;
+
 export type Leg = {
   key: "base" | "uni";
   chain: Chain;

@@ -2,7 +2,7 @@
  * Shared order mechanics for the latency harness, the traffic bot and the paths script:
  * open an order, wait for its outcome, time every leg, and reconstruct its on-chain timeline.
  */
-import { parseEventLogs, maxUint256, type AbiEvent, type Hex, type PublicClient } from "viem";
+import { parseEventLogs, maxUint256, type AbiEvent, type Address, type Hex, type PublicClient } from "viem";
 import { erc20Abi, spokeAbi, hubAbi, STAGES } from "./abi.js";
 import type { Network } from "./config.js";
 import { sleep } from "./config.js";
@@ -41,6 +41,76 @@ export async function usdcBalance(c: LegClients): Promise<bigint> {
   return c.client.readContract({ address: c.leg.token, abi: erc20Abi, functionName: "balanceOf", args: [c.account.address] });
 }
 
+type LogFilter = { address: Address; event: AbiEvent; args?: Record<string, unknown> };
+
+// Public RPCs cap eth_getLogs ranges: Base Sepolia at 200 blocks (40 seconds), Unichain Sepolia at 1000.
+const LOG_RANGE = 190n;
+const LOG_OVERLAP = 10n;
+
+/**
+ * Returns a function that, each time it is called, returns every matching log seen since `fromBlock`.
+ * Built for polling loops on public RPCs: it remembers how far it has scanned so a long wait never
+ * asks for more than LOG_RANGE blocks at once, and a node that is briefly behind (it rejects a block
+ * it has not seen yet) just means "nothing new this time".
+ */
+export function watchLogs(client: PublicClient, filter: LogFilter, fromBlock: bigint): () => Promise<any[]> {
+  let cursor = fromBlock;
+  let chunked = false;
+  const seen = new Map<string, any>();
+  const keep = (logs: any[]) => logs.forEach((l) => seen.set(`${l.transactionHash}:${l.logIndex}`, l));
+  return async () => {
+    try {
+      if (!chunked) {
+        try {
+          keep(await client.getLogs({ ...filter, fromBlock: cursor } as any));
+          return [...seen.values()];
+        } catch (e) {
+          const msg = String((e as any)?.details ?? (e as any)?.message ?? "");
+          if (!/range|limit/i.test(msg)) return [...seen.values()];
+          chunked = true;
+        }
+      }
+      const head = await client.getBlockNumber();
+      while (cursor <= head) {
+        const toBlock = cursor + LOG_RANGE < head ? cursor + LOG_RANGE : head;
+        keep(await client.getLogs({ ...filter, fromBlock: cursor, toBlock } as any));
+        if (toBlock === head) {
+          const back = head > LOG_OVERLAP ? head - LOG_OVERLAP : 0n;
+          if (back > cursor) cursor = back;
+          break;
+        }
+        cursor = toBlock + 1n;
+      }
+    } catch {
+      // behind or rate-limited: the next call resumes from the same cursor
+    }
+    return [...seen.values()];
+  };
+}
+
+/** One-shot version of `watchLogs`, retried a few times so a lagging node does not hide recent logs. */
+export async function logsSince(client: PublicClient, filter: LogFilter, fromBlock: bigint): Promise<any[]> {
+  const poll = watchLogs(client, filter, fromBlock);
+  let logs = await poll();
+  for (let attempt = 0; attempt < 3 && logs.length === 0; attempt++) {
+    await sleep(250);
+    logs = await poll();
+  }
+  return logs;
+}
+
+/** Public RPCs are load-balanced: a node can serve a receipt or log before it can serve that block. */
+export async function blockAt(client: PublicClient, blockNumber: bigint) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await client.getBlock({ blockNumber });
+    } catch (e) {
+      if (attempt >= 30) throw e;
+      await sleep(200);
+    }
+  }
+}
+
 export type Opened = {
   orderId: Hex;
   openTx: Hex;
@@ -68,7 +138,7 @@ export async function openOrder(ctx: Ctx, o: LegClients, d: LegClients, amount: 
   if (receipt.status !== "success") throw new Error(`open reverted: ${openTx}`);
   const opened = parseEventLogs({ abi: spokeAbi, logs: receipt.logs, eventName: "OrderOpened" })[0];
   if (!opened) throw new Error(`open tx ${openTx} emitted no OrderOpened`);
-  const block = await o.client.getBlock({ blockNumber: receipt.blockNumber });
+  const block = await blockAt(o.client, receipt.blockNumber);
   return {
     orderId: opened.args.orderId, openTx, openBlock: receipt.blockNumber, openTs: Number(block.timestamp),
     submitMs, includedMs, destFrom, lasnaFrom, originFrom,
@@ -79,11 +149,10 @@ export type Outcome = { outcome: Row["outcome"]; deliveredMs: number; deliverTx:
 
 /** Poll the destination until the order is paid or expired. */
 export async function waitOutcome(d: LegClients, orderId: Hex, fromBlock: bigint, startedMs: number, timeoutS: number): Promise<Outcome> {
+  const paidLogs = watchLogs(d.client, { address: d.leg.spoke, event: ev(spokeAbi, "Delivered"), args: { orderId } }, fromBlock);
+  const expiredLogs = watchLogs(d.client, { address: d.leg.spoke, event: ev(spokeAbi, "Expired"), args: { orderId } }, fromBlock);
   while (Date.now() - startedMs < timeoutS * 1000) {
-    const [paid, expired] = await Promise.all([
-      d.client.getLogs({ address: d.leg.spoke, event: ev(spokeAbi, "Delivered"), args: { orderId }, fromBlock }),
-      d.client.getLogs({ address: d.leg.spoke, event: ev(spokeAbi, "Expired"), args: { orderId }, fromBlock }),
-    ]);
+    const [paid, expired] = await Promise.all([paidLogs(), expiredLogs()]);
     if (paid.length > 0) {
       return { outcome: "delivered", deliveredMs: Date.now(), deliverTx: paid[0].transactionHash!, deliverBlock: paid[0].blockNumber! };
     }
@@ -96,8 +165,9 @@ export async function waitOutcome(d: LegClients, orderId: Hex, fromBlock: bigint
 /** Wait for a log on `c`'s spoke matching `event` and `args`. */
 export async function waitLog(c: LegClients, event: string, args: Record<string, unknown>, fromBlock: bigint, timeoutS: number) {
   const started = Date.now();
+  const poll = watchLogs(c.client, { address: c.leg.spoke, event: ev(spokeAbi, event), args }, fromBlock);
   while (Date.now() - started < timeoutS * 1000) {
-    const logs = await c.client.getLogs({ address: c.leg.spoke, event: ev(spokeAbi, event), args: args as any, fromBlock });
+    const logs = await poll();
     if (logs.length > 0) return logs[0];
     await sleep(200);
   }
@@ -108,13 +178,18 @@ export async function waitLog(c: LegClients, event: string, args: Record<string,
 export async function measureOrder(ctx: Ctx, i: number, o: LegClients, d: LegClients, amount: bigint, windowS: number, timeoutS: number): Promise<Row> {
   const op = await openOrder(ctx, o, d, amount, windowS);
   const out = await waitOutcome(d, op.orderId, op.destFrom, op.submitMs, timeoutS);
-  const deliverBlock = out.deliverBlock > 0n ? await d.client.getBlock({ blockNumber: out.deliverBlock }) : undefined;
+  const deliverBlock = out.deliverBlock > 0n ? await blockAt(d.client, out.deliverBlock) : undefined;
 
-  const stageLogs = await ctx.lasna.getLogs({
-    address: ctx.net.hub, event: ev(hubAbi, "StageChanged"), args: { orderId: op.orderId }, fromBlock: op.lasnaFrom,
-  });
-  const reacted = stageLogs[0] as any;
-  const lasnaBlock = reacted ? await ctx.lasna.getBlock({ blockNumber: reacted.blockNumber }) : undefined;
+  // The hub reacted before the destination paid, but this RPC node may not have indexed it yet.
+  let reacted: any;
+  for (let attempt = 0; attempt < 25 && !reacted; attempt++) {
+    if (attempt > 0) await sleep(200);
+    const stageLogs = await logsSince(
+      ctx.lasna, { address: ctx.net.hub, event: ev(hubAbi, "StageChanged"), args: { orderId: op.orderId } }, op.lasnaFrom,
+    );
+    reacted = stageLogs[0];
+  }
+  const lasnaBlock = reacted ? await blockAt(ctx.lasna, reacted.blockNumber) : undefined;
   const instant = reacted ? Number(reacted.args.stage) === 2 : false;
 
   const lasnaTs = lasnaBlock ? Number(lasnaBlock.timestamp) : 0;
@@ -147,7 +222,7 @@ const HUB_RANK: Record<string, number> = {
 const blockTs = new Map<string, number>();
 async function ts(client: PublicClient, chain: Chain, block: bigint): Promise<number> {
   const k = `${chain}:${block}`;
-  if (!blockTs.has(k)) blockTs.set(k, Number((await client.getBlock({ blockNumber: block })).timestamp));
+  if (!blockTs.has(k)) blockTs.set(k, Number((await blockAt(client, block)).timestamp));
   return blockTs.get(k)!;
 }
 
@@ -164,7 +239,9 @@ async function entriesFrom(
 export async function waitHubStage(ctx: Ctx, orderId: Hex, stage: number, timeoutS = 60) {
   const started = Date.now();
   while (Date.now() - started < timeoutS * 1000) {
-    const s = await ctx.lasna.readContract({ address: ctx.net.hub, abi: hubAbi, functionName: "stageOf", args: [orderId] });
+    const s = await ctx.lasna
+      .readContract({ address: ctx.net.hub, abi: hubAbi, functionName: "stageOf", args: [orderId] })
+      .catch(() => -1);
     if (Number(s) === stage) return;
     await sleep(300);
   }
@@ -173,11 +250,11 @@ export async function waitHubStage(ctx: Ctx, orderId: Hex, stage: number, timeou
 /** Every on-chain step of one order across the three chains, in time order. */
 export async function orderTimeline(ctx: Ctx, orderId: Hex, o: LegClients, d: LegClients, op: Opened): Promise<Entry[]> {
   const q = (c: LegClients, name: string, from: bigint) =>
-    c.client.getLogs({ address: c.leg.spoke, event: ev(spokeAbi, name), args: { orderId } as any, fromBlock: from });
+    logsSince(c.client, { address: c.leg.spoke, event: ev(spokeAbi, name), args: { orderId } as any }, from);
   const [opened, settled, refunded, queued, delivered, expired, stages] = await Promise.all([
     q(o, "OrderOpened", op.originFrom), q(o, "Settled", op.originFrom), q(o, "Refunded", op.originFrom),
     q(d, "Queued", op.destFrom), q(d, "Delivered", op.destFrom), q(d, "Expired", op.destFrom),
-    ctx.lasna.getLogs({ address: ctx.net.hub, event: ev(hubAbi, "StageChanged"), args: { orderId }, fromBlock: op.lasnaFrom }),
+    logsSince(ctx.lasna, { address: ctx.net.hub, event: ev(hubAbi, "StageChanged"), args: { orderId } }, op.lasnaFrom),
   ]);
   const o_ = o.leg.key, d_ = d.leg.key;
   // Plain-English labels for the hub's stage changes, using the previous stage for context.

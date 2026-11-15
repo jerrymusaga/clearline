@@ -116,11 +116,11 @@ function latencyTable(s: Summary | undefined): string {
     "",
     "| metric | n | p50 | p95 | p99 | max |",
     "|---|---|---|---|---|---|",
-    row("user-felt: send → funds on the other chain (wall clock)", "userFeltMs", "ms"),
-    row("reactive loop: origin receipt → payout seen (wall clock)", "afterInclusionMs", "ms"),
-    row("chain clock: origin block → destination block", "chainLoopS", "s"),
-    row("  leg 1: origin block → Lasna block", "reactLegS", "s"),
-    row("  leg 2: Lasna block → destination block", "callbackLegS", "s"),
+    row("chain clock: origin block → destination block (block timestamps)", "chainLoopS", "s"),
+    row("observed: origin receipt → payout seen (wall clock, public RPCs)", "afterInclusionMs", "ms"),
+    row("observed: send → payout seen (wall clock, includes signing and submitting)", "userFeltMs", "ms"),
+    "",
+    "The first row is the one to check: it is the difference between two block timestamps and does not depend on who is watching. The wall-clock rows were taken from one machine polling public RPCs, so they include that machine's network latency. The split at Lasna is not reported: the three chains' clocks are not synchronized, and a Lasna block often carries a timestamp one second earlier than the L2 block it reacted to.",
   ].join("\n");
 }
 
@@ -168,7 +168,7 @@ ${deployed ? contracts : contracts + "\n\n" + PENDING("./script/deploy.sh")}
 
 ${instant ? `${instant.proves}\n\n${timelineTable(instant.entries)}` : PENDING("npm run paths -- --network testnet")}
 
-What to look for: the Lasna transaction is the hub's \`react()\` call; open it to see the log it reacted to. The destination payout is sent by Reactive's callback proxy, not by us.
+What to look for: the Lasna transaction is the hub's \`react()\` call; open it to see the log it reacted to. The destination payout is sent by Reactive's callback proxy, not by us. Times are block timestamps relative to the first step. The chains' clocks are not synchronized, so a Lasna step can be listed a second before the L2 event that caused it.
 
 ## 3. Every flow, on-chain
 
@@ -207,8 +207,11 @@ function submissionMd(settings: Awaited<ReturnType<typeof hubSettings>>): string
   const loop50 = p(latency, "afterInclusionMs", "p50");
   const n = latency?.byDirection.all?.userFeltMs.n ?? 0;
   const measured = Number.isFinite(p50);
-  const headline = measured ? `${fmtS(p50)} median over ${n} measured orders` : "about two seconds";
-  const faster = measured ? `${(8000 / p50).toFixed(1)}–${(20000 / p50).toFixed(1)}×` : "several times";
+  const chain50 = p(latency, "chainLoopS", "p50");
+  const chainMax = p(latency, "chainLoopS", "max");
+  const headline = measured
+    ? `paid on the destination ${chain50} s after the origin block (median of ${n} measured orders, slowest ${chainMax} s)`
+    : "paid on the destination about one Reactive block and one destination block after the origin block";
   const cap = settings?.cap ?? 50;
   const refill = settings?.refill ?? 0.5;
   const finality = settings?.finality ?? 60;
@@ -221,7 +224,7 @@ function submissionMd(settings: Awaited<ReturnType<typeof hubSettings>>): string
 
   return `# Clearline: instant routes with no off-chain parts
 
-**USDC between Base Sepolia and Unichain Sepolia in ${headline}, with nothing off-chain in between and the pool's worst-case loss capped on-chain.**
+**USDC between Base Sepolia and Unichain Sepolia, ${headline}, with nothing off-chain in between and the pool's worst-case loss capped on-chain.**
 
 Track: **Every Second Counts** · ${links}
 
@@ -241,7 +244,7 @@ Launching a route needs only liquidity: no solver network, relayer or attester. 
 
 ## What one second buys
 
-${measured ? `Measured ${network === "local" ? "on the local devnet (not testnet)" : "on testnet"}: send → funds on the other chain **${fmtS(p50)} median, ${fmtS(p95)} p95**; the reactive loop itself (origin receipt → payout) **${fmtS(loop50)} median**. That is ${faster} faster than CCTP Fast Transfer's published 8–20 s.` : "Measured on testnet: _numbers land here after the first runs (`npm run latency`, then `npm run judges`)_."}
+${measured ? `Measured ${network === "local" ? "on the local devnet (not testnet)" : "on testnet"} over ${n} orders: the destination paid **${chain50} s after the origin block (median; slowest ${chainMax} s)**, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible ${fmtS(loop50)} after the origin receipt (median), and ${fmtS(p50)} after pressing send (p95 ${fmtS(p95)}), which includes signing and submitting the transaction. CCTP Fast Transfer publishes 8–20 s.` : "Measured on testnet: _numbers land here after the first runs (`npm run latency`, then `npm run judges`)_."}
 
 Reactive's previous version [made a block every ~7 seconds](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a lost callback is re-sent within 20 s, an unpaid order is expired 5 s after its deadline, the instant budget refills every second, and a cron sweep runs only while something is in flight.
 

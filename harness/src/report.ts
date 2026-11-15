@@ -30,7 +30,9 @@ export type Summary = {
   byDirection: Record<string, Record<string, Stats>>;
 };
 
-const METRICS = ["userFeltMs", "afterInclusionMs", "inclusionMs", "chainLoopS", "reactLegS", "callbackLegS"] as const;
+// The per-leg columns stay in the CSV but are not summarized: the chains' clocks are not synchronized,
+// so "origin block -> Lasna block" is often -1 s.
+const METRICS = ["userFeltMs", "afterInclusionMs", "inclusionMs", "chainLoopS"] as const;
 
 function stats(xs: number[]): Stats {
   const v = xs.filter((x) => x >= 0).sort((a, b) => a - b);
@@ -66,8 +68,6 @@ const LABELS: Record<string, string> = {
   afterInclusionMs: "reactive loop: origin receipt -> Delivered seen (ms)",
   inclusionMs: "origin inclusion: submit -> receipt (ms)",
   chainLoopS: "chain clock: origin block -> destination block (s)",
-  reactLegS: "  leg 1: origin block -> Lasna block (s)",
-  callbackLegS: "  leg 2: Lasna block -> destination block (s)",
 };
 
 export function toMarkdown(s: Summary): string {

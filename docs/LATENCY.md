@@ -21,14 +21,25 @@ From these it reports, per direction and overall:
   number a user experiences.
 - **reactive loop** = `deliveredMs − includedMs`: from the origin event existing to the payout existing. This
   is the event → Reactive → callback loop the track asks about, on the wall clock.
-- **chain clock** = `deliverTs − openTs`, split into leg 1 (`lasnaTs − openTs`) and leg 2
-  (`deliverTs − lasnaTs`). Verifiable from block timestamps alone.
+- **chain clock** = `deliverTs − openTs`. Verifiable from block timestamps alone, and the figure we lead
+  with. The per-leg split (`lasnaTs − openTs`, `deliverTs − lasnaTs`) is recorded in the CSV but not
+  summarized: the three chains' clocks are not synchronized, and on testnet the Lasna block that reacts to
+  an order often carries a timestamp one second *earlier* than the order's own L2 block.
 
 The two clocks are never mixed: wall-clock figures come from one machine's clock, chain figures from block
 timestamps.
 
 ## Caveats
 
+- **Wall-clock figures depend on the observer.** They were taken from one machine polling public RPCs.
+  Sending a transaction through them takes several round trips (gas estimate, nonce, fees, submit,
+  receipt), which on our connection added about 2.6 s before the origin receipt even though Base Sepolia
+  makes a block every 200 ms. A wallet next to a private RPC would see less.
+- **Public RPC limits.** `sepolia.base.org` caps `eth_getLogs` at 200 blocks (40 s) and
+  `sepolia.unichain.org` at 1000, and load-balanced nodes sometimes reject a block they have not seen yet.
+  The harness scans in small ranges with a cursor and treats those rejections as "nothing yet".
+- **Lasna gas tip.** Lasna rejects transactions with a zero priority fee while its RPC suggests zero; the
+  harness sets 1 wei.
 - **Polling granularity.** The harness polls receipts and logs every 50 ms, so wall-clock figures include up
   to ~50 ms of observation delay on each end. RPC latency adds to that; run the harness close to the RPCs.
 - **Timestamp resolution.** Block timestamps have one-second resolution. Base Sepolia produces a block every

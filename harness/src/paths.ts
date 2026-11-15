@@ -16,15 +16,16 @@
  * liquidity first and deposit it back afterwards, so the pool ends as it started. Pause the traffic
  * bot while this runs: its orders would compete for the same liquidity.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createWalletClient, http, parseEventLogs, parseUnits, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { hubAbi, spokeAbi } from "./abi.js";
-import { arg, lasna as lasnaChain, loadNetwork, sleep } from "./config.js";
+import { arg, lasna as lasnaChain, LASNA_TIP, loadNetwork, sleep } from "./config.js";
 import { legClients, type LegClients } from "./clients.js";
 import {
   ensureFunds, ev, makeCtx, openOrder, orderTimeline, usdcBalance, waitHubStage, waitLog, waitOutcome, type Entry, type Ctx,
+  blockAt, watchLogs,
 } from "./measure.js";
 
 const SETTLED = 7;
@@ -53,7 +54,7 @@ const lasnaWallet = createWalletClient({
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 async function setBudget(dst: number, capacity: bigint, refill: bigint) {
-  const h = await lasnaWallet.writeContract({ address: net.hub, abi: hubAbi, functionName: "setBudget", args: [BigInt(dst), capacity, refill] });
+  const h = await lasnaWallet.writeContract({ address: net.hub, abi: hubAbi, functionName: "setBudget", args: [BigInt(dst), capacity, refill], ...LASNA_TIP });
   await ctx.lasna.waitForTransactionReceipt({ hash: h });
 }
 
@@ -70,8 +71,9 @@ async function withBudget<T>(dst: number, capacity: bigint, refill: bigint, fn: 
 
 async function waitHubLog(event: string, args: Record<string, unknown>, fromBlock: bigint, timeoutS: number) {
   const started = Date.now();
+  const poll = watchLogs(ctx.lasna, { address: net.hub, event: ev(hubAbi, event), args }, fromBlock);
   while (Date.now() - started < timeoutS * 1000) {
-    const logs = await ctx.lasna.getLogs({ address: net.hub, event: ev(hubAbi, event), args: args as any, fromBlock });
+    const logs = await poll();
     if (logs.length > 0) return logs[0];
     await sleep(300);
   }
@@ -79,7 +81,7 @@ async function waitHubLog(event: string, args: Record<string, unknown>, fromBloc
 }
 
 async function entry(c: { client: LegClients["client"] }, chain: Entry["chain"], label: string, tx: Hex, block: bigint, rank: number): Promise<Entry> {
-  const b = await c.client.getBlock({ blockNumber: block });
+  const b = await blockAt(c.client, block);
   return { chain, label, tx, block: Number(block), ts: Number(b.timestamp), rank };
 }
 
@@ -149,11 +151,10 @@ async function makeDestinationShort(d: LegClients): Promise<string | undefined> 
   const r = await lp.client.waitForTransactionReceipt({ hash: h });
   const requestId = parseEventLogs({ abi: spokeAbi, logs: r.logs, eventName: "WithdrawalRequested" })[0].args.requestId;
   const started = Date.now();
+  const rejectedLogs = watchLogs(ctx.lasna, { address: net.hub, event: ev(hubAbi, "WithdrawalRejected"), args: { lp: lp.account.address, requestId } }, lasnaFrom);
+  const paidLogs = watchLogs(lp.client, { address: d.leg.spoke, event: ev(spokeAbi, "LpPaid"), args: { lp: lp.account.address, requestId } }, r.blockNumber);
   while (Date.now() - started < 120_000) {
-    const [rejected, paid] = await Promise.all([
-      ctx.lasna.getLogs({ address: net.hub, event: ev(hubAbi, "WithdrawalRejected"), args: { lp: lp.account.address, requestId } as any, fromBlock: lasnaFrom }),
-      lp.client.getLogs({ address: d.leg.spoke, event: ev(spokeAbi, "LpPaid"), args: { lp: lp.account.address, requestId } as any, fromBlock: r.blockNumber }),
-    ]);
+    const [rejected, paid] = await Promise.all([rejectedLogs(), paidLogs()]);
     if (rejected.length) return "the hub rejected the LP withdrawal (liquidity committed to orders in flight; pause the bot)";
     if (paid.length) {
       withdrawn = (paid[0] as any).args.amount as bigint;
@@ -284,6 +285,7 @@ async function main() {
       log(`${id}: ${r.skipped ? `skipped (${r.skipped})` : `${r.entries.length} transactions`}`);
     } catch (e) {
       log(`${id} failed: ${(e as Error).message.split("\n")[0]}`);
+      if (process.env.DEBUG) console.error(e);
       results.push({ id, title: id, proves: "", entries: [], skipped: `failed: ${(e as Error).message.split("\n")[0]}` });
     }
   }
@@ -291,7 +293,16 @@ async function main() {
   if (withdrawn > 0n) await putLiquidityBack(ctx.uni);
   const out = resolve(import.meta.dirname, "..", "results", `paths-${net.name}.json`);
   mkdirSync(resolve(out, ".."), { recursive: true });
-  writeFileSync(out, JSON.stringify({ network: net.name, generatedAt: new Date().toISOString(), hub: net.hub, paths: results }, null, 2));
+  // A partial run (--only, or a flow that failed) keeps what earlier runs recorded.
+  const previous: PathResult[] = existsSync(out) ? (JSON.parse(readFileSync(out, "utf8")).paths ?? []) : [];
+  const merged = Object.keys(FLOWS)
+    .map((id) => {
+      const now = results.find((r) => r.id === id);
+      const before = previous.find((r) => r.id === id && r.entries.length > 0);
+      return now && (now.entries.length > 0 || !before) ? now : before;
+    })
+    .filter((r): r is PathResult => !!r);
+  writeFileSync(out, JSON.stringify({ network: net.name, generatedAt: new Date().toISOString(), hub: net.hub, paths: merged }, null, 2));
   log(`wrote ${out}`);
 }
 

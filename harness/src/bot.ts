@@ -16,7 +16,7 @@ import { resolve } from "node:path";
 import { createWalletClient, formatEther, http, parseEther, parseUnits, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { hubAbi, payableAbi, spokeAbi } from "./abi.js";
-import { arg, lasna as lasnaChain, loadNetwork, sleep } from "./config.js";
+import { arg, lasna as lasnaChain, LASNA_TIP, loadNetwork, sleep } from "./config.js";
 import type { LegClients } from "./clients.js";
 import { ensureFunds, makeCtx, measureOrder, usdcBalance } from "./measure.js";
 import { COLUMNS } from "./report.js";
@@ -60,7 +60,7 @@ async function health() {
       const h = await c.wallet.sendTransaction({ chain: null, account: c.account, to: c.leg.spoke, value: SPOKE_TOPUP + debt });
       await c.client.waitForTransactionReceipt({ hash: h });
       if (debt > 0n) {
-        const h2 = await c.wallet.writeContract({ chain: null, account: c.account, address: c.leg.spoke, abi: spokeAbi, functionName: "coverDebt" });
+        const h2 = await c.wallet.writeContract({ chain: null, account: c.account, address: c.leg.spoke, abi: spokeAbi, functionName: "coverDebt", ...LASNA_TIP });
         await c.client.waitForTransactionReceipt({ hash: h2 });
       }
       log(`topped up ${c.leg.key} spoke`);
@@ -73,10 +73,10 @@ async function health() {
   const low = react < HUB_MIN || debt > 0n;
   log(`health hub: ${formatEther(react)} lREACT, debt ${formatEther(debt)}${low ? "  <-- LOW" : ""}`);
   if (low && topup) {
-    const h = await lasnaWallet.sendTransaction({ to: net.hub, value: HUB_TOPUP + debt });
+    const h = await lasnaWallet.sendTransaction({ to: net.hub, value: HUB_TOPUP + debt, ...LASNA_TIP });
     await ctx.lasna.waitForTransactionReceipt({ hash: h });
     if (debt > 0n) {
-      const h2 = await lasnaWallet.writeContract({ address: net.hub, abi: hubAbi, functionName: "coverDebt" });
+      const h2 = await lasnaWallet.writeContract({ address: net.hub, abi: hubAbi, functionName: "coverDebt", ...LASNA_TIP });
       await ctx.lasna.waitForTransactionReceipt({ hash: h2 });
     }
     log("topped up hub");
