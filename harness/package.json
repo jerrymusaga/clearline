@@ -1,0 +1,25 @@
+{
+  "name": "clearline-harness",
+  "private": true,
+  "type": "module",
+  "description": "Latency harness, seeding and local devnet for Clearline",
+  "scripts": {
+    "localnet": "tsx src/localnet/up.ts",
+    "relayer": "tsx src/localnet/relayer.ts",
+    "seed": "tsx src/seed.ts",
+    "latency": "tsx src/latency.ts",
+    "report": "tsx src/report.ts",
+    "typecheck": "tsc --noEmit",
+    "bot": "tsx src/bot.ts",
+    "paths": "tsx src/paths.ts",
+    "judges": "tsx src/judges.ts"
+  },
+  "dependencies": {
+    "viem": "^2.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  }
+}
