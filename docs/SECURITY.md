@@ -38,14 +38,57 @@ large orders to a point where a reorg is far less likely.
 
 ### What happens when the loss is real
 
-If an instant payout's origin deposit is reorganized away, the settle callback on the origin has no
-escrow to release and fails until it runs out of retries. The order stops at `Stuck`. Until then the
-missing escrow still counts toward `totalAssets`, so the share price overstates the pool and whoever
-withdraws last would carry the entire loss. `writeOff(orderId)` removes it from the books, which spreads
-the loss across all shares in proportion. It is only callable for orders stuck in settlement, and if the
-escrow does settle later the pool recovers the amount. Tests:
-`test_reorgedDeposit_isWrittenOff_andEveryLpSharesTheLoss`,
+If an instant payout's origin deposit is reorganized away, the hub's settle callback reaches an origin
+spoke that holds no escrow for that order. The spoke does not revert; it emits `SettleRejected`. The hub
+reacts to that in the next Reactive block:
+
+1. **The loss is taken at once.** The order's escrow leaves `pendingCredit`, so `totalAssets` and the share
+   price drop for every LP in proportion. Without this the pool would keep counting escrow that does not
+   exist, and whoever withdrew last would carry the whole loss.
+2. **Instant delivery from that chain is halted.** `instantHalted[originChainId]` is set and every later
+   order from that chain waits `finalityDelay`, whatever the budget says. Orders from other chains are not
+   affected, and orders from the halted chain still complete. The owner turns it back on with
+   `resumeInstant` after looking at what happened.
+
+So the budget bounds what one reorg can cost, and the halt means a second one cannot follow it unnoticed.
+The hub still cannot *observe* a reorg directly; it observes its consequence at settlement, which for an
+instant order arrives a few seconds after the payout.
+
+If the reorganized transaction is later included again and recreates the same order, `retrySettle` asks
+the origin once more and the pool gets the escrow back. If the settle callback itself never arrives (a
+liveness failure, not a reorg), the order ends at `Stuck` and the owner can `writeOff` it by hand.
+
+Tests: `test_reorgedDeposit_isWrittenOffAtOnce_andEveryLpSharesTheLoss`,
+`test_reorgedDeposit_haltsInstantDeliveryFromThatChainOnly`,
+`test_retrySettle_recoversADepositThatWasIncludedAgain`,
 `test_writtenOffOrder_isRecoveredIfItsEscrowSettlesAfterAll`.
+
+## Inventory pricing
+
+With a fee schedule set, the hub quotes each route's fee from the destination's share of the pool's free
+liquidity (inventory minus what is promised to pending orders and withdrawals). A chain holding exactly
+its even share has ratio 10 000.
+
+| destination ratio | tier | default fee |
+|---|---|---|
+| ≥ 15 000 (1.5× its share or more) | 0 | 1 bps |
+| ≥ 8 000 | 1 | 5 bps (base) |
+| ≥ 5 000 | 2 | 10 bps |
+| ≥ 2 500 | 3 | 20 bps |
+| below | 4 | 40 bps |
+
+- A tier changes only when the ratio is 500 past the boundary, so a pool resting on a boundary does not
+  buy a callback on every order.
+- Quotes carry an increasing epoch; a spoke ignores one that arrives out of order. The spoke caps any quote
+  at `MAX_FEE_BPS` (1%), a constant, so that is the most a user can ever be charged.
+- A quote can change between a user reading it and their order being included. `openAtLeast` and
+  `openWithPermit` take a `minAmountOut`.
+- If a requote callback is lost the spoke keeps its previous fee until the next tier change. That costs
+  the pool some pricing accuracy, never funds.
+- `setRouteFee` emits no event on the spoke on purpose: the hub is subscribed to every spoke event and
+  pays for each reaction. The hub's `RouteRepriced` event is the record.
+
+Tests: `test/ClearlineFees.t.sol`. The invariant campaign runs with pricing on.
 
 ## What each owner can do
 
@@ -55,7 +98,10 @@ Cannot move escrow or liquidity. Cannot change the trusted hub or callback proxy
 
 **Hub owner:** register a spoke once per chain (cannot replace it), set budgets and timing, change the
 cron topic while idle, `kick` an order or LP payout that ran out of retries, `writeOff` an order whose
-settlement ran out of retries (this lowers the share price; it moves no tokens). Cannot call `react` (only the
+settlement ran out of retries (this lowers the share price; it moves no tokens), `retrySettle` a
+written-off order, `resumeInstant` after a halt, set the fee schedule (each fee is still capped at 1% by
+the spoke), and `withdrawReact` to take back REACT the hub holds for its own reaction costs. The hub never
+holds user or LP tokens; draining its REACT stops it reacting until anyone funds it again. Cannot call `react` (only the
 system contract can), so cannot invent orders. A malicious hub owner registering a fake "spoke" on a new
 chain still cannot get paid on Base or Unichain unless that spoke's owner has also enabled the fake
 chain as a route: both owners would have to collude.

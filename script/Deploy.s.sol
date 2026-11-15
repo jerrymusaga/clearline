@@ -85,6 +85,20 @@ contract ConfigureHub is Script {
         if (hub.spokeOf(uniChain) == address(0)) hub.registerSpoke(uniChain, uniSpoke);
         hub.setBudget(baseChain, cap, refill);
         hub.setBudget(uniChain, cap, refill);
+        if (vm.envOr("INVENTORY_PRICING", true)) {
+            // bps per tier, from "destination holds far more than its share" to "nearly empty".
+            // FEE_SCHEDULE[1] should equal the spokes' base fee (FEE_BPS).
+            uint256[] memory fallbackSchedule = new uint256[](5);
+            (fallbackSchedule[0], fallbackSchedule[1], fallbackSchedule[2]) = (1, 5, 10);
+            (fallbackSchedule[3], fallbackSchedule[4]) = (20, 40);
+            uint256[] memory raw = vm.envOr("FEE_SCHEDULE", ",", fallbackSchedule);
+            require(raw.length == 5, "FEE_SCHEDULE needs 5 values");
+            uint16[5] memory schedule;
+            for (uint256 i; i < 5; ++i) {
+                schedule[i] = uint16(raw[i]);
+            }
+            hub.setFeeSchedule(schedule);
+        }
         vm.stopBroadcast();
 
         console.log("registered", baseSpoke, uniSpoke);

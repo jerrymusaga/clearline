@@ -57,6 +57,14 @@ whole bridge, and anyone can open a route with nothing but liquidity providers.
   callback is idempotent.
 - **One signature, one transaction.** `openWithPermit` takes an EIP-2612 signature, so bridging USDC
   needs no separate approval.
+- **Fees that follow inventory.** The hub knows each chain's free liquidity, so it prices each route by how
+  scarce its destination is: five tiers, from 1 bps when the destination holds far more than its share to
+  40 bps when it is nearly empty. It requotes on the order that moves the balance, before that order is
+  even paid, and only once the ratio is 5% past a tier boundary so a pool sitting on a boundary does not
+  pay for a callback per order. `openAtLeast` lets a user bound the fee they accept.
+- **A reorg turns instant mode off.** If the origin has no escrow for an order the destination already
+  paid, the origin spoke reports it instead of reverting. The hub writes the loss off across all shares at
+  once and makes every further order from that chain wait `finalityDelay` until the owner resumes it.
 - **Liquidity providers.** LPs deposit on either chain and earn the fee (5 bps by default). Shares live on
   the hub, the only contract that sees the pool's inventory on both chains at once. Withdrawals are approved
   only against liquidity that is not promised to pending orders. Users always come first: an LP payout that
@@ -73,6 +81,8 @@ whole bridge, and anyone can open a route with nothing but liquidity providers.
 | Callbacks to both chains (`requestCallbackV_1_0`) | `_advance`, `_nudge`, LP payouts |
 | Cron subscribed only while orders are live, unsubscribed when idle (ticks are billed even when idle) | `_ensureCron`, `_stopCron`, `_sweep` |
 | Cross-chain state no single chain has: inventory, commitments, LP shares | LP ledger, `available()` |
+| Pricing from that state: requotes a route when its destination changes inventory tier | `_reprice`, `_requote` |
+| Reacting to evidence of an origin reorg: write-off and halt of instant delivery | `_onSettleRejected` |
 | Debt handling: public `coverDebt()` on hub and spokes, so anyone can restart a stalled contract | both contracts |
 
 Spokes ([src/ClearlineSpoke.sol](src/ClearlineSpoke.sol)) accept callbacks only from their chain's
@@ -91,6 +101,7 @@ test/
                              callback proxies with gas limits and sender injection, cron, dropped callbacks
   Clearline.e2e.t.sol        end-to-end flows, failure cases, security, fuzzing
   ClearlineUnit.t.sol        validation, admin and access control
+  ClearlineFees.t.sol        inventory pricing: tiers, hysteresis, stale quotes, minimum output
   invariant/                 random multi-chain traffic with safety and liveness invariants
 script/
   Deploy.s.sol               DeployHub, DeploySpoke, ConfigureHub
@@ -107,7 +118,7 @@ JUDGES.md                    generated: contracts, every flow with tx links, lat
 Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
 
 ```bash
-forge test                                   # 57 tests: e2e, unit, fuzz, invariants
+forge test                                   # 71 tests: e2e, unit, fuzz, invariants
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
 ```
 
@@ -171,6 +182,8 @@ that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic
 | ClearlineSpoke | Base Sepolia (84532) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://sepolia.basescan.org/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
 | ClearlineSpoke | Unichain Sepolia (1301) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://sepolia.uniscan.xyz/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
 
+These addresses run the build tagged [`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15).
+Inventory pricing and the reorg halt on `main` are newer and not deployed yet.
 The three contracts share one address because each was the deployer's first transaction on its chain.
 Source is verified on [Sourcify](https://repo.sourcify.dev/84532/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) for all three (exact match).
 

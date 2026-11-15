@@ -25,7 +25,7 @@ const outDir = resolve(arg("out-dir", ROOT));
 const repoUrl = process.env.REPO_URL ?? "https://github.com/OWNER/clearline";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 57;
+const TEST_COUNT = 71;
 
 // ------------------------------------------------------------------------------ evidence
 
@@ -252,6 +252,7 @@ Reactive's previous version [made a block every ~7 seconds](https://blog.reactiv
 
 - **Instant only within a budget.** Each destination has a token bucket: ${cap} USDC, refilling at ${refill} USDC/s. Larger orders wait ${finality} s before payout. If an origin deposit were reorganized away after an instant payout, the most the pool could lose in a 60-second window is ${cap} + ${refill} × 60 = ${(cap + refill * 60).toFixed(0)} USDC. Circle makes the same trade with its [Fast Transfer Allowance](https://across.to/blog/cctpv2); here the allowance belongs to LPs and is enforced on-chain.
 - **Never both paid and refunded.** The destination is the single place that decides paid vs expired. An unpaid order is expired there and refunded in full on the origin without the user doing anything. Invariant-tested over tens of thousands of random multi-chain actions.
+- **A reorg stops instant mode by itself.** If the origin has no escrow for an order the destination already paid, the origin vault says so, and the hub writes the loss off across all LP shares and makes every further order from that chain wait for finality. No one has to be watching.
 - **Users first.** LPs cannot withdraw liquidity promised to pending orders.
 - Everything we trust, every owner power, and every known limit: [SECURITY.md](${repoUrl}/blob/main/docs/SECURITY.md).
 
@@ -262,6 +263,7 @@ Reactive's previous version [made a block every ~7 seconds](https://blog.reactiv
 - Sends callbacks to both chains; every callback is idempotent, so retries are always safe.
 - Subscribes to cron only while orders are in flight and unsubscribes when idle, since ticks are billed even when nothing happens.
 - Keeps the LP share ledger: it is the only contract that sees the pool's inventory on both chains at once.
+- Prices each route from that inventory. When one chain's free liquidity runs low, the hub raises the fee for sending into it and lowers the fee for sending out of it, with a callback to the vault, as soon as it sees the order that moved the balance. Flow that would drain the pool pays more; flow that rebalances it pays less.
 
 Take Reactive out and you need a relayer network, a solver network or an attester.
 
