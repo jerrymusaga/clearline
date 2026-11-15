@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.29;
+
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {AbstractCallback} from "@reactive/src/base/AbstractCallback.sol";
+import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
+import {IClearlineSpoke} from "./interfaces/IClearlineSpoke.sol";
+import {OrderLib} from "./libraries/OrderLib.sol";
+
+/// @title ClearlineSpoke
+/// @notice One per chain. Holds pooled liquidity, escrows outgoing orders, and pays incoming
+///         orders when the hub on Reactive Network tells it to.
+///
+///         Origin side:      open() escrows the user's tokens and emits OrderOpened.
+///                           settle() / refund() resolve the escrow once the destination decided.
+///         Destination side: deliver() pays (or queues) the recipient; expire() closes an
+///                           unpaid order after its deadline. This chain is the single place
+///                           where "paid" vs "expired" is decided, so an order can never be both.
+///
+/// @dev Every callback is idempotent: repeating it is a no-op that re-emits the current state,
+///      which lets the hub retry safely and converge even if it missed an event.
+contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    enum EscrowStatus {
+        None,
+        Open,
+        Settled,
+        Refunded
+    }
+    enum PayoutStatus {
+        None,
+        Queued,
+        Paid,
+        Expired,
+        Failed
+    }
+
+    struct Escrow {
+        address sender;
+        uint64 fillDeadline;
+        EscrowStatus status;
+        uint256 amount;
+    }
+
+    struct Payout {
+        bytes32 key;
+        address to;
+        uint64 deadline; // orders only; LP payouts never expire
+        bool isLp;
+        uint256 amount;
+        uint256 requestId; // LP payouts only
+    }
+
+    uint16 public constant MAX_FEE_BPS = 100; // 1%
+    /// @notice Upper bound on queue entries processed inside a single call, keeps callbacks
+    ///         well under their gas limits.
+    uint256 public constant MAX_INLINE_DRAIN = 5;
+
+    IERC20 public immutable token;
+
+    uint16 public feeBps;
+    bool public paused;
+    uint64 public minFillWindow = 30 seconds;
+    uint64 public maxFillWindow = 1 days;
+    uint256 public minAmount = 1;
+    uint256 public nonce;
+    uint256 public withdrawalNonce;
+
+    /// @notice Pool-owned tokens available to pay out.
+    uint256 public liquidity;
+    /// @notice User tokens held for open orders originating here.
+    uint256 public escrowed;
+    /// @notice Sum of payouts waiting in the queue.
+    uint256 public queuedTotal;
+    /// @notice Refunds that could not be transferred (e.g. a blocklisted sender), claimable later.
+    uint256 public unclaimedTotal;
+
+    mapping(uint256 chainId => bool) public isRoute;
+    mapping(bytes32 orderId => Escrow) public escrows;
+    mapping(bytes32 key => PayoutStatus) public payoutStatus;
+    mapping(address => uint256) public unclaimed;
+
+    Payout[] internal _queue;
+    uint256 public queueHead;
+
+    error Paused();
+    error ZeroAddress();
+    error ZeroAmount();
+    error UnsupportedRoute(uint256 chainId);
+    error AmountTooSmall(uint256 amount, uint256 minimum);
+    error BadDeadline(uint64 fillDeadline);
+    error WrongChain(uint256 expected, uint256 actual);
+    error FeeTooHigh(uint16 feeBps);
+    error BadWindows(uint64 minWindow, uint64 maxWindow);
+    error InvalidResolution(bytes32 orderId, EscrowStatus status);
+
+    constructor(IERC20 token_, IPayable callbackProxy_, address hub_, uint16 feeBps_, address owner_)
+        payable
+        AbstractCallback(callbackProxy_, hub_)
+        Ownable(owner_)
+    {
+        if (address(token_) == address(0) || hub_ == address(0)) revert ZeroAddress();
+        if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh(feeBps_);
+        token = token_;
+        feeBps = feeBps_;
+    }
+
+    // =====================================================================================
+    //                                       Users
+    // =====================================================================================
+
+    /// @notice Escrow `amount` here and have `amount - fee` delivered to `recipient` on `dstChainId`.
+    /// @param fillDeadline Unix timestamp after which the destination will not pay and the order
+    ///        is refunded here. Timestamps, not block numbers: Base Sepolia makes a block every 200ms.
+    function open(uint256 dstChainId, address recipient, uint256 amount, uint64 fillDeadline)
+        external
+        nonReentrant
+        returns (bytes32 orderId)
+    {
+        if (paused) revert Paused();
+        if (dstChainId == block.chainid || !isRoute[dstChainId]) revert UnsupportedRoute(dstChainId);
+        if (recipient == address(0)) revert ZeroAddress();
+        if (amount < minAmount) revert AmountTooSmall(amount, minAmount);
+        if (fillDeadline < block.timestamp + minFillWindow || fillDeadline > block.timestamp + maxFillWindow)
+        {
+            revert BadDeadline(fillDeadline);
+        }
+        uint256 amountOut = amount - (amount * feeBps) / 10_000;
+        if (amountOut == 0) revert AmountTooSmall(amount, minAmount);
+
+        token.safeTransferFrom(msg.sender, address(this), amount);
+
+        OrderLib.Order memory order = OrderLib.Order({
+            originChainId: block.chainid,
+            originSpoke: address(this),
+            dstChainId: dstChainId,
+            nonce: ++nonce,
+            sender: msg.sender,
+            recipient: recipient,
+            amount: amount,
+            amountOut: amountOut,
+            fillDeadline: fillDeadline
+        });
+        orderId = OrderLib.id(order);
+        escrows[orderId] = Escrow({
+            sender: msg.sender, fillDeadline: fillDeadline, status: EscrowStatus.Open, amount: amount
+        });
+        escrowed += amount;
+        emit OrderOpened(orderId, order);
+    }
+
+    /// @notice Withdraw a refund that could not be pushed to you.
+    function claim(address to) external nonReentrant {
+        if (to == address(0)) revert ZeroAddress();
+        uint256 amount = unclaimed[msg.sender];
+        if (amount == 0) revert ZeroAmount();
+        unclaimed[msg.sender] = 0;
+        unclaimedTotal -= amount;
+        token.safeTransfer(to, amount);
+    }
+
+    // =====================================================================================
+    //                                  Liquidity providers
+    // =====================================================================================
+
+    /// @notice Add liquidity. Shares are minted by the hub, which is the only contract that sees
+    ///         the pool's inventory on every chain at once.
+    function depositLiquidity(uint256 amount) external nonReentrant {
+        if (paused) revert Paused();
+        if (amount == 0) revert ZeroAmount();
+        token.safeTransferFrom(msg.sender, address(this), amount);
+        liquidity += amount;
+        emit LiquidityDeposited(msg.sender, amount);
+        _drain(MAX_INLINE_DRAIN);
+    }
+
+    /// @notice Ask the hub to redeem `shares` for tokens on this chain. The hub approves it only if
+    ///         this chain has liquidity that is not already promised to pending orders.
+    function requestWithdrawal(uint256 shares) external returns (uint256 requestId) {
+        if (shares == 0) revert ZeroAmount();
+        requestId = ++withdrawalNonce;
+        emit WithdrawalRequested(msg.sender, requestId, shares);
+    }
+
+    /// @notice Pay queued payouts that liquidity now covers. Anyone can call it; the hub never needs to.
+    function drainQueue(uint256 maxItems) external nonReentrant {
+        _drain(maxItems);
+    }
+
+    // =====================================================================================
+    //                              Callbacks from the hub
+    // =====================================================================================
+
+    modifier onlyHub(address rvm) {
+        _onlyServiceProvider(); // caller is this chain's Reactive callback proxy
+        _onlyCallbackSender(rvm); // and the request came from our hub
+        _;
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function deliver(address rvm, OrderLib.Order calldata order) external onlyHub(rvm) nonReentrant {
+        bytes32 key = _inboundKey(order);
+        PayoutStatus status = payoutStatus[key];
+        if (status != PayoutStatus.None) {
+            if (status == PayoutStatus.Queued) {
+                // A repeat for a queued payout is a nudge: try the queue before answering.
+                _drain(MAX_INLINE_DRAIN);
+                if (payoutStatus[key] != status) return; // paid or expired, already announced
+            }
+            _echoOrder(key, order, status);
+            return;
+        }
+        if (block.timestamp > order.fillDeadline) {
+            payoutStatus[key] = PayoutStatus.Expired;
+            emit Expired(key);
+            return;
+        }
+        _skipStale();
+        if (queueHead == _queue.length && liquidity >= order.amountOut) {
+            _payOrder(key, order.recipient, order.amountOut);
+        } else {
+            _enqueue(key, order.recipient, order.amountOut, order.fillDeadline, false, 0);
+            emit Queued(key, order.amountOut);
+        }
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function expire(address rvm, OrderLib.Order calldata order) external onlyHub(rvm) nonReentrant {
+        bytes32 key = _inboundKey(order);
+        PayoutStatus status = payoutStatus[key];
+        if (status == PayoutStatus.Paid || status == PayoutStatus.Expired) {
+            _echoOrder(key, order, status);
+            return;
+        }
+        if (block.timestamp <= order.fillDeadline) return; // too early on this clock; hub retries
+        payoutStatus[key] = PayoutStatus.Expired;
+        emit Expired(key);
+        if (status == PayoutStatus.Queued) {
+            queuedTotal -= order.amountOut; // its queue entry is skipped lazily
+            _drain(MAX_INLINE_DRAIN); // whatever waited behind it may be payable now
+        }
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function settle(address rvm, bytes32 orderId) external onlyHub(rvm) nonReentrant {
+        Escrow storage e = escrows[orderId];
+        if (e.status == EscrowStatus.Settled) {
+            emit Settled(orderId, e.amount);
+            return;
+        }
+        if (e.status != EscrowStatus.Open) revert InvalidResolution(orderId, e.status);
+        e.status = EscrowStatus.Settled;
+        escrowed -= e.amount;
+        liquidity += e.amount;
+        emit Settled(orderId, e.amount);
+        _drain(MAX_INLINE_DRAIN); // returning liquidity pays whatever was waiting for it
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function refund(address rvm, bytes32 orderId) external onlyHub(rvm) nonReentrant {
+        Escrow storage e = escrows[orderId];
+        if (e.status == EscrowStatus.Refunded) {
+            emit Refunded(orderId, e.sender, e.amount);
+            return;
+        }
+        if (e.status != EscrowStatus.Open) revert InvalidResolution(orderId, e.status);
+        if (block.timestamp <= e.fillDeadline) return; // clocks differ slightly; hub retries
+        e.status = EscrowStatus.Refunded;
+        escrowed -= e.amount;
+        if (!token.trySafeTransfer(e.sender, e.amount)) {
+            unclaimed[e.sender] += e.amount;
+            unclaimedTotal += e.amount;
+        }
+        emit Refunded(orderId, e.sender, e.amount);
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function payLp(address rvm, address lp, uint256 requestId, uint256 amount)
+        external
+        onlyHub(rvm)
+        nonReentrant
+    {
+        bytes32 key = lpKey(requestId);
+        PayoutStatus status = payoutStatus[key];
+        if (status != PayoutStatus.None) {
+            if (status == PayoutStatus.Queued) {
+                _drain(MAX_INLINE_DRAIN);
+                if (payoutStatus[key] != status) return;
+            }
+            if (status == PayoutStatus.Paid) emit LpPaid(lp, requestId, amount);
+            else if (status == PayoutStatus.Queued) emit LpQueued(lp, requestId, amount);
+            else emit LpPayoutFailed(lp, requestId, amount);
+            return;
+        }
+        _skipStale();
+        if (queueHead == _queue.length && liquidity >= amount) {
+            _payLp(key, lp, requestId, amount);
+        } else {
+            _enqueue(key, lp, amount, type(uint64).max, true, requestId);
+            emit LpQueued(lp, requestId, amount);
+        }
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function cancelLp(address rvm, address lp, uint256 requestId, uint256 amount)
+        external
+        onlyHub(rvm)
+        nonReentrant
+    {
+        bytes32 key = lpKey(requestId);
+        PayoutStatus status = payoutStatus[key];
+        if (status == PayoutStatus.Paid) {
+            emit LpPaid(lp, requestId, amount);
+            return;
+        }
+        // None: the payLp never arrived; marking it Failed stops a late copy from paying.
+        payoutStatus[key] = PayoutStatus.Failed;
+        emit LpPayoutFailed(lp, requestId, amount);
+        if (status == PayoutStatus.Queued) {
+            queuedTotal -= amount;
+            _drain(MAX_INLINE_DRAIN);
+        }
+    }
+
+    // =====================================================================================
+    //                                        Admin
+    // =====================================================================================
+
+    function setRoute(uint256 chainId, bool enabled) external onlyOwner {
+        if (chainId == block.chainid) revert UnsupportedRoute(chainId);
+        isRoute[chainId] = enabled;
+        emit RouteSet(chainId, enabled);
+    }
+
+    function setFeeBps(uint16 feeBps_) external onlyOwner {
+        if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh(feeBps_);
+        feeBps = feeBps_;
+        emit FeeSet(feeBps_);
+    }
+
+    function setFillWindows(uint64 minWindow, uint64 maxWindow) external onlyOwner {
+        if (minWindow == 0 || minWindow > maxWindow) revert BadWindows(minWindow, maxWindow);
+        minFillWindow = minWindow;
+        maxFillWindow = maxWindow;
+    }
+
+    function setMinAmount(uint256 minAmount_) external onlyOwner {
+        minAmount = minAmount_;
+    }
+
+    /// @notice Pauses new orders and deposits. In-flight orders still deliver, settle and refund.
+    function setPaused(bool paused_) external onlyOwner {
+        paused = paused_;
+        emit PausedSet(paused_);
+    }
+
+    /// @notice Settle any debt with the callback proxy from this contract's ETH balance.
+    ///         A spoke in debt receives no callbacks, so anyone may restart it.
+    function coverDebt() external {
+        _coverDebt();
+    }
+
+    // =====================================================================================
+    //                                        Views
+    // =====================================================================================
+
+    function lpKey(uint256 requestId) public pure returns (bytes32) {
+        return keccak256(abi.encode("clearline.lp", requestId));
+    }
+
+    /// @notice Entries between the head and the tail, including ones already expired.
+    function queueLength() external view returns (uint256) {
+        return _queue.length - queueHead;
+    }
+
+    function queueAt(uint256 index) external view returns (Payout memory) {
+        return _queue[queueHead + index];
+    }
+
+    // =====================================================================================
+    //                                       Internal
+    // =====================================================================================
+
+    function _inboundKey(OrderLib.Order calldata order) internal view returns (bytes32) {
+        if (order.dstChainId != block.chainid) revert WrongChain(block.chainid, order.dstChainId);
+        if (!isRoute[order.originChainId]) revert UnsupportedRoute(order.originChainId);
+        return OrderLib.id(order);
+    }
+
+    function _echoOrder(bytes32 key, OrderLib.Order calldata order, PayoutStatus status) internal {
+        if (status == PayoutStatus.Paid) emit Delivered(key, order.recipient, order.amountOut);
+        else if (status == PayoutStatus.Queued) emit Queued(key, order.amountOut);
+        else emit Expired(key);
+    }
+
+    function _payOrder(bytes32 key, address to, uint256 amount) internal {
+        payoutStatus[key] = PayoutStatus.Paid;
+        liquidity -= amount;
+        if (!token.trySafeTransfer(to, amount)) {
+            // Recipient can't receive (e.g. blocklisted). Expire so the sender is refunded on the origin.
+            liquidity += amount;
+            payoutStatus[key] = PayoutStatus.Expired;
+            emit Expired(key);
+            return;
+        }
+        emit Delivered(key, to, amount);
+    }
+
+    function _payLp(bytes32 key, address lp, uint256 requestId, uint256 amount) internal {
+        payoutStatus[key] = PayoutStatus.Paid;
+        liquidity -= amount;
+        if (!token.trySafeTransfer(lp, amount)) {
+            liquidity += amount;
+            payoutStatus[key] = PayoutStatus.Failed;
+            emit LpPayoutFailed(lp, requestId, amount);
+            return;
+        }
+        emit LpPaid(lp, requestId, amount);
+    }
+
+    function _enqueue(bytes32 key, address to, uint256 amount, uint64 deadline, bool isLp, uint256 requestId)
+        internal
+    {
+        payoutStatus[key] = PayoutStatus.Queued;
+        queuedTotal += amount;
+        _queue.push(
+            Payout({key: key, to: to, deadline: deadline, isLp: isLp, amount: amount, requestId: requestId})
+        );
+    }
+
+    /// @dev Moves the head past entries that were expired out of band, so a new payout can see
+    ///      whether the queue is really empty.
+    function _skipStale() internal {
+        uint256 head = queueHead;
+        uint256 end = _queue.length;
+        for (uint256 i; i < MAX_INLINE_DRAIN && head < end; ++i) {
+            if (payoutStatus[_queue[head].key] == PayoutStatus.Queued) break;
+            delete _queue[head];
+            ++head;
+        }
+        queueHead = head;
+    }
+
+    /// @dev Pays queued payouts first-in first-out while liquidity covers the head entry.
+    function _drain(uint256 maxItems) internal {
+        uint256 head = queueHead;
+        uint256 end = _queue.length;
+        for (uint256 processed; processed < maxItems && head < end; ++processed) {
+            Payout memory p = _queue[head];
+            if (payoutStatus[p.key] != PayoutStatus.Queued) {
+                delete _queue[head];
+                ++head;
+                continue;
+            }
+            if (!p.isLp && block.timestamp > p.deadline) {
+                queuedTotal -= p.amount;
+                payoutStatus[p.key] = PayoutStatus.Expired;
+                emit Expired(p.key);
+                delete _queue[head];
+                ++head;
+                continue;
+            }
+            if (liquidity < p.amount) break;
+            delete _queue[head];
+            ++head;
+            queuedTotal -= p.amount;
+            if (p.isLp) _payLp(p.key, p.to, p.requestId, p.amount);
+            else _payOrder(p.key, p.to, p.amount);
+        }
+        queueHead = head;
+    }
+}

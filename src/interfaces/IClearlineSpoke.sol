@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.29;
+
+import {OrderLib} from "../libraries/OrderLib.sol";
+
+/// @title IClearlineSpoke
+/// @notice Events and callback entry points of a Clearline spoke. The hub on Reactive Network
+///         subscribes to every event a registered spoke emits and drives the callbacks below.
+interface IClearlineSpoke {
+    // ---------------------------------------------------------------- origin side
+    /// @notice A user escrowed `order.amount` for delivery on `order.dstChainId`.
+    event OrderOpened(bytes32 indexed orderId, OrderLib.Order order);
+    /// @notice The destination paid the order; the escrow joined this spoke's liquidity.
+    event Settled(bytes32 indexed orderId, uint256 amount);
+    /// @notice The order expired on the destination; the escrow went back to the sender.
+    event Refunded(bytes32 indexed orderId, address indexed sender, uint256 amount);
+
+    // ----------------------------------------------------------- destination side
+    /// @notice The recipient was paid `amountOut`.
+    event Delivered(bytes32 indexed orderId, address indexed recipient, uint256 amountOut);
+    /// @notice Not enough free liquidity; the payout waits in the FIFO queue.
+    event Queued(bytes32 indexed orderId, uint256 amountOut);
+    /// @notice The order can no longer be paid on this chain (deadline passed or transfer failed).
+    event Expired(bytes32 indexed orderId);
+
+    // ------------------------------------------------------------------ liquidity
+    event LiquidityDeposited(address indexed lp, uint256 amount);
+    event WithdrawalRequested(address indexed lp, uint256 indexed requestId, uint256 shares);
+    event LpPaid(address indexed lp, uint256 indexed requestId, uint256 amount);
+    event LpQueued(address indexed lp, uint256 indexed requestId, uint256 amount);
+    event LpPayoutFailed(address indexed lp, uint256 indexed requestId, uint256 amount);
+
+    // -------------------------------------------------------------------- admin
+    event RouteSet(uint256 indexed chainId, bool enabled);
+    event FeeSet(uint16 feeBps);
+    event PausedSet(bool paused);
+
+    // ------------------------------------------------- callbacks (hub -> spoke)
+    // The first argument is overwritten by Reactive Network with the requesting reactive
+    // contract's address; the spoke only accepts calls whose injected sender is its hub.
+
+    /// @notice Destination: pay the order now, queue it, or expire it if the deadline passed.
+    function deliver(address rvm, OrderLib.Order calldata order) external;
+    /// @notice Destination: mark a not-yet-paid order as expired once its deadline passed.
+    function expire(address rvm, OrderLib.Order calldata order) external;
+    /// @notice Origin: the order was paid on the destination; release the escrow to liquidity.
+    function settle(address rvm, bytes32 orderId) external;
+    /// @notice Origin: the order expired on the destination; return the escrow to the sender.
+    function refund(address rvm, bytes32 orderId) external;
+    /// @notice Pay an approved LP withdrawal from this spoke's liquidity.
+    function payLp(address rvm, address lp, uint256 requestId, uint256 amount) external;
+    /// @notice Cancel an LP withdrawal that is still unpaid (user payouts took the liquidity).
+    ///         Answers LpPayoutFailed if cancelled, LpPaid if it was paid first.
+    function cancelLp(address rvm, address lp, uint256 requestId, uint256 amount) external;
+}
