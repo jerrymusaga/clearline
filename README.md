@@ -199,19 +199,21 @@ that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic
 
 | Contract | Chain | Address |
 |---|---|---|
-| ClearlineHub | Reactive Lasna (5318007) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://lasna.reactscan.net/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
-| ClearlineSpoke | Base Sepolia (84532) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://sepolia.basescan.org/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
-| ClearlineSpoke | Unichain Sepolia (1301) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://sepolia.uniscan.xyz/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
+| ClearlineHub | Reactive Lasna (5318007) | [`0x7dBD1bCac98A3Dc158A8851Ffc14B15992fFcC17`](https://lasna.reactscan.net/address/0x7dBD1bCac98A3Dc158A8851Ffc14B15992fFcC17) |
+| ClearlineSpoke | Base Sepolia (84532) | [`0xAe8ba220d16442d7ea28741a4bA9f6cf3dd3a711`](https://sepolia.basescan.org/address/0xAe8ba220d16442d7ea28741a4bA9f6cf3dd3a711) |
+| ClearlineSpoke | Unichain Sepolia (1301) | [`0xd591CA4fC06735ac906361394432ad9975bCad34`](https://sepolia.uniscan.xyz/address/0xd591CA4fC06735ac906361394432ad9975bCad34) |
+| ClearlineResolver | Base Sepolia (84532) | [`0xe9A8D10AbcAaF6CEE10e0FdEDF8E2764f2B9A5ac`](https://sepolia.basescan.org/address/0xe9A8D10AbcAaF6CEE10e0FdEDF8E2764f2B9A5ac) |
+| ClearlineResolver | Unichain Sepolia (1301) | [`0x7a0a4BF9708dc3338C7a3a2558Ee958Cc1858334`](https://sepolia.uniscan.xyz/address/0x7a0a4BF9708dc3338C7a3a2558Ee958Cc1858334) |
 
-These addresses run the build tagged [`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15).
-Inventory pricing, the reorg halt, solver fills and the resolver on `main` are newer and not deployed yet.
-The three contracts share one address because each was the deployer's first transaction on its chain.
-Source is verified on [Sourcify](https://repo.sourcify.dev/84532/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) for all three (exact match).
+Source is verified on Sourcify for all five (exact match). The first deployment, without solver fills,
+inventory pricing or the reorg halt, is tagged [`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15);
+its measurements are kept in `harness/results/deployed-2026-11-15/`.
 
 ## Latency
 
-On testnet the destination pays a median of 2 s after the origin block (7 orders so far, slowest 3 s),
-by block timestamps. Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#4-latency).
+On testnet the destination pays 1 to 2 seconds after the origin block, by block timestamps (4 orders on
+this deployment; 7 on the first one, slowest 3 s). A solver that fills an order is repaid on the origin
+1 second after its fill. Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#4-latency).
 Methodology: [docs/LATENCY.md](docs/LATENCY.md). Every measured order records its three transaction
 hashes (origin open, Lasna react, destination payout) so any number can be checked on an explorer.
 

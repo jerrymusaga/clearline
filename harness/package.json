@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "bot": "tsx src/bot.ts",
     "paths": "tsx src/paths.ts",
+    "requotes": "tsx src/requotes.ts",
     "judges": "tsx src/judges.ts"
   },
   "dependencies": {

@@ -22,6 +22,7 @@ import { createWalletClient, http, parseEventLogs, parseUnits, type Address, typ
 import { privateKeyToAccount } from "viem/accounts";
 import { erc20Abi, hubAbi, spokeAbi } from "./abi.js";
 import { solve } from "./solver.js";
+import { recordRequotes } from "./requotes.js";
 import { arg, lasna as lasnaChain, LASNA_TIP, loadNetwork, sleep } from "./config.js";
 import { legClients, type LegClients } from "./clients.js";
 import {
@@ -315,6 +316,7 @@ async function main() {
   const hubOwner = await ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "owner" }) as Address;
   const isOwner = hubOwner.toLowerCase() === owner.address.toLowerCase();
   const results: PathResult[] = [];
+  const lasnaStart = await ctx.lasna.getBlockNumber();
   for (const id of only) {
     const flow = FLOWS[id];
     if (!flow) throw new Error(`unknown flow ${id}`);
@@ -335,6 +337,7 @@ async function main() {
   }
   // Never leave the destination short, whatever happened above.
   if (withdrawn > 0n) await putLiquidityBack(ctx.uni);
+  await recordRequotes(ctx, lasnaStart).catch((e) => log(`requotes not recorded: ${(e as Error).message.split("\n")[0]}`));
   const out = resolve(import.meta.dirname, "..", "results", `paths-${net.name}.json`);
   mkdirSync(resolve(out, ".."), { recursive: true });
   // A partial run (--only, or a flow that failed) keeps what earlier runs recorded.

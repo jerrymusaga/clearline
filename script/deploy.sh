@@ -7,9 +7,13 @@ set -a; source .env; set +a
 
 export PRIVATE_KEY
 FORGE_FLAGS=(--broadcast ${FORGE_EXTRA_FLAGS:-})
+# Lasna's RPC rejects a transaction whose gas limit x max fee exceeds 1 REACT. Its base fee sits at
+# 100 gwei, and forge's default headroom (twice the base fee, 1.3x the gas estimate) puts the hub
+# deployment over that cap. It also rejects a zero priority fee.
+LASNA_FLAGS=(--broadcast ${LASNA_FORGE_FLAGS:---with-gas-price 110gwei --priority-gas-price 1 --gas-estimate-multiplier 115})
 
 echo "==> 1/6 hub on Lasna"
-forge script script/Deploy.s.sol:DeployHub --rpc-url "$LASNA_RPC" "${FORGE_FLAGS[@]}"
+forge script script/Deploy.s.sol:DeployHub --rpc-url "$LASNA_RPC" "${LASNA_FLAGS[@]}"
 HUB=$(jq -r .hub deployments/lasna.json)
 
 echo "==> 2/6 spoke on Base Sepolia"
@@ -32,7 +36,7 @@ HUB=$HUB SPOKE=$UNI_SPOKE PEER_CHAIN_ID=84532 PEER_TOKEN=$BASE_USDC \
 
 echo "==> 6/6 register spokes on the hub"
 HUB=$HUB BASE_SPOKE=$BASE_SPOKE UNI_SPOKE=$UNI_SPOKE \
-  forge script script/Deploy.s.sol:ConfigureHub --rpc-url "$LASNA_RPC" "${FORGE_FLAGS[@]}"
+  forge script script/Deploy.s.sol:ConfigureHub --rpc-url "$LASNA_RPC" "${LASNA_FLAGS[@]}"
 
 cat > deployments/testnet.env <<ENV
 HUB=$HUB

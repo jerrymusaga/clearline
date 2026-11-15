@@ -18,6 +18,7 @@ import { hubAbi } from "./abi.js";
 import { arg, LOCAL_RPC, ROOT } from "./config.js";
 import type { Entry } from "./measure.js";
 import type { PathResult } from "./paths.js";
+import type { Requote } from "./requotes.js";
 import { summarize, parseCsv, type Row, type Summary } from "./report.js";
 
 const network = arg("network", "testnet") as "testnet" | "local";
@@ -36,6 +37,8 @@ const dep = (f: string) => {
 const hubDep = dep("lasna.json");
 const baseDep = dep("84532.json");
 const uniDep = dep("1301.json");
+const baseResolver = dep("resolver-84532.json")?.resolver as string | undefined;
+const uniResolver = dep("resolver-1301.json")?.resolver as string | undefined;
 const deployed = Boolean(hubDep && baseDep && uniDep);
 
 const resultsDir = resolve(import.meta.dirname, "..", "results");
@@ -44,6 +47,8 @@ const paths: PathResult[] = existsSync(pathsFile) ? JSON.parse(readFileSync(path
 const latencyRows: Row[] = existsSync(resultsDir)
   ? readdirSync(resultsDir).filter((f) => f.startsWith(`latency-${network}-`) && f.endsWith(".csv")).flatMap((f) => parseCsv(resolve(resultsDir, f)))
   : [];
+const requotesFile = resolve(resultsDir, `requotes-${network}.json`);
+const requotes: Requote[] = existsSync(requotesFile) ? JSON.parse(readFileSync(requotesFile, "utf8")).requotes : [];
 const botFile = resolve(resultsDir, `bot-${network}.csv`);
 const botRows: Row[] = existsSync(botFile) ? parseCsv(botFile) : [];
 const latency: Summary | undefined = latencyRows.length ? summarize(latencyRows) : undefined;
@@ -124,6 +129,21 @@ function latencyTable(s: Summary | undefined): string {
   ].join("\n");
 }
 
+function requotesSection(): string {
+  if (!requotes.length) return "_No requotes recorded yet (`npm run paths` records them)._";
+  const t0 = requotes[0].ts;
+  const name = (id: number) => (id === 84532 ? "Base Sepolia" : id === 1301 ? "Unichain Sepolia" : String(id));
+  const shown = requotes.slice(0, 12);
+  return [
+    "Each row is the hub changing a route's fee because the destination's share of the pool's free liquidity moved to another tier. A share of 100% means the destination holds exactly its even share. These happened while the pool was seeded and the flows above withdrew and returned liquidity.",
+    "",
+    "| time | route | destination's share | new fee | hub tx |",
+    "|---|---|---|---|---|",
+    ...shown.map((r) => `| +${r.ts - t0} s | ${name(r.origin)} → ${name(r.dst)} | ${(r.dstRatio / 100).toFixed(0)}% | ${r.feeBps} bps | ${txLink("lasna", r.tx)} |`),
+    ...(requotes.length > shown.length ? ["", `${requotes.length - shown.length} more in \`harness/results/requotes-${network}.json\`.`] : []),
+  ].join("\n");
+}
+
 function botSection(s: Summary | undefined, addr?: string): string {
   if (!s) return PENDING("npm run bot -- --network testnet --every 180 --topup");
   const first = new Date(Math.min(...botRows.map((r) => r.submitMs))).toISOString().slice(0, 10);
@@ -148,6 +168,8 @@ function judgesMd(settings: Awaited<ReturnType<typeof hubSettings>>): string {
     `| ClearlineHub (reactive) | Reactive Lasna (5318007) | ${addrLink("lasna", hubDep?.hub)} |`,
     `| ClearlineSpoke | Base Sepolia (84532) | ${addrLink("base", baseDep?.spoke)} |`,
     `| ClearlineSpoke | Unichain Sepolia (1301) | ${addrLink("uni", uniDep?.spoke)} |`,
+    ...(baseResolver ? [`| ClearlineResolver (ERC-7683, orders arriving on Base) | Base Sepolia | ${addrLink("base", baseResolver)} |`] : []),
+    ...(uniResolver ? [`| ClearlineResolver (ERC-7683, orders arriving on Unichain) | Unichain Sepolia | ${addrLink("uni", uniResolver)} |`] : []),
     `| ${TOKEN_LABEL} | Base Sepolia | ${addrLink("base", baseDep?.token)} |`,
     `| ${TOKEN_LABEL} | Unichain Sepolia | ${addrLink("uni", uniDep?.token)} |`,
     `| Reactive callback proxy | Base Sepolia | ${addrLink("base", baseDep?.callbackProxy)} |`,
@@ -180,17 +202,21 @@ How it is measured: [docs/LATENCY.md](docs/LATENCY.md). Raw rows, with all three
 
 ${latencyTable(latency)}
 
-## 5. Live traffic
+## 5. Fees that followed inventory
+
+${requotesSection()}
+
+## 6. Live traffic
 
 ${botSection(bot, addr)}
 
-## 6. Settings that bound risk
+## 7. Settings that bound risk
 
 ${settings ? `- Instant budget into each chain: **${settings.cap} USDC**, refilling at **${settings.refill} USDC/s**. Orders above what is left wait **${settings.finality} s** before payout.
 - Worst case if an origin deposit were reorganized away after an instant payout, over a 60 s window: ${settings.cap} + ${settings.refill} × 60 = **${(settings.cap + settings.refill * 60).toFixed(2)} USDC**.` : "_Read live from the hub after deploy._"}
 - Trust model, owner powers and known limits: [docs/SECURITY.md](docs/SECURITY.md).
 
-## 7. Reproduce
+## 8. Reproduce
 
 \`\`\`bash
 ./script/setup.sh && forge test           # ${TEST_COUNT} tests: e2e, unit, fuzz, invariants (also in CI)
