@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {ReactiveSim} from "../utils/ReactiveSim.sol";
 import {ClearlineHub} from "../../src/ClearlineHub.sol";
 import {ClearlineSpoke} from "../../src/ClearlineSpoke.sol";
+import {OrderLib} from "../../src/libraries/OrderLib.sol";
 
 /// @notice Drives random traffic through the simulated network.
 contract ClearlineHandler is ReactiveSim {
@@ -12,6 +13,7 @@ contract ClearlineHandler is ReactiveSim {
     mapping(bytes32 => uint256) public originOf;
     address[3] internal users;
     address[2] internal lps;
+    address internal solver = makeAddr("solver");
     uint256 public minted;
 
     constructor() {
@@ -57,6 +59,22 @@ contract ClearlineHandler is ReactiveSim {
         uint256 chainId = onBase ? BASE : UNI;
         uint256 requestId = _requestWithdrawal(chainId, lp, shares);
         lpKeys.push(hub.lpRequestKey(chainId, requestId));
+        _pump();
+    }
+
+    /// @notice A solver pays a random order that is still open on its destination.
+    function solverFill(uint256 seed) external {
+        if (orderIds.length == 0) return;
+        bytes32 id = orderIds[seed % orderIds.length];
+        OrderLib.Order memory order = hub.trackOf(id).order;
+        if (order.amount == 0) return;
+        ClearlineSpoke.PayoutStatus status = _payout(order.dstChainId, id);
+        if (status != ClearlineSpoke.PayoutStatus.None && status != ClearlineSpoke.PayoutStatus.Queued) {
+            return;
+        }
+        if (block.timestamp > order.fillDeadline) return;
+        _fill(solver, order, solver);
+        minted += order.amountOut;
         _pump();
     }
 
@@ -129,7 +147,8 @@ contract ClearlineInvariantTest is Test {
     function setUp() public {
         handler = new ClearlineHandler();
         targetContract(address(handler));
-        bytes4[] memory selectors = new bytes4[](5);
+        bytes4[] memory selectors = new bytes4[](6);
+        selectors[5] = ClearlineHandler.solverFill.selector;
         selectors[0] = ClearlineHandler.open.selector;
         selectors[1] = ClearlineHandler.deposit.selector;
         selectors[2] = ClearlineHandler.withdraw.selector;

@@ -262,7 +262,9 @@ contract ClearlineE2ETest is ReactiveSim {
         vm.chainId(BASE);
         assertTrue(
             proxyBase.deliver(
-                address(spokeBase), 800_000, abi.encodeCall(IClearlineSpoke.settle, (address(hub), id))
+                address(spokeBase),
+                800_000,
+                abi.encodeCall(IClearlineSpoke.settle, (address(hub), id, address(0)))
             )
         );
         _pump();
@@ -347,7 +349,7 @@ contract ClearlineE2ETest is ReactiveSim {
         vm.expectRevert(
             abi.encodeWithSelector(AbstractPayer.NotAuthorized.selector, carol, address(proxyBase))
         );
-        spokeBase.settle(address(hub), bytes32(uint256(1)));
+        spokeBase.settle(address(hub), bytes32(uint256(1)), address(0));
     }
 
     function test_reactIsOnlyCallableBySystem() public {
@@ -740,18 +742,6 @@ contract ClearlineE2ETest is ReactiveSim {
         );
     }
 
-    function _reportOrder(OrderLib.Order memory order) internal returns (bytes32 id) {
-        id = OrderLib.id(order);
-        IReactive.LogRecord memory rec;
-        rec.chainId = BASE;
-        rec.contractAddress = address(spokeBase);
-        rec.topic0 = uint256(IClearlineSpoke.OrderOpened.selector);
-        rec.topic1 = uint256(id);
-        rec.opCode = 2;
-        rec.data = abi.encode(order);
-        _react(rec);
-    }
-
     function test_reorgedDeposit_isWrittenOffAtOnce_andEveryLpSharesTheLoss() public {
         _deposit(BASE, lp1, 600e6);
         _deposit(UNI, lp2, 400e6);
@@ -866,7 +856,9 @@ contract ClearlineE2ETest is ReactiveSim {
         vm.chainId(BASE);
         assertTrue(
             proxyBase.deliver(
-                address(spokeBase), 800_000, abi.encodeCall(IClearlineSpoke.settle, (address(hub), id))
+                address(spokeBase),
+                800_000,
+                abi.encodeCall(IClearlineSpoke.settle, (address(hub), id, address(0)))
             )
         );
         _pump();

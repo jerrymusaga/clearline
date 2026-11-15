@@ -9,6 +9,7 @@ import {ISystemContract} from "@reactive/src/interfaces/ISystemContract.sol";
 import {ClearlineHub} from "../../src/ClearlineHub.sol";
 import {ClearlineSpoke} from "../../src/ClearlineSpoke.sol";
 import {IClearlineSpoke} from "../../src/interfaces/IClearlineSpoke.sol";
+import {OrderLib} from "../../src/libraries/OrderLib.sol";
 import {MockSystemContract} from "../mocks/MockSystemContract.sol";
 import {MockCallbackProxy} from "../mocks/MockCallbackProxy.sol";
 import {MockUSDC} from "../mocks/MockUSDC.sol";
@@ -290,6 +291,56 @@ abstract contract ReactiveSim is Test {
         t.approve(address(s), amount);
         orderId = s.open(_other(originChainId), recipient, amount, uint64(block.timestamp) + window);
         vm.stopPrank();
+    }
+
+    /// @notice Open an order and return it in full, as a solver would read it from the origin log.
+    function _openOrder(uint256 originChainId, address user, address recipient, uint256 amount, uint64 window)
+        internal
+        returns (bytes32 orderId, OrderLib.Order memory order)
+    {
+        vm.chainId(originChainId);
+        ClearlineSpoke s = _spoke(originChainId);
+        uint256 dst = _other(originChainId);
+        (uint256 amountOut,) = s.quote(dst, amount);
+        order = OrderLib.Order({
+            originChainId: originChainId,
+            originSpoke: address(s),
+            dstChainId: dst,
+            nonce: s.nonce() + 1,
+            sender: user,
+            recipient: recipient,
+            amount: amount,
+            amountOut: amountOut,
+            fillDeadline: uint64(block.timestamp) + window
+        });
+        orderId = _open(originChainId, user, recipient, amount, window);
+        require(orderId == OrderLib.id(order), "order mismatch");
+    }
+
+    /// @notice A solver pays `order` on its destination from their own tokens.
+    function _fill(address solver, OrderLib.Order memory order, address repayTo) internal {
+        vm.chainId(order.dstChainId);
+        ClearlineSpoke s = _spoke(order.dstChainId);
+        MockUSDC t = _usdc(order.dstChainId);
+        t.mint(solver, order.amountOut);
+        vm.startPrank(solver);
+        t.approve(address(s), order.amountOut);
+        s.fill(order, repayTo);
+        vm.stopPrank();
+    }
+
+    /// @notice Show the hub an OrderOpened log for `order` without it existing on the origin:
+    ///         what the hub is left with after the origin chain reorganizes a deposit away.
+    function _reportOrder(OrderLib.Order memory order) internal returns (bytes32 id) {
+        id = OrderLib.id(order);
+        IReactive.LogRecord memory rec;
+        rec.chainId = order.originChainId;
+        rec.contractAddress = order.originSpoke;
+        rec.topic0 = uint256(IClearlineSpoke.OrderOpened.selector);
+        rec.topic1 = uint256(id);
+        rec.opCode = 2;
+        rec.data = abi.encode(order);
+        _react(rec);
     }
 
     function _deposit(uint256 chainId, address lp, uint256 amount) internal {

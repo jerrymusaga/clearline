@@ -49,6 +49,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
         uint64 openedAt;
         uint64 lastActionAt;
         uint64 releaseAt;
+        /// @dev Set when a solver paid the order on the destination: who is repaid its escrow.
+        address filler;
     }
 
     struct LpRequest {
@@ -218,7 +220,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         if (topic0 == IClearlineSpoke.OrderOpened.selector) {
             _onOpened(chainId, key, log.data);
         } else if (topic0 == IClearlineSpoke.Delivered.selector) {
-            _onDelivered(chainId, key);
+            _onDelivered(chainId, key, log.data);
         } else if (topic0 == IClearlineSpoke.Queued.selector) {
             _onQueued(chainId, key);
         } else if (topic0 == IClearlineSpoke.Expired.selector) {
@@ -279,18 +281,31 @@ contract ClearlineHub is AbstractReactive, Ownable {
         _reprice();
     }
 
-    function _onDelivered(uint256 chainId, bytes32 orderId) internal {
+    function _onDelivered(uint256 chainId, bytes32 orderId, bytes calldata data) internal {
         Track storage t = _tracks[orderId];
         Stage s = t.stage;
         if (t.order.dstChainId != chainId) return;
-        if (s != Stage.Delivering && s != Stage.Queued && s != Stage.Expiring && s != Stage.Stuck) return;
+        (, address filler) = abi.decode(data, (uint256, address));
+        // A solver can fill an order the hub is still holding for finality; the pool cannot.
+        if (s == Stage.Delayed && filler == address(0)) return;
+        if (
+            s != Stage.Delayed && s != Stage.Delivering && s != Stage.Queued && s != Stage.Expiring
+                && s != Stage.Stuck
+        ) return;
         if (s == Stage.Stuck && t.stuckFrom != Stage.Delivering && t.stuckFrom != Stage.Expiring) return;
         if (s == Stage.Stuck) _addLive(orderId);
 
-        _debitInventory(chainId, t.order.amountOut);
         committed[chainId] -= t.order.amountOut;
-        pendingCredit += t.order.amount;
+        if (filler == address(0)) {
+            _debitInventory(chainId, t.order.amountOut);
+            pendingCredit += t.order.amount;
+        } else {
+            // Paid with the solver's money: the pool's inventory did not move, and the escrow
+            // on the origin goes to the solver, not to the pool.
+            t.filler = filler;
+        }
         _advance(orderId, t, Stage.Settling);
+        if (filler != address(0)) _reprice();
     }
 
     function _onQueued(uint256 chainId, bytes32 orderId) internal {
@@ -323,10 +338,12 @@ contract ClearlineHub is AbstractReactive, Ownable {
             t.stage != Stage.Settling && !(t.stage == Stage.Stuck && t.stuckFrom == Stage.Settling)
                 && !writtenOff
         ) return;
-        _creditInventory(chainId, t.order.amount);
-        // A written-off order already left pendingCredit; if its escrow turns up after all,
-        // the pool simply recovers it.
-        if (!writtenOff) pendingCredit -= t.order.amount;
+        if (t.filler == address(0)) {
+            _creditInventory(chainId, t.order.amount);
+            // A written-off order already left pendingCredit; if its escrow turns up after all,
+            // the pool simply recovers it.
+            if (!writtenOff) pendingCredit -= t.order.amount;
+        }
         _setStage(orderId, t, Stage.Settled);
         _removeLive(orderId);
         _reprice();
@@ -340,7 +357,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
         Track storage t = _tracks[orderId];
         if (t.order.originChainId != chainId) return;
         if (t.stage != Stage.Settling && !(t.stage == Stage.Stuck && t.stuckFrom == Stage.Settling)) return;
-        uint256 amount = t.order.amount;
+        // If a solver paid, the loss is theirs: the pool never counted this escrow.
+        uint256 amount = t.filler == address(0) ? t.order.amount : 0;
         pendingCredit -= amount;
         _setStage(orderId, t, Stage.WrittenOff);
         _removeLive(orderId);
@@ -590,7 +608,9 @@ contract ClearlineHub is AbstractReactive, Ownable {
             _callback(o.dstChainId, abi.encodeCall(IClearlineSpoke.expire, (address(0), o)), GAS_EXPIRE);
         } else if (next == Stage.Settling) {
             _callback(
-                o.originChainId, abi.encodeCall(IClearlineSpoke.settle, (address(0), orderId)), GAS_SETTLE
+                o.originChainId,
+                abi.encodeCall(IClearlineSpoke.settle, (address(0), orderId, t.filler)),
+                GAS_SETTLE
             );
         } else if (next == Stage.Refunding) {
             _callback(
@@ -825,7 +845,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
     function writeOff(bytes32 orderId) external onlyOwner {
         Track storage t = _tracks[orderId];
         if (t.stage != Stage.Stuck || t.stuckFrom != Stage.Settling) revert NotStuck(orderId);
-        uint256 amount = t.order.amount;
+        // If a solver paid, the loss is theirs: the pool never counted this escrow.
+        uint256 amount = t.filler == address(0) ? t.order.amount : 0;
         pendingCredit -= amount;
         _setStage(orderId, t, Stage.WrittenOff);
         emit OrderWrittenOff(orderId, amount);
@@ -843,7 +864,9 @@ contract ClearlineHub is AbstractReactive, Ownable {
         Track storage t = _tracks[orderId];
         if (t.stage != Stage.WrittenOff) revert NotStuck(orderId);
         _callback(
-            t.order.originChainId, abi.encodeCall(IClearlineSpoke.settle, (address(0), orderId)), GAS_SETTLE
+            t.order.originChainId,
+            abi.encodeCall(IClearlineSpoke.settle, (address(0), orderId, t.filler)),
+            GAS_SETTLE
         );
     }
 

@@ -100,6 +100,8 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     mapping(bytes32 key => PayoutStatus) public payoutStatus;
     mapping(address => uint256) public unclaimed;
     mapping(uint256 dstChainId => RouteFee) public routeFees;
+    /// @notice For orders a solver paid here: who they asked to be repaid on the origin.
+    mapping(bytes32 orderId => address) public fillerOf;
 
     Payout[] internal _queue;
     uint256 public queueHead;
@@ -115,6 +117,8 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     error BadWindows(uint64 minWindow, uint64 maxWindow);
     error InvalidResolution(bytes32 orderId, EscrowStatus status);
     error BelowMinimum(uint256 amountOut, uint256 minAmountOut);
+    error AlreadyResolved(bytes32 orderId);
+    error DeadlinePassed(bytes32 orderId);
 
     constructor(IERC20 token_, IPayable callbackProxy_, address hub_, uint16 feeBps_, address owner_)
         payable
@@ -211,6 +215,36 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         emit OrderOpened(orderId, order);
     }
 
+    // =====================================================================================
+    //                                       Solvers
+    // =====================================================================================
+
+    /// @notice Pay an order here from your own funds and be repaid its escrow on the origin.
+    ///         The pool pays most orders itself within seconds. It holds back the ones over its
+    ///         instant budget and the ones it has no liquidity for; those are open to anyone who
+    ///         will take them. Once this call succeeds the order can no longer expire, so the
+    ///         escrow can only go to `repayTo`: the hub sees the Delivered event and releases it.
+    /// @dev A solver must check for themselves that the order exists on the origin and is final
+    ///      enough for them. This chain cannot know; filling an order that was never opened pays
+    ///      its recipient and is never repaid. ClearlineResolver describes this call to solvers
+    ///      in ERC-7683 terms.
+    /// @param order The order exactly as emitted by OrderOpened on the origin.
+    /// @param repayTo Receives `order.amount` on the origin chain.
+    function fill(OrderLib.Order calldata order, address repayTo) external nonReentrant {
+        if (repayTo == address(0)) revert ZeroAddress();
+        bytes32 key = _inboundKey(order);
+        PayoutStatus status = payoutStatus[key];
+        if (status != PayoutStatus.None && status != PayoutStatus.Queued) revert AlreadyResolved(key);
+        if (block.timestamp > order.fillDeadline) revert DeadlinePassed(key);
+
+        payoutStatus[key] = PayoutStatus.Paid;
+        fillerOf[key] = repayTo;
+        if (status == PayoutStatus.Queued) queuedTotal -= order.amountOut; // its queue entry is skipped lazily
+        token.safeTransferFrom(msg.sender, order.recipient, order.amountOut);
+        emit Delivered(key, order.recipient, order.amountOut, repayTo);
+        if (status == PayoutStatus.Queued) _drain(MAX_INLINE_DRAIN); // whatever waited behind it
+    }
+
     /// @notice Withdraw a refund that could not be pushed to you.
     function claim(address to) external nonReentrant {
         if (to == address(0)) revert ZeroAddress();
@@ -304,7 +338,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     }
 
     /// @inheritdoc IClearlineSpoke
-    function settle(address rvm, bytes32 orderId) external onlyHub(rvm) nonReentrant {
+    function settle(address rvm, bytes32 orderId, address filler) external onlyHub(rvm) nonReentrant {
         Escrow storage e = escrows[orderId];
         if (e.status == EscrowStatus.Settled) {
             emit Settled(orderId, e.amount);
@@ -318,9 +352,18 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         }
         e.status = EscrowStatus.Settled;
         escrowed -= e.amount;
-        liquidity += e.amount;
-        emit Settled(orderId, e.amount);
-        _drain(MAX_INLINE_DRAIN); // returning liquidity pays whatever was waiting for it
+        if (filler == address(0)) {
+            liquidity += e.amount;
+            emit Settled(orderId, e.amount);
+            _drain(MAX_INLINE_DRAIN); // returning liquidity pays whatever was waiting for it
+        } else {
+            // A solver paid the recipient from their own funds; the escrow, fee included, is theirs.
+            if (!token.trySafeTransfer(filler, e.amount)) {
+                unclaimed[filler] += e.amount;
+                unclaimedTotal += e.amount;
+            }
+            emit Settled(orderId, e.amount);
+        }
     }
 
     /// @inheritdoc IClearlineSpoke
@@ -481,9 +524,13 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     }
 
     function _echoOrder(bytes32 key, OrderLib.Order calldata order, PayoutStatus status) internal {
-        if (status == PayoutStatus.Paid) emit Delivered(key, order.recipient, order.amountOut);
-        else if (status == PayoutStatus.Queued) emit Queued(key, order.amountOut);
-        else emit Expired(key);
+        if (status == PayoutStatus.Paid) {
+            emit Delivered(key, order.recipient, order.amountOut, fillerOf[key]);
+        } else if (status == PayoutStatus.Queued) {
+            emit Queued(key, order.amountOut);
+        } else {
+            emit Expired(key);
+        }
     }
 
     function _payOrder(bytes32 key, address to, uint256 amount) internal {
@@ -496,7 +543,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             emit Expired(key);
             return;
         }
-        emit Delivered(key, to, amount);
+        emit Delivered(key, to, amount, address(0));
     }
 
     function _payLp(bytes32 key, address lp, uint256 requestId, uint256 amount) internal {

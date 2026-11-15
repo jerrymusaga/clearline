@@ -21,7 +21,9 @@ interface IClearlineSpoke {
 
     // ----------------------------------------------------------- destination side
     /// @notice The recipient was paid `amountOut`.
-    event Delivered(bytes32 indexed orderId, address indexed recipient, uint256 amountOut);
+    /// @param filler Zero when the pool paid. Otherwise the address a solver named to be repaid
+    ///        the order's escrow on the origin.
+    event Delivered(bytes32 indexed orderId, address indexed recipient, uint256 amountOut, address filler);
     /// @notice Not enough free liquidity; the payout waits in the FIFO queue.
     event Queued(bytes32 indexed orderId, uint256 amountOut);
     /// @notice The order can no longer be paid on this chain (deadline passed or transfer failed).
@@ -48,7 +50,9 @@ interface IClearlineSpoke {
     /// @notice Destination: mark a not-yet-paid order as expired once its deadline passed.
     function expire(address rvm, OrderLib.Order calldata order) external;
     /// @notice Origin: the order was paid on the destination; release the escrow to liquidity.
-    function settle(address rvm, bytes32 orderId) external;
+    ///         If a solver filled it, `filler` is who they asked to be repaid and receives the
+    ///         escrow instead.
+    function settle(address rvm, bytes32 orderId, address filler) external;
     /// @notice Origin: the order expired on the destination; return the escrow to the sender.
     function refund(address rvm, bytes32 orderId) external;
     /// @notice Set the fee for orders from this chain to `dstChainId`. The hub quotes it from the
