@@ -1,0 +1,29 @@
+# build output
+cache/
+out/
+broadcast/
+
+# dependencies (installed by script/setup.sh at pinned versions)
+lib/
+node_modules/
+
+# secrets and local environment
+.env
+.env.*
+!.env.example
+
+# local devnet artifacts; testnet deployments and results are committed
+deployments/local-*
+deployments/*.env
+harness/results/*local*
+*.log
+nohup.out
+
+# working notes
+docs/PLAN.md
+
+# editor and OS
+.DS_Store
+.vscode/
+.idea/
+.claude/
