@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  contracts:
+    name: contracts (fmt, build, tests, invariants)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.5.1
+
+      - name: Install dependencies
+        run: '[ -d lib/forge-std/src ] || ./script/setup.sh'
+
+      - name: Format
+        run: forge fmt --check src test script
+
+      - name: Build
+        run: forge build --sizes
+
+      - name: Tests (e2e, unit, fuzz, invariants)
+        run: forge test -vvv
+
+      - name: Deep invariant campaign
+        run: forge test --mc ClearlineInvariantTest
+        env:
+          FOUNDRY_INVARIANT_RUNS: 256
+          FOUNDRY_INVARIANT_DEPTH: 64
+
+  harness:
+    name: harness (typecheck)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: harness
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: harness/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck

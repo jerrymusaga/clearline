@@ -1,0 +1,186 @@
+# Clearline
+
+[![ci](https://github.com/OWNER/clearline/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/clearline/actions/workflows/ci.yml)
+<!-- Replace OWNER with your GitHub user or org after pushing. -->
+
+**USDC from Base Sepolia to Unichain Sepolia (and back) in about two seconds, with nothing off-chain in between.**
+
+**Judges:** [JUDGES.md](JUDGES.md) verifies everything in two minutes. The DoraHacks write-up is [docs/SUBMISSION.md](docs/SUBMISSION.md).
+No solver, no relayer, no attester, no keeper: a reactive contract on Reactive Network is the only
+component between the two chains.
+
+Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon/detail), track **Every Second Counts**.
+
+```
+ Base Sepolia                     Reactive Lasna                      Unichain Sepolia
+ ────────────                     ──────────────                      ────────────────
+ user ── open(100 USDC) ──► OrderOpened ──► ClearlineHub.react()
+                                            │ within instant budget?
+                                            └─ requestCallback ──────► ClearlineSpoke.deliver()
+                                                                       recipient paid 99.95 USDC
+                                            ◄── Delivered ─────────────┘
+ ClearlineSpoke.settle() ◄── requestCallback
+ escrow joins LP liquidity
+```
+
+The user feels one loop, the one the track is about: **origin event → Reactive → destination callback**.
+
+## Why this needs Reactive (and what it replaces)
+
+Moving value between chains needs someone to notice an event on chain A and act on chain B. Today
+that someone is off-chain:
+
+| Approach | Who acts on the destination | Time to funds |
+|---|---|---|
+| Intent bridges (Across, etc.) | a solver fronting its own inventory, repaid later through an optimistic settlement layer | seconds for the user; the solver waits [~1.5 h bundles + a challenge window](https://docs.across.to/introduction/actors) |
+| CCTP v2 Fast Transfer | Circle's attestation service, then a relayer submits the mint | [8–20 s](https://eco.com/support/en/articles/11813797) |
+| **Clearline** | **the hub contract on Reactive Network** | **~1 Reactive block + 1 destination block** |
+
+Remove Reactive from Clearline and you need a relayer network, a solver network or an attester. With
+Reactive Omni (CometBFT, ~1 s blocks, instant finality), the reactive contract is fast enough to be the
+whole bridge, and anyone can open a route with nothing but liquidity providers.
+
+## What it does
+
+- **Instant path.** An order within the destination's instant budget is paid on the destination in the
+  next Reactive block. The escrow is then released into the pool on the origin.
+- **Finality-delayed path.** Orders above the budget wait `finalityDelay` before delivery. The budget is
+  a token bucket per destination: it caps how much the pool can lose if an origin deposit is reorganized
+  away after being paid. This is the same trade Circle makes with its Fast Transfer Allowance, but owned
+  by LPs, on-chain and rate-limited. See [docs/SECURITY.md](docs/SECURITY.md).
+- **Queue.** If the destination is short of liquidity, the payout waits in a FIFO queue and is paid the
+  moment liquidity returns (an LP deposit, or the settlement of an order going the other way).
+- **Expiry and refund.** Every order has a deadline (a timestamp; Base Sepolia makes a block every 200 ms).
+  The destination never pays after it; an unpaid order is expired there and refunded in full on the origin.
+  The destination is the single place that decides paid vs expired, so an order can never be both.
+- **Self-healing.** A cron subscription, active only while something is in flight, re-sends any callback
+  that was not acknowledged, releases delayed orders, expires late ones and nudges queued payouts. Every
+  callback is idempotent.
+- **Liquidity providers.** LPs deposit on either chain and earn the fee (5 bps by default). Shares live on
+  the hub, the only contract that sees the pool's inventory on both chains at once. Withdrawals are approved
+  only against liquidity that is not promised to pending orders. Users always come first: an LP payout that
+  user flow overtakes is cancelled after 10 minutes and the shares returned.
+
+## How the reactive contract is used
+
+`ClearlineHub` ([src/ClearlineHub.sol](src/ClearlineHub.sol)) runs on Lasna and does all of the cross-chain work:
+
+| Reactive feature | Where |
+|---|---|
+| Subscriptions to every event of each spoke, added at registration (`SYSTEM.subscribe`, topic wildcard) | `registerSpoke` |
+| Per-order state machine driven by logs from two chains | `react` → `_onOpened`, `_onDelivered`, `_onQueued`, `_onExpired`, `_onSettled`, `_onRefunded` |
+| Callbacks to both chains (`requestCallbackV_1_0`) | `_advance`, `_nudge`, LP payouts |
+| Cron subscribed only while orders are live, unsubscribed when idle (ticks are billed even when idle) | `_ensureCron`, `_stopCron`, `_sweep` |
+| Cross-chain state no single chain has: inventory, commitments, LP shares | LP ledger, `available()` |
+| Debt handling: public `coverDebt()` on hub and spokes, so anyone can restart a stalled contract | both contracts |
+
+Spokes ([src/ClearlineSpoke.sol](src/ClearlineSpoke.sol)) accept callbacks only from their chain's
+callback proxy (`onlyServiceProvider`) and only when the injected sender is the hub (`onlyCallbackSender`).
+
+## Repository
+
+```
+src/
+  ClearlineHub.sol           reactive contract (Lasna)
+  ClearlineSpoke.sol         vault + escrow + payout queue (Base Sepolia, Unichain Sepolia)
+  interfaces/IClearlineSpoke.sol
+  libraries/OrderLib.sol     the order and its id
+test/
+  utils/ReactiveSim.sol      simulated Reactive Network: subscriptions, react() under the 900k gas cap,
+                             callback proxies with gas limits and sender injection, cron, dropped callbacks
+  Clearline.e2e.t.sol        end-to-end flows, failure cases, security, fuzzing
+  ClearlineUnit.t.sol        validation, admin and access control
+  invariant/                 random multi-chain traffic with safety and liveness invariants
+script/
+  Deploy.s.sol               DeployHub, DeploySpoke, ConfigureHub
+  deploy.sh                  full testnet deploy
+harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
+                             traffic bot, flow recorder (paths), JUDGES.md / write-up generator
+docs/                        SECURITY.md, LATENCY.md, PLAN.md, SUBMISSION.md (generated)
+JUDGES.md                    generated: contracts, every flow with tx links, latency, live traffic
+.github/workflows/ci.yml     fmt, build, tests, deep invariants, harness typecheck
+```
+
+## Run the tests
+
+Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
+
+```bash
+forge test                                   # 51 tests: e2e, unit, fuzz, invariants
+FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
+```
+
+The invariant suite drives random orders, deposits, withdrawals, dropped callbacks and time jumps across
+both chains and checks, after every call: each spoke's token balance equals its books; no order is both
+paid and refunded; no token is created. After each run it lets the network go quiet and checks that every
+order resolved and the hub's ledger matches both spokes exactly.
+
+## Run it locally (no faucets)
+
+Three anvil chains with the real chain IDs and block times (Lasna 1 s, Base Sepolia 200 ms, Unichain
+Sepolia 1 s), the contracts deployed by the real deploy scripts, and a relayer that stands in for
+Reactive Network:
+
+```bash
+cd harness && npm install
+npm run localnet                      # terminal 1: chains + deploy + relayer
+npm run seed                          # terminal 2: mint test USDC, add liquidity on both chains
+npm run latency -- --count 20         # open orders both ways and time every leg
+npm run latency -- --direction base-uni --count 2 --burst 5
+npm run latency -- --direction uni-base --count 1 --amount 600 --timeout 150   # over budget: delayed path
+```
+
+The local relayer is an approximation for development. **The numbers that count come from testnet.**
+
+## Deploy to testnet
+
+1. `cp .env.example .env` and set `PRIVATE_KEY` (a fresh testnet key).
+2. Fund the deployer:
+   - **lREACT on Lasna:** send Sepolia ETH to the faucet contract on Ethereum Sepolia
+     `0x9b9BB25f1A81078C544C829c5EB7822d747Cf434` or on Base Sepolia `0x2afaFD298b23b62760711756088F75B7409f5967`
+     (1 ETH → 100 lREACT, max 5 ETH per transaction) ([docs](https://dev.reactive.network/reactive-mainnet)).
+   - **ETH** on Base Sepolia and Unichain Sepolia for gas and for each spoke's callback fees.
+   - **USDC** from [faucet.circle.com](https://faucet.circle.com) on both chains (20 USDC every 2 hours per chain).
+3. `./script/deploy.sh` deploys the hub, both spokes, registers them and sets the budgets. Addresses land
+   in `deployments/`.
+4. `cd harness && npm run seed -- --network testnet --amount 15`
+5. `npm run latency -- --network testnet --count 50 --amount 0.5`, then
+   `npm run report -- results/latency-testnet-*.csv`.
+6. `npm run paths -- --network testnet` runs every flow once (instant, delayed, expired then refunded,
+   queued then paid, LP deposit and withdrawal) and records its transactions on all three chains. It
+   briefly changes the instant budget and restores it, so pause the traffic bot while it runs.
+7. `npm run judges` regenerates [JUDGES.md](JUDGES.md) and [docs/SUBMISSION.md](docs/SUBMISSION.md) from
+   that evidence. Set `REPO_URL`, `VIDEO_URL` and `DASHBOARD_URL` to fill in the links.
+
+### Keep it live until judging
+
+```bash
+cd harness
+nohup npm run bot -- --network testnet --every 180 --amount 0.2 --topup > bot.log 2>&1 &
+```
+
+The bot opens a small order every 3 minutes, alternating direction (its own orders recycle its USDC),
+logs every loop to `results/bot-testnet.csv`, and every 10 orders checks the hub's lREACT and both
+spokes' callback funds and debt. With `--topup` it refills them from its own wallet. Run it on a machine
+that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic, never as demand.
+
+| Contract | Chain | Address |
+|---|---|---|
+| ClearlineHub | Reactive Lasna (5318007) | _after deploy_ |
+| ClearlineSpoke | Base Sepolia (84532) | _after deploy_ |
+| ClearlineSpoke | Unichain Sepolia (1301) | _after deploy_ |
+
+## Latency
+
+Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#4-latency).
+Methodology: [docs/LATENCY.md](docs/LATENCY.md). Every measured order records its three transaction
+hashes (origin open, Lasna react, destination payout) so any number can be checked on an explorer.
+
+## Security
+
+Testnet software, unaudited. Trust assumptions, owner powers, the reorg budget and known limitations are
+in [docs/SECURITY.md](docs/SECURITY.md).
+
+## License
+
+MIT
