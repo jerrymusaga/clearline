@@ -172,6 +172,7 @@ that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic
 | ClearlineSpoke | Unichain Sepolia (1301) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://sepolia.uniscan.xyz/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
 
 The three contracts share one address because each was the deployer's first transaction on its chain.
+Source is verified on [Sourcify](https://repo.sourcify.dev/84532/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) for all three (exact match).
 
 ## Latency
 
