@@ -1,9 +1,8 @@
 # Clearline
 
-[![ci](https://github.com/OWNER/clearline/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/clearline/actions/workflows/ci.yml)
-<!-- Replace OWNER with your GitHub user or org after pushing. -->
+[![ci](https://github.com/jerrymusaga/clearline/actions/workflows/ci.yml/badge.svg)](https://github.com/jerrymusaga/clearline/actions/workflows/ci.yml)
 
-**USDC from Base Sepolia to Unichain Sepolia (and back) in about two seconds, with nothing off-chain in between.**
+**USDC from Base Sepolia to Unichain Sepolia (and back), paid on the destination about two seconds after the origin block, with nothing off-chain in between.**
 
 **Judges:** [JUDGES.md](JUDGES.md) verifies everything in two minutes. The DoraHacks write-up is [docs/SUBMISSION.md](docs/SUBMISSION.md).
 No solver, no relayer, no attester, no keeper: a reactive contract on Reactive Network is the only
@@ -168,13 +167,16 @@ that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic
 
 | Contract | Chain | Address |
 |---|---|---|
-| ClearlineHub | Reactive Lasna (5318007) | _after deploy_ |
-| ClearlineSpoke | Base Sepolia (84532) | _after deploy_ |
-| ClearlineSpoke | Unichain Sepolia (1301) | _after deploy_ |
+| ClearlineHub | Reactive Lasna (5318007) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://lasna.reactscan.net/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
+| ClearlineSpoke | Base Sepolia (84532) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://sepolia.basescan.org/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
+| ClearlineSpoke | Unichain Sepolia (1301) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://sepolia.uniscan.xyz/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
+
+The three contracts share one address because each was the deployer's first transaction on its chain.
 
 ## Latency
 
-Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#4-latency).
+On testnet the destination pays a median of 2 s after the origin block (7 orders so far, slowest 3 s),
+by block timestamps. Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#4-latency).
 Methodology: [docs/LATENCY.md](docs/LATENCY.md). Every measured order records its three transaction
 hashes (origin open, Lasna react, destination payout) so any number can be checked on an explorer.
 
