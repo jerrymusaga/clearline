@@ -3,7 +3,7 @@
  *   npm run seed -- --amount 1000                 # local
  *   npm run seed -- --network testnet --amount 15 # testnet, USDC from faucet.circle.com
  */
-import { parseUnits, maxUint256 } from "viem";
+import { formatUnits, parseUnits, maxUint256 } from "viem";
 import { erc20Abi, spokeAbi, hubAbi } from "./abi.js";
 import { arg, loadNetwork, sleep } from "./config.js";
 import { legClients, lasnaClient } from "./clients.js";
@@ -27,7 +27,7 @@ async function main() {
     }
     const h = await lp.wallet.writeContract({ chain: null, account: lp.account, address: leg.spoke, abi: spokeAbi, functionName: "depositLiquidity", args: [amount] });
     await lp.client.waitForTransactionReceipt({ hash: h });
-    console.log(`${leg.key}: deposited ${arg("amount", "")} into ${leg.spoke} (tx ${h})`);
+    console.log(`${leg.key}: deposited ${formatUnits(amount, 6)} USDC into ${leg.spoke} (tx ${h})`);
   }
   await sleep(4000);
   const lasna = lasnaClient(net);
