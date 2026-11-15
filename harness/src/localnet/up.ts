@@ -87,6 +87,13 @@ async function main() {
   const sb = readDeployment("local-84532.json").spoke;
   const su = readDeployment("local-1301.json").spoke;
 
+  forge(["script", "script/Deploy.s.sol:DeployResolver", "--rpc-url", LOCAL_RPC.base, "--broadcast", "--slow"], {
+    ...base, HUB: hub, SPOKE: sb, PEER_CHAIN_ID: "1301", PEER_TOKEN: mu.token,
+  });
+  forge(["script", "script/Deploy.s.sol:DeployResolver", "--rpc-url", LOCAL_RPC.uni, "--broadcast", "--slow"], {
+    ...base, HUB: hub, SPOKE: su, PEER_CHAIN_ID: "84532", PEER_TOKEN: mb.token,
+  });
+
   forge(["script", "script/Deploy.s.sol:ConfigureHub", "--rpc-url", LOCAL_RPC.lasna, "--broadcast", "--slow"], {
     ...base, HUB: hub, BASE_SPOKE: sb, UNI_SPOKE: su, BUDGET_CAP: "500000000", BUDGET_REFILL: "5000000",
   });

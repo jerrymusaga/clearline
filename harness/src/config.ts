@@ -23,6 +23,8 @@ export type Leg = {
   spoke: Address;
   token: Address;
   callbackProxy: Address;
+  /** ERC-7683 resolver for orders arriving on this chain; absent on deployments made before it existed. */
+  resolver?: Address;
   explorer: string;
 };
 
@@ -59,6 +61,11 @@ function loadEnv(): Record<string, string> {
   return out;
 }
 
+function readResolver(file: string): Address | undefined {
+  const path = resolve(ROOT, "deployments", file);
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")).resolver as Address) : undefined;
+}
+
 function readJson(file: string): any {
   const path = resolve(ROOT, "deployments", file);
   if (!existsSync(path)) throw new Error(`missing deployments/${file}: deploy first`);
@@ -75,8 +82,8 @@ export function loadNetwork(name: string = arg("network", "local")): Network {
       lasnaRpc: LOCAL_RPC.lasna,
       lasnaExplorer: "",
       hub,
-      base: { key: "base", chain: baseSepolia, rpc: LOCAL_RPC.base, spoke: b.spoke, token: b.token, callbackProxy: b.callbackProxy, explorer: "" },
-      uni: { key: "uni", chain: unichainSepolia, rpc: LOCAL_RPC.uni, spoke: u.spoke, token: u.token, callbackProxy: u.callbackProxy, explorer: "" },
+      base: { key: "base", chain: baseSepolia, rpc: LOCAL_RPC.base, spoke: b.spoke, token: b.token, callbackProxy: b.callbackProxy, resolver: readResolver("local-resolver-84532.json"), explorer: "" },
+      uni: { key: "uni", chain: unichainSepolia, rpc: LOCAL_RPC.uni, spoke: u.spoke, token: u.token, callbackProxy: u.callbackProxy, resolver: readResolver("local-resolver-1301.json"), explorer: "" },
       keys: ANVIL_KEYS.slice(0, 2),
       mintable: true,
     };
@@ -93,11 +100,13 @@ export function loadNetwork(name: string = arg("network", "local")): Network {
     hub,
     base: {
       key: "base", chain: baseSepolia, rpc: env.BASE_SEPOLIA_RPC ?? "https://sepolia.base.org",
-      spoke: b.spoke, token: b.token, callbackProxy: b.callbackProxy, explorer: "https://sepolia.basescan.org",
+      spoke: b.spoke, token: b.token, callbackProxy: b.callbackProxy, resolver: readResolver("resolver-84532.json"),
+      explorer: "https://sepolia.basescan.org",
     },
     uni: {
       key: "uni", chain: unichainSepolia, rpc: env.UNICHAIN_SEPOLIA_RPC ?? "https://sepolia.unichain.org",
-      spoke: u.spoke, token: u.token, callbackProxy: u.callbackProxy, explorer: "https://sepolia.uniscan.xyz",
+      spoke: u.spoke, token: u.token, callbackProxy: u.callbackProxy, resolver: readResolver("resolver-1301.json"),
+      explorer: "https://sepolia.uniscan.xyz",
     },
     keys: [env.PRIVATE_KEY as Hex, (env.LP_PRIVATE_KEY ?? env.PRIVATE_KEY) as Hex],
     mintable: false,

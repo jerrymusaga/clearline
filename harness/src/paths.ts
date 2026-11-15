@@ -20,7 +20,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createWalletClient, http, parseEventLogs, parseUnits, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { hubAbi, spokeAbi } from "./abi.js";
+import { erc20Abi, hubAbi, spokeAbi } from "./abi.js";
+import { solve } from "./solver.js";
 import { arg, lasna as lasnaChain, LASNA_TIP, loadNetwork, sleep } from "./config.js";
 import { legClients, type LegClients } from "./clients.js";
 import {
@@ -28,6 +29,7 @@ import {
   blockAt, watchLogs,
 } from "./measure.js";
 
+const DELAYED = 1;
 const SETTLED = 7;
 const REFUNDED = 8;
 
@@ -44,7 +46,7 @@ export type PathResult = {
 const net = loadNetwork();
 const ctx: Ctx = makeCtx(net);
 const amount = parseUnits(arg("amount", "0.5"), 6);
-const only = arg("only", "instant,delayed,expired,drained,lp").split(",");
+const only = arg("only", "instant,delayed,solver,expired,drained,lp").split(",");
 const owner = privateKeyToAccount(net.keys[0]);
 const lasnaWallet = createWalletClient({
   account: owner,
@@ -120,6 +122,48 @@ async function delayed(): Promise<PathResult> {
     return {
       id: "delayed", title: "Over the instant budget: waits for finality (Unichain Sepolia → Base Sepolia)",
       proves: `An order larger than the destination's instant budget is held for the ${finality}s finality delay before payout, bounding what an origin reorg could cost the pool.`,
+      orderId: op.orderId, amount: Number(amount) / 1e6, entries: await orderTimeline(ctx, op.orderId, o, d, op),
+    };
+  });
+}
+
+/**
+ * An order the pool holds back (over its instant budget) is filled by a solver that only reads
+ * the ERC-7683 resolver, and the hub repays it from the origin escrow.
+ */
+async function solverFlow(): Promise<PathResult> {
+  const [o, d] = [ctx.base, ctx.uni];
+  const meta = {
+    id: "solver", title: "Held for finality, filled by an ERC-7683 solver (Base Sepolia → Unichain Sepolia)",
+    proves: "An order the pool will not pay instantly is open to any solver. The solver here is harness/src/solver.ts, which knows only the resolver's address: it resolves the order's payload, executes the one step it is given, and is repaid the escrow on the origin by the hub.",
+  };
+  if (!d.leg.resolver) return { ...meta, entries: [], skipped: "this deployment has no resolver" };
+  await ensureFunds(ctx, o, amount);
+  await ensureFunds(ctx, d, amount); // the solver's own funds on the destination
+  return withBudget(d.leg.chain.id, 1n, 0n, async () => {
+    const op = await openOrder(ctx, o, d, amount, 900);
+    const receipt = await o.client.getTransactionReceipt({ hash: op.openTx });
+    // The payload is the data of the OrderOpened log: the order, ABI-encoded.
+    const payload = receipt.logs.find((l) => l.address.toLowerCase() === o.leg.spoke.toLowerCase() && l.topics[1] === op.orderId)!.data;
+    await waitHubStage(ctx, op.orderId, DELAYED);
+
+    const filled = await solve(d, d.leg.resolver!, payload, { [o.leg.chain.id]: o, [d.leg.chain.id]: d }, d.account.address);
+    const pay = filled.payments[0];
+    log(`solver: filled in ${filled.tx}, expecting ${Number(pay.amount) / 1e6} USDC on chain ${pay.chainId} within ~${pay.estimatedDelaySeconds}s`);
+    const paid = watchLogs(o.client, { address: pay.token, event: ev(erc20Abi, "Transfer"), args: { from: pay.sender, to: d.account.address } }, op.originFrom);
+    let transfer: any;
+    for (const started = Date.now(); Date.now() - started < 180_000 && !transfer; ) {
+      transfer = (await paid()).find((l: any) => l.args.value === pay.amount && l.blockNumber > op.openBlock);
+      if (!transfer) await sleep(200);
+    }
+    if (!transfer) throw new Error("the solver was not repaid");
+    await waitHubStage(ctx, op.orderId, SETTLED);
+    const [fillBlock, payBlock] = await Promise.all([blockAt(d.client, filled.block), blockAt(o.client, transfer.blockNumber)]);
+    const repaidAfter = Number(payBlock.timestamp) - Number(fillBlock.timestamp);
+    log(`solver: repaid ${repaidAfter}s after the fill`);
+    return {
+      ...meta,
+      proves: `${meta.proves} Repaid ${repaidAfter} s after the fill by block timestamps (the resolver states ${pay.estimatedDelaySeconds} s). Assumptions the resolver named for the solver to check: ${filled.assumptions.join(", ")}.`,
       orderId: op.orderId, amount: Number(amount) / 1e6, entries: await orderTimeline(ctx, op.orderId, o, d, op),
     };
   });
@@ -265,7 +309,7 @@ async function lpFlow(): Promise<PathResult> {
 
 // ------------------------------------------------------------------------------ main
 
-const FLOWS: Record<string, () => Promise<PathResult>> = { instant, delayed, expired, drained, lp: lpFlow };
+const FLOWS: Record<string, () => Promise<PathResult>> = { instant, delayed, solver: solverFlow, expired, drained, lp: lpFlow };
 
 async function main() {
   const hubOwner = await ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "owner" }) as Address;
@@ -274,7 +318,7 @@ async function main() {
   for (const id of only) {
     const flow = FLOWS[id];
     if (!flow) throw new Error(`unknown flow ${id}`);
-    if (!isOwner && id === "delayed") {
+    if (!isOwner && (id === "delayed" || id === "solver")) {
       results.push({ id, title: id, proves: "", entries: [], skipped: "needs the hub owner key to set budgets" });
       continue;
     }

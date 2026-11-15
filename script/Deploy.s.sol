@@ -6,6 +6,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
 import {ClearlineHub} from "../src/ClearlineHub.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
+import {ClearlineResolver} from "../src/erc7683/ClearlineResolver.sol";
 
 /// @notice Step 1, on Reactive Lasna: deploy and fund the hub.
 ///   PRIVATE_KEY=0x.. forge script script/Deploy.s.sol:DeployHub --rpc-url $LASNA_RPC --broadcast
@@ -68,7 +69,41 @@ contract DeploySpoke is Script {
     }
 }
 
-/// @notice Step 3, on Reactive Lasna: register both spokes (subscribes the hub to their events)
+/// @notice Step 3, on each of Base Sepolia and Unichain Sepolia: deploy the ERC-7683 resolver that
+///         describes orders arriving on that chain to solvers.
+///   SPOKE=0x.. HUB=0x.. PEER_CHAIN_ID=1301 PEER_TOKEN=0x.. \
+///   forge script script/Deploy.s.sol:DeployResolver --rpc-url $BASE_SEPOLIA_RPC --broadcast
+contract DeployResolver is Script {
+    function run() external returns (ClearlineResolver resolver) {
+        ClearlineSpoke spoke = ClearlineSpoke(payable(vm.envAddress("SPOKE")));
+        uint256[] memory origins = new uint256[](1);
+        address[] memory tokens = new address[](1);
+        origins[0] = vm.envUint("PEER_CHAIN_ID");
+        tokens[0] = vm.envAddress("PEER_TOKEN");
+
+        vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
+        resolver = new ClearlineResolver(
+            spoke,
+            vm.envOr("HUB_CHAIN_ID", uint256(5_318_007)),
+            vm.envAddress("HUB"),
+            origins,
+            tokens,
+            // Fill -> repayment is two hops (destination -> Lasna -> origin); measured at a few
+            // seconds on testnet. Stated with margin, as the ERC asks for high confidence.
+            vm.envOr("REPAYMENT_SECONDS", uint256(15))
+        );
+        vm.stopBroadcast();
+
+        console.log("ClearlineResolver", address(resolver), "chain", block.chainid);
+        string memory tag = vm.envOr("DEPLOY_TAG", string(""));
+        vm.writeJson(
+            vm.serializeAddress("resolver", "resolver", address(resolver)),
+            string.concat("deployments/", tag, "resolver-", vm.toString(block.chainid), ".json")
+        );
+    }
+}
+
+/// @notice Step 4, on Reactive Lasna: register both spokes (subscribes the hub to their events)
 ///         and set the instant-delivery budgets.
 contract ConfigureHub is Script {
     function run() external {

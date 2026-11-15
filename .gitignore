@@ -27,3 +27,6 @@ docs/PLAN.md
 .vscode/
 .idea/
 .claude/
+
+# one-off local tooling
+script/local/

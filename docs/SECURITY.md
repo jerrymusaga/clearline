@@ -63,6 +63,26 @@ Tests: `test_reorgedDeposit_isWrittenOffAtOnce_andEveryLpSharesTheLoss`,
 `test_retrySettle_recoversADepositThatWasIncludedAgain`,
 `test_writtenOffOrder_isRecoveredIfItsEscrowSettlesAfterAll`.
 
+## Solver fills
+
+`fill(order, repayTo)` is permissionless. What keeps it safe for the pool and for users:
+
+- **The destination still decides.** A fill succeeds only while the order is unpaid, unexpired and before
+  its deadline, and marks it paid in the same transaction. After that it cannot expire, so it cannot be
+  refunded, so the escrow has exactly one place to go. A fill after the pool paid, or after the deadline,
+  reverts. Fuzzed with a solver and the pool racing for the same orders
+  (`testFuzz_solverAndPoolNeverBothPay`) and included in the invariant campaign.
+- **The solver uses their own money.** The pool's liquidity does not move, the hub does not count the
+  escrow as the pool's, and LP share price is unchanged. The solver earns the order's fee.
+- **The solver carries the origin risk they chose.** The destination cannot know whether an order exists
+  on the origin. A solver who fills an order whose deposit was reorganized away, or that was never opened,
+  has paid the recipient and is not repaid; LPs lose nothing
+  (`test_solverNotThePool_carriesAReorgedDeposit`). The resolver states this as the named assumption
+  `clearline.origin-escrow`, and repayment's dependence on Reactive Network as
+  `reactive-network.settlement`.
+- **Repayment that cannot be pushed is held.** If `repayTo` cannot receive the token, the amount is
+  claimable from the origin spoke with `claim`.
+
 ## Inventory pricing
 
 With a fee schedule set, the hub quotes each route's fee from the destination's share of the pool's free
@@ -173,6 +193,10 @@ different amount or recipient than the one the user signed up for on the origin.
   transaction plus a 5 bps fee. Spokes refuse orders under `minAmount` (0.1 USDC as deployed). On mainnet the
   fee would need a flat component that covers callback costs. `requestWithdrawal` is likewise cheap to
   call and costs the hub one reaction.
+- **Fills of orders that do not exist** cost the hub one reaction each (it looks the order up and ignores
+  it), like any other event a spoke emits. The filler has paid a real transfer to do it, but on a cheap
+  chain that is less than the reaction costs. Same class as the item above; the fix is the same flat fee
+  plus per-topic subscriptions.
 - **Sweep throughput.** One cron tick services at most 6 live items (to stay well under the 900k gas cap),
   round-robin. With many orders in flight, retries and expiries are visited less often. Healthy orders do
   not need the sweep at all: they are driven by events. Use `CRON1_TOPIC` instead of `CRON10_TOPIC` for

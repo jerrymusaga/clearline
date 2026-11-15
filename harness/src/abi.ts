@@ -23,7 +23,9 @@ export const spokeAbi = parseAbi([
   `event OrderOpened(bytes32 indexed orderId, ${ORDER} order)`,
   "event Settled(bytes32 indexed orderId, uint256 amount)",
   "event Refunded(bytes32 indexed orderId, address indexed sender, uint256 amount)",
-  "event Delivered(bytes32 indexed orderId, address indexed recipient, uint256 amountOut)",
+  "event Delivered(bytes32 indexed orderId, address indexed recipient, uint256 amountOut, address filler)",
+  `function fill(${ORDER} order, address repayTo)`,
+  "function fillerOf(bytes32 orderId) view returns (address)",
   "event Queued(bytes32 indexed orderId, uint256 amountOut)",
   "event Expired(bytes32 indexed orderId)",
   "event LiquidityDeposited(address indexed lp, uint256 amount)",
@@ -66,6 +68,7 @@ export const hubAbi = parseAbi([
 ]);
 
 export const erc20Abi = parseAbi([
+  "event Transfer(address indexed from, address indexed to, uint256 value)",
   "function approve(address spender, uint256 amount) returns (bool)",
   "function allowance(address owner, address spender) view returns (uint256)",
   "function balanceOf(address) view returns (uint256)",
@@ -91,3 +94,25 @@ export const STAGES = [
 
 /** IPayable: the system contract and every callback proxy expose debt(). */
 export const payableAbi = parseAbi(["function debt(address) view returns (uint256)"]);
+
+/** ERC-7683 (resolver draft): what a resolver returns, and the marker interfaces its entries are encoded with. */
+export const resolverAbi = parseAbi([
+  "struct Assumption { string name; bytes data; }",
+  "struct ResolvedOrder { bytes[] steps; bytes[] variables; bytes[] payments; Assumption[] assumptions; }",
+  "function resolve(bytes payload) view returns (ResolvedOrder)",
+]);
+export const erc7683Abi = parseAbi([
+  "function Call(bytes target, bytes4 selector, bytes[] arguments, bytes[] attributes)",
+  "function PaymentRecipient()",
+  "function PaymentChain()",
+  "function StepCaller(uint256 stepIdx)",
+  "function ERC20(bytes token, bytes sender, bytes amountFormula, uint256 recipientVarIdx, uint256 onStepIdx, uint256 estimatedDelaySeconds)",
+  "function SpendsERC20(bytes token, bytes amountFormula, bytes spender, bytes recipient)",
+  "function SpendsGas(bytes amountFormula)",
+  "function TimingBounds(string field, bytes lowerBound, bytes upperBound)",
+  "function NeedsStep(uint256 stepIdx)",
+  "function NeedsVariable(uint256 varIdx)",
+  "function RevertPolicy(string policy, bytes expectedReason)",
+  "function Constant(uint256 val)",
+  "function Variable(uint256 varIdx)",
+]);

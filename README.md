@@ -24,6 +24,11 @@ Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive
 
 The user feels one loop, the one the track is about: **origin event → Reactive → destination callback**.
 
+Orders the pool will not pay at once (over its instant budget, or more than it holds) are open to any
+solver through an [ERC-7683](https://eips.ethereum.org/EIPS/eip-7683) resolver. The solver pays the
+recipient and the hub repays it from the origin escrow two hops later: seconds, where solver networks
+usually wait for a batch and a challenge window.
+
 ## Why this needs Reactive (and what it replaces)
 
 Moving value between chains needs someone to notice an event on chain A and act on chain B. Today
@@ -65,6 +70,17 @@ whole bridge, and anyone can open a route with nothing but liquidity providers.
 - **A reorg turns instant mode off.** If the origin has no escrow for an order the destination already
   paid, the origin spoke reports it instead of reverting. The hub writes the loss off across all shares at
   once and makes every further order from that chain wait `finalityDelay` until the owner resumes it.
+- **Open to solvers, repaid in seconds.** `fill(order, repayTo)` on the destination lets anyone pay an
+  order the pool has not paid yet and name where to be repaid. The destination stays the one place that
+  decides paid vs expired, so once a fill lands the escrow can only go to that solver. The hub reacts to
+  the fill and has the origin release the escrow, fee included. No bundle, no challenge period, no claim
+  transaction.
+- **ERC-7683 resolver.** [`ClearlineResolver`](src/erc7683/ClearlineResolver.sol) implements the current
+  resolver draft of the standard: `resolve(payload)` returns the fill as a `Call` step with what it
+  spends, its deadline and its revert policy, the repayment as an `ERC20` payment with an
+  `estimatedDelaySeconds` of 15, and the two things it cannot check from the destination as named
+  assumptions. The payload is the data of the origin's `OrderOpened` log. [`harness/src/solver.ts`](harness/src/solver.ts)
+  is a solver that knows only the resolver's address and fills orders with it.
 - **Liquidity providers.** LPs deposit on either chain and earn the fee (5 bps by default). Shares live on
   the hub, the only contract that sees the pool's inventory on both chains at once. Withdrawals are approved
   only against liquidity that is not promised to pending orders. Users always come first: an LP payout that
@@ -83,6 +99,7 @@ whole bridge, and anyone can open a route with nothing but liquidity providers.
 | Cross-chain state no single chain has: inventory, commitments, LP shares | LP ledger, `available()` |
 | Pricing from that state: requotes a route when its destination changes inventory tier | `_reprice`, `_requote` |
 | Reacting to evidence of an origin reorg: write-off and halt of instant delivery | `_onSettleRejected` |
+| Settlement for third-party fills: sees a solver's fill on one chain, releases its escrow on the other | `_onDelivered`, `_advance` |
 | Debt handling: public `coverDebt()` on hub and spokes, so anyone can restart a stalled contract | both contracts |
 
 Spokes ([src/ClearlineSpoke.sol](src/ClearlineSpoke.sol)) accept callbacks only from their chain's
@@ -94,6 +111,7 @@ callback proxy (`onlyServiceProvider`) and only when the injected sender is the 
 src/
   ClearlineHub.sol           reactive contract (Lasna)
   ClearlineSpoke.sol         vault + escrow + payout queue (Base Sepolia, Unichain Sepolia)
+  erc7683/                   ClearlineResolver, the ERC's interfaces, ERC-7930 addresses
   interfaces/IClearlineSpoke.sol
   libraries/OrderLib.sol     the order and its id
 test/
@@ -102,12 +120,15 @@ test/
   Clearline.e2e.t.sol        end-to-end flows, failure cases, security, fuzzing
   ClearlineUnit.t.sol        validation, admin and access control
   ClearlineFees.t.sol        inventory pricing: tiers, hysteresis, stale quotes, minimum output
+  ClearlineSolver.t.sol      solver fills: held, queued and racing orders, reorgs, repayment
+  ClearlineResolver.t.sol    the resolved order, and a fill built from nothing but it
   invariant/                 random multi-chain traffic with safety and liveness invariants
 script/
   Deploy.s.sol               DeployHub, DeploySpoke, ConfigureHub
   deploy.sh                  full testnet deploy
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
-                             traffic bot, flow recorder (paths), JUDGES.md / write-up generator
+                             traffic bot, flow recorder (paths), an ERC-7683 solver,
+                             JUDGES.md / write-up generator
 docs/                        SECURITY.md, LATENCY.md, PLAN.md, SUBMISSION.md (generated)
 JUDGES.md                    generated: contracts, every flow with tx links, latency, live traffic
 .github/workflows/ci.yml     fmt, build, tests, deep invariants, harness typecheck
@@ -118,7 +139,7 @@ JUDGES.md                    generated: contracts, every flow with tx links, lat
 Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
 
 ```bash
-forge test                                   # 71 tests: e2e, unit, fuzz, invariants
+forge test                                   # 85 tests: e2e, unit, fuzz, invariants
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
 ```
 
@@ -183,7 +204,7 @@ that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic
 | ClearlineSpoke | Unichain Sepolia (1301) | [`0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2`](https://sepolia.uniscan.xyz/address/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) |
 
 These addresses run the build tagged [`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15).
-Inventory pricing and the reorg halt on `main` are newer and not deployed yet.
+Inventory pricing, the reorg halt, solver fills and the resolver on `main` are newer and not deployed yet.
 The three contracts share one address because each was the deployer's first transaction on its chain.
 Source is verified on [Sourcify](https://repo.sourcify.dev/84532/0x88a72c5B85CbF5440C97D6B80a98d09bb3670cA2) for all three (exact match).
 

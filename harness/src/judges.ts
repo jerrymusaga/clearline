@@ -25,7 +25,7 @@ const outDir = resolve(arg("out-dir", ROOT));
 const repoUrl = process.env.REPO_URL ?? "https://github.com/OWNER/clearline";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 71;
+const TEST_COUNT = 85;
 
 // ------------------------------------------------------------------------------ evidence
 
@@ -263,6 +263,7 @@ Reactive's previous version [made a block every ~7 seconds](https://blog.reactiv
 - Sends callbacks to both chains; every callback is idempotent, so retries are always safe.
 - Subscribes to cron only while orders are in flight and unsubscribes when idle, since ticks are billed even when nothing happens.
 - Keeps the LP share ledger: it is the only contract that sees the pool's inventory on both chains at once.
+- Settles for solvers. Any solver can pay an order the pool has not paid yet; the hub sees that fill on the destination and has the origin release the escrow to the solver, a few seconds later. An [ERC-7683 resolver](${repoUrl}/blob/main/src/erc7683/ClearlineResolver.sol) describes the order to solvers in the standard's own terms, with an estimated repayment delay of 15 seconds.
 - Prices each route from that inventory. When one chain's free liquidity runs low, the hub raises the fee for sending into it and lowers the fee for sending out of it, with a callback to the vault, as soon as it sees the order that moved the balance. Flow that would drain the pool pays more; flow that rebalances it pays less.
 
 Take Reactive out and you need a relayer network, a solver network or an attester.

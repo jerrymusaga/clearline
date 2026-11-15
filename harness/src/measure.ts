@@ -257,6 +257,7 @@ export async function orderTimeline(ctx: Ctx, orderId: Hex, o: LegClients, d: Le
     logsSince(ctx.lasna, { address: ctx.net.hub, event: ev(hubAbi, "StageChanged"), args: { orderId } }, op.lasnaFrom),
   ]);
   const o_ = o.leg.key, d_ = d.leg.key;
+  const bySolver = delivered.length > 0 && BigInt((delivered[0] as any).args.filler) !== 0n;
   // Plain-English labels for the hub's stage changes, using the previous stage for context.
   const stageLabel = new Map<string, string>();
   let prev = "";
@@ -270,6 +271,7 @@ export async function orderTimeline(ctx: Ctx, orderId: Hex, o: LegClients, d: Le
       : st === "Delivering" ? "hub reacts: requests the payout on the destination"
       : st === "Queued" ? "hub: notes the payout is queued"
       : st === "Expiring" ? "hub: deadline passed, asks the destination to expire it"
+      : st === "Settling" && bySolver ? "hub reacts: sees the fill, releases the escrow to the solver on the origin"
       : st === "Settling" ? "hub reacts: releases the escrow into the pool on the origin"
       : st === "Refunding" ? "hub reacts: requests the full refund on the origin"
       : st === "Settled" ? "hub: order closed (settled)"
@@ -284,9 +286,9 @@ export async function orderTimeline(ctx: Ctx, orderId: Hex, o: LegClients, d: Le
       (l) => stageLabel.get(`${l.transactionHash}:${l.logIndex}`)!,
       (l) => HUB_RANK[STAGES[Number(l.args.stage)]] ?? 6)),
     ...(await entriesFrom(d.client, d_, queued.slice(0, 1), () => "Queued: destination short of liquidity", () => 3)),
-    ...(await entriesFrom(d.client, d_, delivered.slice(0, 1), () => "Delivered: recipient paid on destination", () => 7)),
+    ...(await entriesFrom(d.client, d_, delivered.slice(0, 1), () => bySolver ? "Delivered: a solver paid the recipient from its own funds" : "Delivered: recipient paid on destination", () => 7)),
     ...(await entriesFrom(d.client, d_, expired.slice(0, 1), () => "Expired: destination will never pay", () => 7)),
-    ...(await entriesFrom(o.client, o_, settled.slice(0, 1), () => "Settled: escrow joins pool liquidity", () => 9)),
+    ...(await entriesFrom(o.client, o_, settled.slice(0, 1), () => bySolver ? "Settled: escrow paid to the solver" : "Settled: escrow joins pool liquidity", () => 9)),
     ...(await entriesFrom(o.client, o_, refunded.slice(0, 1), () => "Refunded: full amount back to sender", () => 9)),
   ];
   return all.sort((a, b) => a.ts - b.ts || a.rank - b.rank);
