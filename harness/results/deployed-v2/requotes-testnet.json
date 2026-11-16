@@ -1,0 +1,86 @@
+{
+  "hub": "0x7dBD1bCac98A3Dc158A8851Ffc14B15992fFcC17",
+  "requotes": [
+    {
+      "tx": "0xebc3900610cb32c95d00155ee6c54f6cd30e336527612032fe54577ec4d44c78",
+      "block": 8412833,
+      "ts": 1794750653,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 1,
+      "dstRatio": 20000
+    },
+    {
+      "tx": "0xebc3900610cb32c95d00155ee6c54f6cd30e336527612032fe54577ec4d44c78",
+      "block": 8412833,
+      "ts": 1794750653,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 40,
+      "dstRatio": 0
+    },
+    {
+      "tx": "0x9357f813274bc572e74cd749ad8ceb04379fbb792adf91b6d5b01f9a23755d98",
+      "block": 8412842,
+      "ts": 1794750663,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 5,
+      "dstRatio": 10000
+    },
+    {
+      "tx": "0x9357f813274bc572e74cd749ad8ceb04379fbb792adf91b6d5b01f9a23755d98",
+      "block": 8412842,
+      "ts": 1794750663,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 5,
+      "dstRatio": 10000
+    },
+    {
+      "tx": "0xab29f3831d05711e54bb4b54db1fc43aaf88b4d89a8d986f25a84ce7c935ccda",
+      "block": 8413032,
+      "ts": 1794750865,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 1,
+      "dstRatio": 18750
+    },
+    {
+      "tx": "0xab29f3831d05711e54bb4b54db1fc43aaf88b4d89a8d986f25a84ce7c935ccda",
+      "block": 8413032,
+      "ts": 1794750865,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 40,
+      "dstRatio": 1249
+    },
+    {
+      "tx": "0x43105b72b5bf64e8ecb48ef747eb62497f332365958e5c57ff12858b8a428187",
+      "block": 8413129,
+      "ts": 1794750968,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 5,
+      "dstRatio": 10905
+    },
+    {
+      "tx": "0x43105b72b5bf64e8ecb48ef747eb62497f332365958e5c57ff12858b8a428187",
+      "block": 8413129,
+      "ts": 1794750968,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 5,
+      "dstRatio": 9094
+    },
+    {
+      "tx": "0xb715800085ddd7a02791fd98bdbe75346ec9f144e69bef26ff82685a5a3a2ae5",
+      "block": 8413153,
+      "ts": 1794750993,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 10,
+      "dstRatio": 7146
+    }
+  ]
+}

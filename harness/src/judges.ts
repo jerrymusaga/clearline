@@ -160,12 +160,22 @@ function requotesSection(): string {
   const shown = requotes.slice(0, 12);
   return [
     "Each row is the hub changing a route's fee because the destination's share of the pool's free liquidity moved to another tier. A share of 100% means the destination holds exactly its even share. These happened while the pool was seeded and the flows above withdrew and returned liquidity.",
+    ...(requotes.length > 20 ? ["", `There are ${requotes.length} because the test pool holds a few USDC and each test order is 0.5 USDC: while the pool was lopsided, nearly every order moved a destination across a tier boundary. A pool that is large next to its orders requotes rarely.`] : []),
     "",
     "| time | route | destination's share | new fee | hub tx |",
     "|---|---|---|---|---|",
     ...shown.map((r) => `| +${r.ts - t0} s | ${name(r.origin)} → ${name(r.dst)} | ${(r.dstRatio / 100).toFixed(0)}% | ${r.feeBps} bps | ${txLink("lasna", r.tx)} |`),
     ...(requotes.length > shown.length ? ["", `${requotes.length - shown.length} more in \`harness/results/requotes-${network}.json\`.`] : []),
   ].join("\n");
+}
+
+/** What the recorded recovery run shows about timing, from its own block timestamps. */
+function missedTiming(x: PathResult): string {
+  const cover = x.entries.find((e) => e.label.startsWith("coverDebt"));
+  const again = x.entries.find((e) => e.label.startsWith("OrderOpened again"));
+  const paid = x.entries.find((e) => e.label.startsWith("Delivered"));
+  if (!cover || !again || !paid) return "";
+  return ` In this run the hub had been paid up for ${again.ts - cover.ts} s when the order was announced and had not reacted to it; the recipient was paid ${paid.ts - again.ts} s after the announcement.`;
 }
 
 function botSection(s: Summary | undefined, addr?: string): string {
@@ -218,7 +228,7 @@ What to look for: the Lasna transaction is the hub's \`react()\` call; open it t
 
 ## 3. Every flow, on-chain
 
-${others.length ? others.map((x) => `### ${x.title}\n\n${x.skipped ? `_Not recorded: ${x.skipped}._` : `${x.proves}\n\n${timelineTable(x.entries)}`}`).join("\n\n") : PENDING("npm run paths -- --network testnet")}
+${others.length ? others.map((x) => `### ${x.title}\n\n${x.skipped ? `_Not recorded: ${x.skipped}._` : `${x.proves}${x.id === "missed" ? missedTiming(x) : ""}\n\n${timelineTable(x.entries)}`}`).join("\n\n") : PENDING("npm run paths -- --network testnet")}
 
 ## 4. Latency
 
@@ -333,7 +343,7 @@ function submissionMd(settings: Awaited<ReturnType<typeof hubSettings>>): string
   const missed = step("missed", "OrderOpened again");
   const missedNote = missed ? ` On testnet: an order the hub missed, announced in ${txLink(missed.chain, missed.tx)} and then paid.` : "";
   const FLOW_NAMES: Record<string, string> = {
-    delayed: "held for finality", solver: "filled by an ERC-7683 solver", missed: "missed by a hub in debt, then announced and paid",
+    delayed: "held for finality", solver: "filled by an ERC-7683 solver", missed: "missed by a hub in debt and announced again",
     drained: "queued then paid", expired: "expired then refunded", lp: "an LP deposit and withdrawal",
   };
   const others = paths.filter((x) => x.id !== "instant" && x.entries.length && FLOW_NAMES[x.id]).map((x) => FLOW_NAMES[x.id]);

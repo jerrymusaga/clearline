@@ -427,7 +427,9 @@ async function main() {
   const out = resolve(import.meta.dirname, "..", "results", `paths-${net.name}.json`);
   mkdirSync(resolve(out, ".."), { recursive: true });
   // A partial run (--only, or a flow that failed) keeps what earlier runs recorded.
-  const previous: PathResult[] = existsSync(out) ? (JSON.parse(readFileSync(out, "utf8")).paths ?? []) : [];
+  // ...for this hub. A file left by an earlier deployment is replaced, not merged into.
+  const before = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : undefined;
+  const previous: PathResult[] = before?.hub === net.hub ? (before.paths ?? []) : [];
   const merged = Object.keys(FLOWS)
     .map((id) => {
       const now = results.find((r) => r.id === id);

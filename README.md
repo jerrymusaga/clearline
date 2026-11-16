@@ -137,7 +137,8 @@ test/
   invariant/                 random multi-chain traffic with safety and liveness invariants
 script/
   Deploy.s.sol               DeployHub, DeploySpoke, DeployResolver, ConfigureHub
-  deploy.sh                  full testnet deploy
+  deploy.sh                  full testnet deploy, resumable from a failed step
+  verify.sh                  Sourcify verification of the five deployed contracts
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
                              traffic bot, flow recorder (paths), an ERC-7683 solver,
                              JUDGES.md / write-up generator
@@ -190,7 +191,9 @@ The local relayer is an approximation for development. **The numbers that count 
    - **ETH** on Base Sepolia and Unichain Sepolia for gas and for each spoke's callback fees.
    - **USDC** from [faucet.circle.com](https://faucet.circle.com) on both chains (20 USDC every 2 hours per chain).
 3. `./script/deploy.sh` deploys the hub, both spokes and their ERC-7683 resolvers, registers the spokes on
-   the hub and sets the budgets and the fee schedule. Addresses land in `deployments/`.
+   the hub and sets the budgets and the fee schedule. Addresses land in `deployments/`. If a step fails
+   (public RPCs do), repeat from it with `FROM=<step> ./script/deploy.sh`; `./script/verify.sh` then
+   verifies all five contracts on Sourcify.
 4. `cd harness && npm run seed -- --network testnet --amount 15`
 5. `npm run latency -- --network testnet --count 50 --amount 0.5`, then
    `npm run report -- results/latency-testnet-*.csv`. The harness refuses to open an order when the hub
@@ -219,23 +222,24 @@ that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic
 
 | Contract | Chain | Address |
 |---|---|---|
-| ClearlineHub | Reactive Lasna (5318007) | [`0x7dBD1bCac98A3Dc158A8851Ffc14B15992fFcC17`](https://lasna.reactscan.net/address/0x7dBD1bCac98A3Dc158A8851Ffc14B15992fFcC17) |
-| ClearlineSpoke | Base Sepolia (84532) | [`0xAe8ba220d16442d7ea28741a4bA9f6cf3dd3a711`](https://sepolia.basescan.org/address/0xAe8ba220d16442d7ea28741a4bA9f6cf3dd3a711) |
-| ClearlineSpoke | Unichain Sepolia (1301) | [`0xd591CA4fC06735ac906361394432ad9975bCad34`](https://sepolia.uniscan.xyz/address/0xd591CA4fC06735ac906361394432ad9975bCad34) |
-| ClearlineResolver | Base Sepolia (84532) | [`0xe9A8D10AbcAaF6CEE10e0FdEDF8E2764f2B9A5ac`](https://sepolia.basescan.org/address/0xe9A8D10AbcAaF6CEE10e0FdEDF8E2764f2B9A5ac) |
-| ClearlineResolver | Unichain Sepolia (1301) | [`0x7a0a4BF9708dc3338C7a3a2558Ee958Cc1858334`](https://sepolia.uniscan.xyz/address/0x7a0a4BF9708dc3338C7a3a2558Ee958Cc1858334) |
+| ClearlineHub | Reactive Lasna (5318007) | [`0xAe8ba220d16442d7ea28741a4bA9f6cf3dd3a711`](https://lasna.reactscan.net/address/0xAe8ba220d16442d7ea28741a4bA9f6cf3dd3a711) |
+| ClearlineSpoke | Base Sepolia (84532) | [`0x26796E1E9caD26835e12B60bAeB1c1e23515f63c`](https://sepolia.basescan.org/address/0x26796E1E9caD26835e12B60bAeB1c1e23515f63c) |
+| ClearlineSpoke | Unichain Sepolia (1301) | [`0x3aB43eC7a09B6821CCa813B4Bc01873Edbc4Be61`](https://sepolia.uniscan.xyz/address/0x3aB43eC7a09B6821CCa813B4Bc01873Edbc4Be61) |
+| ClearlineResolver | Base Sepolia (84532) | [`0x94e4Dc0CE00058f86cbeE4c0A7Ce8291a757B82a`](https://sepolia.basescan.org/address/0x94e4Dc0CE00058f86cbeE4c0A7Ce8291a757B82a) |
+| ClearlineResolver | Unichain Sepolia (1301) | [`0xd83123986B5024D02277CcD5a6BB122eA3E64706`](https://sepolia.uniscan.xyz/address/0xd83123986B5024D02277CcD5a6BB122eA3E64706) |
 
-These run the build tagged [`deployed-v2`](https://github.com/jerrymusaga/clearline/tree/deployed-v2). `announce`,
-`announceDeposit` and the shortfall accounting on this branch are newer and not deployed yet.
-Source is verified on Sourcify for all five (exact match). The first deployment, without solver fills,
-inventory pricing or the reorg halt, is tagged [`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15);
-its measurements are kept in `harness/results/deployed-2026-11-15/`.
+Source is verified on Sourcify for all five (exact match; `./script/verify.sh`). This is the third deployment,
+tagged [`deployed-v3`](https://github.com/jerrymusaga/clearline/tree/deployed-v3). The two before it are tagged
+[`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15) (no solver fills, inventory
+pricing or reorg halt) and [`deployed-v2`](https://github.com/jerrymusaga/clearline/tree/deployed-v2) (no `announce`; its
+vaults are paused). Their measurements are kept under `harness/results/`.
 
 ## Latency
 
-On testnet the destination was paid 1 to 2 seconds after the origin block in all 10 timed orders on this
-deployment, by block timestamps (7 more on the first deployment, slowest 3 s). In the one recorded solver
-fill, the repayment landed on the origin 1 second after the fill. Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#4-latency).
+On testnet the destination was paid 1 to 3 seconds after the origin block in all 30 timed orders on this
+deployment (median 2 s), by block timestamps. The 17 orders timed on the two earlier deployments fell in
+the same range. In the recorded solver fill, the repayment landed on the origin 2 seconds after the fill,
+and an order the hub had missed was paid 3 seconds after it was announced again. Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#4-latency).
 Methodology: [docs/LATENCY.md](docs/LATENCY.md). Every measured order records its three transaction
 hashes (origin open, Lasna react, destination payout) so any number can be checked on an explorer.
 
