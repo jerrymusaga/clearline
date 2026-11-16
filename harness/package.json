@@ -1,6 +1,7 @@
 {
   "name": "clearline-harness",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Latency harness, seeding and local devnet for Clearline",
   "scripts": {
