@@ -58,6 +58,9 @@ abstract contract ReactiveSim is Test {
 
     uint64 internal hopDelay = 1;
     uint256 internal dropNextCallbacks;
+    /// @notice Lose the next N spoke logs instead of handing them to the hub.
+    uint256 internal dropNextLogs;
+    uint256 internal logsLost;
     uint256 internal callbacksDelivered;
     uint256 internal callbacksFailed;
     uint256 internal callbacksDropped;
@@ -141,6 +144,16 @@ abstract contract ReactiveSim is Test {
             }
             IReactive.LogRecord memory rec = _record(chainId, logs[i]);
             if (!sys.matches(address(hub), rec)) continue;
+            // A contract in debt receives nothing, and what it missed is not delivered later.
+            if (_hubInDebt()) {
+                logsLost++;
+                continue;
+            }
+            if (dropNextLogs > 0) {
+                dropNextLogs--;
+                logsLost++;
+                continue;
+            }
             if (!warped) {
                 vm.warp(block.timestamp + hopDelay); // origin block -> Lasna block
                 warped = true;
@@ -244,9 +257,45 @@ abstract contract ReactiveSim is Test {
         rec.topic0 = hub.cronTopic();
         rec.data = abi.encode(block.number);
         rec.opCode = 1;
-        if (!sys.matches(address(hub), rec)) return;
+        if (!sys.matches(address(hub), rec) || _hubInDebt()) return;
         _react(rec);
         _pump();
+    }
+
+    // =====================================================================================
+    //                                    Hub in debt
+    // =====================================================================================
+
+    function _hubInDebt() internal view returns (bool) {
+        return sys.debt(address(hub)) > 0;
+    }
+
+    /// @notice A fee the hub could not pay. From here it receives no logs and no cron ticks.
+    function _putHubInDebt() internal {
+        sys.charge(address(hub), 0.01 ether);
+    }
+
+    /// @notice Anyone settles the hub's debt from the hub's own balance.
+    function _coverHubDebt() internal {
+        uint256 prev = block.chainid;
+        vm.chainId(LASNA);
+        hub.coverDebt();
+        vm.chainId(prev);
+    }
+
+    /// @notice Anyone announces an order again on its origin, once the cooldown has passed.
+    function _announce(OrderLib.Order memory order) internal {
+        ClearlineSpoke s = _spoke(order.originChainId);
+        vm.chainId(order.originChainId);
+        vm.warp(block.timestamp + s.ANNOUNCE_COOLDOWN());
+        s.announce(order);
+    }
+
+    function _announceDeposit(uint256 chainId, uint256 depositId) internal {
+        ClearlineSpoke s = _spoke(chainId);
+        vm.chainId(chainId);
+        vm.warp(block.timestamp + s.ANNOUNCE_COOLDOWN());
+        s.announceDeposit(depositId);
     }
 
     function _ticks(uint256 n, uint256 seconds_) internal {
@@ -380,7 +429,7 @@ abstract contract ReactiveSim is Test {
         view
         returns (ClearlineSpoke.EscrowStatus s)
     {
-        (,, s,) = _spoke(chainId).escrows(orderId);
+        (,,, s,) = _spoke(chainId).escrows(orderId);
     }
 
     /// @notice Every spoke's books must match its token balance.
@@ -399,6 +448,7 @@ abstract contract ReactiveSim is Test {
         assertEq(hub.inventory(UNI), spokeUni.liquidity(), "hub inventory(UNI) != spoke liquidity");
         assertEq(hub.pendingCredit(), 0, "pending credit at rest");
         assertEq(hub.totalLpReserved(), 0, "reserved at rest");
+        assertEq(hub.totalShortfall(), 0, "shortfall at rest");
         assertEq(hub.totalAssets(), spokeBase.liquidity() + spokeUni.liquidity(), "total assets");
     }
 }

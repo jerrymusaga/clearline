@@ -83,7 +83,7 @@ contract ClearlineUnitTest is ReactiveSim {
         vm.chainId(BASE);
         vm.prank(alice);
         bytes32 id = spokeBase.open(UNI, bob, 10_000e6, uint64(block.timestamp + 300));
-        (address sender,, ClearlineSpoke.EscrowStatus status, uint256 amount) = spokeBase.escrows(id);
+        (address sender,,, ClearlineSpoke.EscrowStatus status, uint256 amount) = spokeBase.escrows(id);
         assertEq(sender, alice);
         assertEq(uint8(status), uint8(ClearlineSpoke.EscrowStatus.Open));
         assertEq(amount, 10_000e6);

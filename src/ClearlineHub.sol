@@ -140,6 +140,14 @@ contract ClearlineHub is AbstractReactive, Ownable {
     uint256 public totalShares;
     /// @notice Free liquidity per chain as last reported by that chain's spoke.
     mapping(uint256 chainId => uint256) public inventory;
+    /// @notice What the hub has been told a chain paid out beyond what it knew that chain held. It
+    ///         happens when a payout is reported before the deposit or settlement that funded it,
+    ///         which is the order things arrive in after the hub has missed events. The next credit
+    ///         to the chain pays it off first, so the books end exact whatever the order.
+    mapping(uint256 chainId => uint256) public inventoryShortfall;
+    uint256 public totalShortfall;
+    /// @notice LP deposits already turned into shares. A spoke may announce a deposit again.
+    mapping(uint256 chainId => mapping(uint256 depositId => bool)) public depositCredited;
     /// @notice amountOut owed by each chain to orders that are open but not yet paid or expired.
     mapping(uint256 chainId => uint256) public committed;
     /// @notice Approved LP withdrawals not yet paid out.
@@ -232,7 +240,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         } else if (topic0 == IClearlineSpoke.Refunded.selector) {
             _onRefunded(chainId, key);
         } else if (topic0 == IClearlineSpoke.LiquidityDeposited.selector) {
-            _onLiquidityDeposited(chainId, _addr(log.topic1), abi.decode(log.data, (uint256)));
+            _onLiquidityDeposited(chainId, _addr(log.topic1), log.topic2, abi.decode(log.data, (uint256)));
         } else if (topic0 == IClearlineSpoke.WithdrawalRequested.selector) {
             _onWithdrawalRequested(chainId, _addr(log.topic1), log.topic2, abi.decode(log.data, (uint256)));
         } else if (topic0 == IClearlineSpoke.LpPaid.selector) {
@@ -383,7 +391,9 @@ contract ClearlineHub is AbstractReactive, Ownable {
     //                                     LP handlers
     // =====================================================================================
 
-    function _onLiquidityDeposited(uint256 chainId, address lp, uint256 amount) internal {
+    function _onLiquidityDeposited(uint256 chainId, address lp, uint256 depositId, uint256 amount) internal {
+        if (depositCredited[chainId][depositId]) return; // announced again
+        depositCredited[chainId][depositId] = true;
         uint256 shares = _toShares(amount);
         sharesOf[lp] += shares;
         totalShares += shares;
@@ -734,6 +744,13 @@ contract ClearlineHub is AbstractReactive, Ownable {
     // =====================================================================================
 
     function _creditInventory(uint256 chainId, uint256 amount) internal {
+        uint256 owed = inventoryShortfall[chainId];
+        if (owed != 0) {
+            uint256 repay = amount > owed ? owed : amount;
+            inventoryShortfall[chainId] = owed - repay;
+            totalShortfall -= repay;
+            amount -= repay;
+        }
         inventory[chainId] += amount;
         totalInventory += amount;
     }
@@ -742,6 +759,10 @@ contract ClearlineHub is AbstractReactive, Ownable {
     function _debitInventory(uint256 chainId, uint256 amount) internal {
         uint256 have = inventory[chainId];
         uint256 take = amount > have ? have : amount;
+        if (take != amount) {
+            inventoryShortfall[chainId] += amount - take;
+            totalShortfall += amount - take;
+        }
         inventory[chainId] = have - take;
         totalInventory -= take;
     }
@@ -927,7 +948,9 @@ contract ClearlineHub is AbstractReactive, Ownable {
     /// @notice Pool value across every chain: free inventory, plus escrow owed for delivered
     ///         orders, minus approved withdrawals not yet paid.
     function totalAssets() public view returns (uint256) {
-        return totalInventory + pendingCredit - totalLpReserved;
+        uint256 held = totalInventory + pendingCredit;
+        uint256 owed = totalLpReserved + totalShortfall;
+        return held > owed ? held - owed : 0;
     }
 
     /// @notice Liquidity on `chainId` that is not promised to pending orders or withdrawals.

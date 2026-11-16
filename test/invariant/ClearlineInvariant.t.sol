@@ -11,6 +11,7 @@ import {OrderLib} from "../../src/libraries/OrderLib.sol";
 contract ClearlineHandler is ReactiveSim {
     bytes32[] public orderIds;
     mapping(bytes32 => uint256) public originOf;
+    mapping(bytes32 => OrderLib.Order) internal orders;
     address[3] internal users;
     address[2] internal lps;
     address internal solver = makeAddr("solver");
@@ -35,10 +36,12 @@ contract ClearlineHandler is ReactiveSim {
         address user = users[seed % 3];
         address recipient = users[(seed / 3) % 3];
         uint256 origin = fromBase ? BASE : UNI;
-        bytes32 id = _open(origin, user, recipient, amount, uint64(window));
+        (bytes32 id, OrderLib.Order memory order) =
+            _openOrder(origin, user, recipient, amount, uint64(window));
         minted += amount;
         orderIds.push(id);
         originOf[id] = origin;
+        orders[id] = order;
         _pump();
     }
 
@@ -66,8 +69,7 @@ contract ClearlineHandler is ReactiveSim {
     function solverFill(uint256 seed) external {
         if (orderIds.length == 0) return;
         bytes32 id = orderIds[seed % orderIds.length];
-        OrderLib.Order memory order = hub.trackOf(id).order;
-        if (order.amount == 0) return;
+        OrderLib.Order memory order = orders[id];
         ClearlineSpoke.PayoutStatus status = _payout(order.dstChainId, id);
         if (status != ClearlineSpoke.PayoutStatus.None && status != ClearlineSpoke.PayoutStatus.Queued) {
             return;
@@ -76,6 +78,42 @@ contract ClearlineHandler is ReactiveSim {
         _fill(solver, order, solver);
         minted += order.amountOut;
         _pump();
+    }
+
+    /// @notice The hub runs out of funds, or is funded again. While in debt it receives nothing.
+    function hubDebt(bool on) external {
+        if (on && !_hubInDebt()) _putHubInDebt();
+        else if (!on && _hubInDebt()) _coverHubDebt();
+    }
+
+    /// @notice The next few spoke events never reach the hub.
+    function loseLogs(uint256 n) external {
+        dropNextLogs = bound(n, 0, 3);
+    }
+
+    /// @dev What anyone can do after the hub has missed events: announce again every order still
+    ///      in escrow and every deposit.
+    function _announceEverything() internal {
+        vm.warp(block.timestamp + spokeBase.ANNOUNCE_COOLDOWN());
+        for (uint256 i; i < orderIds.length; ++i) {
+            bytes32 id = orderIds[i];
+            uint256 origin = originOf[id];
+            if (_escrowStatus(origin, id) != ClearlineSpoke.EscrowStatus.Open) continue;
+            vm.chainId(origin);
+            _spoke(origin).announce(orders[id]);
+        }
+        _announceDeposits(BASE);
+        _announceDeposits(UNI);
+        _pump();
+    }
+
+    function _announceDeposits(uint256 chainId) internal {
+        vm.chainId(chainId);
+        ClearlineSpoke s = _spoke(chainId);
+        uint256 n = s.depositNonce();
+        for (uint256 id = 1; id <= n; ++id) {
+            s.announceDeposit(id);
+        }
     }
 
     function tick(uint256 secs) external {
@@ -90,6 +128,9 @@ contract ClearlineHandler is ReactiveSim {
     ///         while callbacks were being dropped is kicked, as an operator would.
     function quiesce() external {
         dropNextCallbacks = 0;
+        dropNextLogs = 0;
+        if (_hubInDebt()) _coverHubDebt();
+        _announceEverything();
         for (uint256 round; round < 5; ++round) {
             vm.chainId(LASNA);
             for (uint256 i; i < orderIds.length; ++i) {
@@ -137,7 +178,7 @@ contract ClearlineHandler is ReactiveSim {
 
     function hubMatchesSpokes() external view returns (bool) {
         return hub.inventory(BASE) == spokeBase.liquidity() && hub.inventory(UNI) == spokeUni.liquidity()
-            && hub.pendingCredit() == 0 && hub.totalLpReserved() == 0;
+            && hub.pendingCredit() == 0 && hub.totalLpReserved() == 0 && hub.totalShortfall() == 0;
     }
 }
 
@@ -147,8 +188,10 @@ contract ClearlineInvariantTest is Test {
     function setUp() public {
         handler = new ClearlineHandler();
         targetContract(address(handler));
-        bytes4[] memory selectors = new bytes4[](6);
+        bytes4[] memory selectors = new bytes4[](8);
         selectors[5] = ClearlineHandler.solverFill.selector;
+        selectors[6] = ClearlineHandler.hubDebt.selector;
+        selectors[7] = ClearlineHandler.loseLogs.selector;
         selectors[0] = ClearlineHandler.open.selector;
         selectors[1] = ClearlineHandler.deposit.selector;
         selectors[2] = ClearlineHandler.withdraw.selector;

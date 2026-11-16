@@ -31,6 +31,9 @@ contract MockSystemContract {
 
     Sub[] internal _subs;
     uint256 public totalRequests;
+    /// @notice Fees a contract owes. The real network delivers nothing to a contract while this is
+    ///         non-zero; the test relayer (ReactiveSim) applies the same rule to the hub.
+    mapping(address => uint256) public debt;
 
     /// @notice Same shape as the real system contract's CallbackRequest event. Requests are
     ///         logged, not stored, so `react()` costs what it would on the real network.
@@ -44,10 +47,15 @@ contract MockSystemContract {
 
     error EmptySubscription();
 
-    receive() external payable {}
+    /// @notice A payment clears the sender's debt first, as on the real system contract.
+    receive() external payable {
+        uint256 owed = debt[msg.sender];
+        debt[msg.sender] = msg.value >= owed ? 0 : owed - msg.value;
+    }
 
-    function debt(address) external pure returns (uint256) {
-        return 0;
+    /// @dev Test hook: a fee that could not be collected.
+    function charge(address who, uint256 amount) external {
+        debt[who] += amount;
     }
 
     function subscribe(uint256 chainId, address contractAddr, uint256 t0, uint256 t1, uint256 t2, uint256 t3)

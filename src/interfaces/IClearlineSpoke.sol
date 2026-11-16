@@ -30,7 +30,9 @@ interface IClearlineSpoke {
     event Expired(bytes32 indexed orderId);
 
     // ------------------------------------------------------------------ liquidity
-    event LiquidityDeposited(address indexed lp, uint256 amount);
+    /// @notice An LP deposit. Emitted by `depositLiquidity`, and again by `announceDeposit`; the hub
+    ///         credits each `depositId` once.
+    event LiquidityDeposited(address indexed lp, uint256 indexed depositId, uint256 amount);
     event WithdrawalRequested(address indexed lp, uint256 indexed requestId, uint256 shares);
     event LpPaid(address indexed lp, uint256 indexed requestId, uint256 amount);
     event LpQueued(address indexed lp, uint256 indexed requestId, uint256 amount);

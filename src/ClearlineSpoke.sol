@@ -42,8 +42,17 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
 
     struct Escrow {
         address sender;
-        uint64 fillDeadline;
+        uint40 fillDeadline;
+        /// @dev When OrderOpened was last emitted for this order, for the `announce` cooldown.
+        uint40 announcedAt;
         EscrowStatus status;
+        uint256 amount;
+    }
+
+    /// @notice An LP deposit, kept so that its event can be emitted again if the hub missed it.
+    struct LpDeposit {
+        address lp;
+        uint40 announcedAt;
         uint256 amount;
     }
 
@@ -75,6 +84,9 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     /// @notice Upper bound on queue entries processed inside a single call, keeps callbacks
     ///         well under their gas limits.
     uint256 public constant MAX_INLINE_DRAIN = 5;
+    /// @notice Minimum time between two announcements of the same order or deposit. Every event of
+    ///         this contract costs the hub a reaction, so repeating one is not free for the protocol.
+    uint40 public constant ANNOUNCE_COOLDOWN = 60 seconds;
 
     IERC20 public immutable token;
 
@@ -85,6 +97,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     uint256 public minAmount = 1;
     uint256 public nonce;
     uint256 public withdrawalNonce;
+    uint256 public depositNonce;
 
     /// @notice Pool-owned tokens available to pay out.
     uint256 public liquidity;
@@ -97,6 +110,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
 
     mapping(uint256 chainId => bool) public isRoute;
     mapping(bytes32 orderId => Escrow) public escrows;
+    mapping(uint256 depositId => LpDeposit) public lpDeposits;
     mapping(bytes32 key => PayoutStatus) public payoutStatus;
     mapping(address => uint256) public unclaimed;
     mapping(uint256 dstChainId => RouteFee) public routeFees;
@@ -119,6 +133,8 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     error BelowMinimum(uint256 amountOut, uint256 minAmountOut);
     error AlreadyResolved(bytes32 orderId);
     error DeadlinePassed(bytes32 orderId);
+    error AnnouncedRecently(uint256 availableAt);
+    error UnknownDeposit(uint256 depositId);
 
     constructor(IERC20 token_, IPayable callbackProxy_, address hub_, uint16 feeBps_, address owner_)
         payable
@@ -209,7 +225,11 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         });
         orderId = OrderLib.id(order);
         escrows[orderId] = Escrow({
-            sender: msg.sender, fillDeadline: fillDeadline, status: EscrowStatus.Open, amount: amount
+            sender: msg.sender,
+            fillDeadline: uint40(fillDeadline),
+            announcedAt: uint40(block.timestamp),
+            status: EscrowStatus.Open,
+            amount: amount
         });
         escrowed += amount;
         emit OrderOpened(orderId, order);
@@ -261,13 +281,53 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
 
     /// @notice Add liquidity. Shares are minted by the hub, which is the only contract that sees
     ///         the pool's inventory on every chain at once.
-    function depositLiquidity(uint256 amount) external nonReentrant {
+    function depositLiquidity(uint256 amount) external nonReentrant returns (uint256 depositId) {
         if (paused) revert Paused();
         if (amount == 0) revert ZeroAmount();
         token.safeTransferFrom(msg.sender, address(this), amount);
         liquidity += amount;
-        emit LiquidityDeposited(msg.sender, amount);
+        depositId = ++depositNonce;
+        lpDeposits[depositId] =
+            LpDeposit({lp: msg.sender, announcedAt: uint40(block.timestamp), amount: amount});
+        emit LiquidityDeposited(msg.sender, depositId, amount);
         _drain(MAX_INLINE_DRAIN);
+    }
+
+    // =====================================================================================
+    //                          Telling the hub again (anyone may call)
+    // =====================================================================================
+    //
+    // The hub learns of an order, and of an LP deposit, from one event. Reactive Network delivers
+    // nothing to a contract that owes it fees, and what that contract missed is not delivered once
+    // it has paid. Every other event here answers a callback, so the hub gets it again by sending
+    // the callback again. These two start something and nothing would repeat them, so anyone can.
+    // The hub ignores an order it already tracks and credits each deposit once.
+
+    /// @notice Emit OrderOpened again for an order whose escrow is still open. If the hub never saw
+    ///         the order, this is what gets it paid, or refunded if its deadline has passed.
+    /// @param order The order exactly as first emitted by OrderOpened.
+    function announce(OrderLib.Order calldata order) external {
+        bytes32 orderId = OrderLib.id(order);
+        Escrow storage e = escrows[orderId];
+        if (e.status != EscrowStatus.Open) revert InvalidResolution(orderId, e.status);
+        _cooldown(e.announcedAt);
+        e.announcedAt = uint40(block.timestamp);
+        emit OrderOpened(orderId, order);
+    }
+
+    /// @notice Emit LiquidityDeposited again for a deposit made here. If the hub never saw the
+    ///         deposit, this is what mints its shares.
+    function announceDeposit(uint256 depositId) external {
+        LpDeposit storage d = lpDeposits[depositId];
+        if (d.lp == address(0)) revert UnknownDeposit(depositId);
+        _cooldown(d.announcedAt);
+        d.announcedAt = uint40(block.timestamp);
+        emit LiquidityDeposited(d.lp, depositId, d.amount);
+    }
+
+    function _cooldown(uint40 announcedAt) internal view {
+        uint256 availableAt = uint256(announcedAt) + ANNOUNCE_COOLDOWN;
+        if (block.timestamp < availableAt) revert AnnouncedRecently(availableAt);
     }
 
     /// @notice Ask the hub to redeem `shares` for tokens on this chain. The hub approves it only if
