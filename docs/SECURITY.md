@@ -154,7 +154,10 @@ different amount or recipient than the one the user signed up for on the origin.
 | Nothing pays after the deadline | checked on delivery and on queue drain | `test_lateDelivery_expiresInsteadOfPaying`, `test_drainExpiresStaleEntriesWithoutTheHub` |
 | LPs cannot withdraw liquidity promised to pending orders | `available = inventory − committed − reserved` | `test_withdrawalCannotTakeCommittedLiquidity` |
 | Late LPs cannot capture fees earned before they joined | shares minted at the pre-deposit price | `test_lateLpGetsFairShares` |
-| react() fits the 900k reactive gas cap | every simulated react() runs under 900k; worst case measured ~534k | `test_reactStaysWellUnderTheGasCap` |
+| react() fits the 900k reactive gas cap | every simulated react() runs under 900k; worst case measured ~536k | `test_reactStaysWellUnderTheGasCap`, `test_reactWithRepricing_staysUnderTheGasCap` |
+| A lost event after an order's first only delays it | the hub re-sends its callback and the spoke emits the result again | fuzz `testFuzz_eventsLostAfterTheOpenOnlyDelayAnOrder` |
+| An order or deposit the hub never saw can be brought in by anyone, once | `announce`, `announceDeposit`; the hub ignores a tracked order and credits a deposit id once | fuzz `testFuzz_aHubThatWasInDebtCatchesUpOnceEverythingIsAnnounced`, `test_depositTheHubMissed_isCreditedOnceAnnounced_andOnlyOnce` |
+| The hub's books match the spokes whatever order events arrive in | a payout reported before its funding is carried as a shortfall and repaid by the next credit | `test_payoutFundedByADepositTheHubMissed_keepsTheBooksExact`, and the invariant runs, which lose events and put the hub in debt at random |
 
 ## Liveness
 
@@ -170,11 +173,21 @@ different amount or recipient than the one the user signed up for on the origin.
   afterwards ([Reactive docs](https://dev.reactive.network/economy): the debt check comes before
   `react()` is called). `coverDebt()` is public on the hub and both spokes, and `depositTo` on the system
   contract or callback proxy works too.
-- **Keep the hub funded.** For every event after an order's first, a missed event is only a delay: once
-  the hub is paid up, its sweep re-sends the callback it was waiting on, and a spoke answers a repeated
-  callback by emitting the result again. The two events that start something, `OrderOpened` and
-  `LiquidityDeposited`, are emitted once. The deployed build cannot recover one that the hub missed; see
-  the first known limitation.
+- **A hub that missed events catches up.** For every event after an order's first, a missed event is only
+  a delay: once the hub is paid up, its sweep re-sends the callback it was waiting on, and a spoke answers
+  a repeated callback by emitting the result again. The two events that start something, `OrderOpened`
+  and `LiquidityDeposited`, answer no callback, so the spoke lets anyone emit them again:
+  `announce(order)` while the escrow is open, and `announceDeposit(depositId)`. The hub ignores an order
+  it already tracks and credits each deposit id once, and an order or deposit can be announced at most
+  once a minute. An order announced after its deadline is refunded; one that a solver filled in the
+  meantime repays the solver. From the harness: `npm run announce -- --tx <hash>`.
+- **The books stay exact when events arrive late.** If the hub is told of a payout before the deposit or
+  settlement that funded it, which is what catching up looks like, it records the difference as a
+  shortfall for that chain and the next credit pays it off. The share price is computed net of it, so an
+  LP whose deposit is credited late pays the fair price.
+- This is not hypothetical. Our own testnet hub used the last of its lREACT in a measurement run and sat
+  in debt for 16 hours (2026-11-15 14:00 to 2026-11-16 06:18 UTC) before we noticed. Nothing had been
+  opened or deposited in that window; the build deployed then could not have recovered it.
 
 ## Bugs the test suite found during development
 
@@ -192,17 +205,22 @@ different amount or recipient than the one the user signed up for on the origin.
    liquidity the hub had approved for an LP whose callback was delayed, leaving the LP queued forever.
    Users keep priority; the LP payout is now cancelled after a timeout and the shares returned.
    (`test_lpPayoutOvertakenByUsers_isCancelledAndSharesReturned`)
+5. **Books drifted when events arrived out of order.** Found while teaching the simulator to lose events:
+   the hub's inventory debit stopped at zero, so a payout reported before the deposit that funded it was
+   forgotten, and the hub ended up overstating that chain's liquidity. The difference is now carried as a
+   shortfall and repaid by the next credit. With the fix removed, the lost-event fuzz test and the
+   invariant runs fail. (`test_payoutFundedByADepositTheHubMissed_keepsTheBooksExact`)
 
 ## Known limitations
 
-- **An order or LP deposit made while the hub is in debt is lost to the hub.** The hub learns of each from
-  one event. If it is in debt when that event is emitted, Reactive Network does not deliver it, then or
-  later, and in the deployed build nothing emits it again: the escrow or the deposit stays in the origin
-  spoke with no way out. Our own hub was in this state on testnet for 16 hours (2026-11-15 14:00 to
-  2026-11-16 06:18 UTC) after a measurement run used the last of its lREACT; no order or deposit was made
-  in that window, and both spokes hold no escrow. Until a build with a way to announce the event again
-  is deployed, the operator has to keep the hub funded or pause both spokes (`setPaused` blocks orders
-  and deposits), and the harness refuses to open an order when the hub is in debt or cannot pay for it.
+- **An order or LP deposit made while the hub is in debt waits for someone to announce it.** Reactive
+  Network does not deliver what a contract in debt missed, so the hub does not learn of either by itself.
+  Nothing is lost: once the hub is paid up, `announce` or `announceDeposit` brings it in (see Liveness),
+  and an order past its deadline is refunded. But no contract makes that call for the user. The sender,
+  the LP, the operator or a front end has to, and until then the funds sit in the origin spoke. The
+  operator should still keep the hub funded, or pause both spokes while it is not (`setPaused` blocks new
+  orders and deposits; announcing still works). The harness refuses to open an order when the hub is in
+  debt or cannot pay for it.
 - **Spam costs the protocol, not the spammer.** Each order costs the hub about three reactive
   transactions (in REACT) and the spokes two callbacks (in ETH), while the user pays one origin
   transaction plus the route fee (1 to 40 bps). On Lasna that came to about 0.1 lREACT per order over 10

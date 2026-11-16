@@ -26,7 +26,7 @@ const outDir = resolve(arg("out-dir", ROOT));
 const repoUrl = process.env.REPO_URL ?? "https://github.com/OWNER/clearline";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 85;
+const TEST_COUNT = 96;
 /** Highest react() gas in the suite (`forge test --mt GasCap -vv`), against Reactive's 900k cap. */
 const WORST_REACT_GAS = "536k";
 const ANNOUNCEMENT = "https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/";
@@ -330,6 +330,17 @@ function submissionMd(settings: Awaited<ReturnType<typeof hubSettings>>): string
     ? `an unpaid order was refunded ${settings.refundAfter} s after its deadline in the recorded run`
     : "an unpaid order is expired a few seconds after its deadline";
   const judgesUrl = `${repoUrl}/blob/main/JUDGES.md`;
+  const missed = step("missed", "OrderOpened again");
+  const missedNote = missed ? ` On testnet: an order the hub missed, announced in ${txLink(missed.chain, missed.tx)} and then paid.` : "";
+  const FLOW_NAMES: Record<string, string> = {
+    delayed: "held for finality", solver: "filled by an ERC-7683 solver", missed: "missed by a hub in debt, then announced and paid",
+    drained: "queued then paid", expired: "expired then refunded", lp: "an LP deposit and withdrawal",
+  };
+  const others = paths.filter((x) => x.id !== "instant" && x.entries.length && FLOW_NAMES[x.id]).map((x) => FLOW_NAMES[x.id]);
+  const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+  const otherFlows = others.length
+    ? `${COUNT[others.length] ?? others.length} more flow${others.length === 1 ? "" : "s"}, each with its transactions on all three chains, ${others.length === 1 ? "is" : "are"} in [JUDGES.md](${judgesUrl}): ${others.length > 1 ? `${others.slice(0, -1).join(", ")}, and ${others[others.length - 1]}` : others[0]}.`
+    : `Every other flow is recorded in [JUDGES.md](${judgesUrl}) once \`npm run paths\` has run.`;
   const links = [
     `[Repository](${repoUrl})`,
     videoUrl ? `[Demo video](${videoUrl})` : "Demo video: _link_",
@@ -382,6 +393,7 @@ ${trackSection()}
 - **Instant only within a budget.** Each destination has a token bucket: ${cap} USDC, refilling at ${refill} USDC/s. Larger orders wait ${finality} s before payout. If an origin deposit were reorganized away after an instant payout, the most the pool could lose in a 60-second window is ${cap} + ${refill} × 60 = ${(cap + refill * 60).toFixed(0)} USDC. Circle makes the same trade with its [Fast Transfer Allowance](https://across.to/blog/cctpv2); here the allowance belongs to LPs and is enforced on-chain.
 - **Never both paid and refunded.** The destination is the single place that decides paid vs expired. An unpaid order is expired there and refunded in full on the origin without the user doing anything. Invariant-tested over tens of thousands of random multi-chain actions.
 - **A reorg stops instant mode by itself.** If the origin has no escrow for an order the destination already paid, the origin vault says so, and the hub writes the loss off across all LP shares and makes every further order from that chain wait for finality. No one has to be watching.
+- **A hub that goes quiet catches up.** Reactive Network delivers nothing to a contract in debt and does not deliver what it missed. Every vault event but two answers a hub callback, so the hub hears it again by asking again; the two that start something, a new order and a new LP deposit, can be emitted again by anyone. The invariant runs lose events and put the hub in debt at random.${missedNote}
 - **Users first.** LPs cannot withdraw liquidity promised to pending orders.
 - Everything we trust, every owner power, and every known limit: [SECURITY.md](${repoUrl}/blob/main/docs/SECURITY.md).
 
@@ -405,7 +417,7 @@ ${proofSection()}
 
 ${contracts}
 
-Five more flows, each with its transactions on all three chains, are in [JUDGES.md](${judgesUrl}): held for finality, filled by an ERC-7683 solver, queued then paid, expired then refunded, and an LP deposit and withdrawal.${traffic}
+${otherFlows}${traffic}
 
 ## Craft
 
@@ -415,7 +427,7 @@ Five more flows, each with its transactions on all three chains, are in [JUDGES.
 
 ## Limits
 
-Testnet only, unaudited. One token per route. The payout queue is strictly first-in first-out. The vaults do not move inventory between chains themselves: fees steer flow, and a route with only one-way demand ends with its liquidity on one chain. Each order costs the hub about 0.1 lREACT in reactions and callbacks, paid by the operator and not yet covered by the fee, so orders below 0.1 USDC are refused. The hub has to stay funded: Reactive Network delivers nothing to a contract in debt, and in the deployed build an order or LP deposit made while the hub is in that state cannot be recovered. Full list: [SECURITY.md](${repoUrl}/blob/main/docs/SECURITY.md#known-limitations).
+Testnet only, unaudited. One token per route. The payout queue is strictly first-in first-out. The vaults do not move inventory between chains themselves: fees steer flow, and a route with only one-way demand ends with its liquidity on one chain. Each order costs the hub about 0.1 lREACT in reactions and callbacks, paid by the operator and not yet covered by the fee, so orders below 0.1 USDC are refused. The hub has to stay funded: Reactive Network delivers nothing to a contract in debt, and an order or LP deposit made while the hub is in that state waits in the origin vault until the hub is paid up and someone announces it again. Full list: [SECURITY.md](${repoUrl}/blob/main/docs/SECURITY.md#known-limitations).
 `;
 }
 

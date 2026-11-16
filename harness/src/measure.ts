@@ -130,7 +130,7 @@ const HUB_MIN_PER_ORDER = parseEther(process.env.HUB_MIN_REACT ?? "0.12");
 /**
  * Refuse to open an order the hub cannot follow. Reactive Network delivers nothing to a contract in
  * debt, and an event emitted meanwhile is not delivered later, so an order opened then would sit in
- * escrow with the hub unaware of it.
+ * escrow, unknown to the hub, until someone announced it again (`npm run announce`).
  */
 export async function assertHubCanReact(ctx: Ctx) {
   const [balance, debt] = await Promise.all([
@@ -145,8 +145,10 @@ export async function assertHubCanReact(ctx: Ctx) {
   }
 }
 
-export async function openOrder(ctx: Ctx, o: LegClients, d: LegClients, amount: bigint, windowS: number): Promise<Opened> {
-  await assertHubCanReact(ctx);
+export async function openOrder(
+  ctx: Ctx, o: LegClients, d: LegClients, amount: bigint, windowS: number, opts: { evenIfHubCannotReact?: boolean } = {},
+): Promise<Opened> {
+  if (!opts.evenIfHubCannotReact) await assertHubCanReact(ctx);
   const [destFrom, lasnaFrom, originFrom] = await Promise.all([
     d.client.getBlockNumber(), ctx.lasna.getBlockNumber(), o.client.getBlockNumber(),
   ]);

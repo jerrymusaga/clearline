@@ -28,7 +28,11 @@ export const spokeAbi = parseAbi([
   "function fillerOf(bytes32 orderId) view returns (address)",
   "event Queued(bytes32 indexed orderId, uint256 amountOut)",
   "event Expired(bytes32 indexed orderId)",
-  "event LiquidityDeposited(address indexed lp, uint256 amount)",
+  "event LiquidityDeposited(address indexed lp, uint256 indexed depositId, uint256 amount)",
+  `function announce(${ORDER} order)`,
+  "function announceDeposit(uint256 depositId)",
+  "function ANNOUNCE_COOLDOWN() view returns (uint40)",
+  "function depositNonce() view returns (uint256)",
   "event WithdrawalRequested(address indexed lp, uint256 indexed requestId, uint256 shares)",
   "event LpPaid(address indexed lp, uint256 indexed requestId, uint256 amount)",
   "event LpQueued(address indexed lp, uint256 indexed requestId, uint256 amount)",
@@ -61,6 +65,9 @@ export const hubAbi = parseAbi([
   "function previewRedeem(uint256 shares) view returns (uint256)",
   "function totalShares() view returns (uint256)",
   "function coverDebt()",
+  "function withdrawReact(uint256 amount)",
+  "function depositCredited(uint256 chainId, uint256 depositId) view returns (bool)",
+  "function inventoryShortfall(uint256 chainId) view returns (uint256)",
   "event SharesMinted(address indexed lp, uint256 indexed chainId, uint256 amount, uint256 shares)",
   "event WithdrawalApproved(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint256 shares, uint256 amount)",
   "event WithdrawalClosed(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, bool paid)",
@@ -95,7 +102,11 @@ export const STAGES = [
 ] as const;
 
 /** IPayable: the system contract and every callback proxy expose debt(). */
-export const payableAbi = parseAbi(["function debt(address) view returns (uint256)"]);
+export const payableAbi = parseAbi([
+  "function debt(address) view returns (uint256)",
+  // Local devnet only: the mock system contract's test hook for a fee that could not be collected.
+  "function charge(address who, uint256 amount)",
+]);
 
 /** ERC-7683 (resolver draft): what a resolver returns, and the marker interfaces its entries are encoded with. */
 export const resolverAbi = parseAbi([

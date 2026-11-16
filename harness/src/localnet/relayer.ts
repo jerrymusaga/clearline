@@ -16,7 +16,7 @@ import {
   type Address, type Hex, type Log, type PublicClient,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { hubAbi, systemAbi, proxyAbi } from "../abi.js";
+import { hubAbi, payableAbi, systemAbi, proxyAbi } from "../abi.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ANVIL_KEYS, LOCAL_RPC, ROOT, loadNetwork, sleep, arg } from "../config.js";
@@ -81,9 +81,16 @@ export async function runRelayer(opts: { cronSeconds?: number; quiet?: boolean }
   let lastCron = Date.now();
   log(`relayer up: hub ${net.hub}, cron every ${cronSeconds}s`);
 
+  let dropped = 0;
   const react = async (rec: LogRecord) => {
     const matched = await lasna.readContract({ address: SYSTEM, abi: systemAbi, functionName: "matches", args: [net.hub, rec] });
     if (!matched) return undefined;
+    // Reactive Network delivers nothing to a contract in debt, and does not deliver it later either.
+    const owed = await lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "debt", args: [net.hub] });
+    if (owed > 0n) {
+      if (dropped++ % 20 === 0) log("hub in debt: event dropped");
+      return undefined;
+    }
     return lasnaSystem.writeContract({
       account: SYSTEM, chain: null, address: net.hub, abi: hubAbi, functionName: "react", args: [rec], gas: 900_000n,
     });

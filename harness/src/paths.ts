@@ -18,16 +18,16 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createWalletClient, http, parseEventLogs, parseUnits, type Address, type Hex } from "viem";
+import { createWalletClient, http, maxUint256, parseEventLogs, parseUnits, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { erc20Abi, hubAbi, spokeAbi } from "./abi.js";
+import { erc20Abi, hubAbi, payableAbi, spokeAbi } from "./abi.js";
 import { solve } from "./solver.js";
 import { recordRequotes } from "./requotes.js";
 import { arg, lasna as lasnaChain, LASNA_TIP, loadNetwork, sleep } from "./config.js";
 import { legClients, type LegClients } from "./clients.js";
 import {
   ensureFunds, ev, makeCtx, openOrder, orderTimeline, usdcBalance, waitHubStage, waitLog, waitOutcome, type Entry, type Ctx,
-  blockAt, watchLogs,
+  blockAt, watchLogs, type Opened,
 } from "./measure.js";
 
 const DELAYED = 1;
@@ -47,7 +47,7 @@ export type PathResult = {
 const net = loadNetwork();
 const ctx: Ctx = makeCtx(net);
 const amount = parseUnits(arg("amount", "0.5"), 6);
-const only = arg("only", "instant,delayed,solver,expired,drained,lp").split(",");
+const only = arg("only", "instant,delayed,solver,missed,expired,drained,lp").split(",");
 const owner = privateKeyToAccount(net.keys[0]);
 const lasnaWallet = createWalletClient({
   account: owner,
@@ -168,6 +168,90 @@ async function solverFlow(): Promise<PathResult> {
       orderId: op.orderId, amount: Number(amount) / 1e6, entries: await orderTimeline(ctx, op.orderId, o, d, op),
     };
   });
+}
+
+// ------------------------------------------------------------------ an order the hub missed
+
+/** Lasna's system contract. On the local devnet it is a mock with a hook that records a debt. */
+const SYSTEM: Address = "0x8888888888888888888888888888888888888888";
+
+/**
+ * Put the hub in debt the way it happens in practice: it reacts to an event with nothing left to pay
+ * for the reaction. Returns what was taken out of the hub, to be given back.
+ */
+async function putHubInDebt(lp: LegClients): Promise<bigint> {
+  const debt = () => ctx.lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "debt", args: [net.hub] });
+  if (net.name === "local") {
+    const h = await lasnaWallet.writeContract({ address: SYSTEM, abi: payableAbi, functionName: "charge", args: [net.hub, 1n] });
+    await ctx.lasna.waitForTransactionReceipt({ hash: h });
+    return 0n;
+  }
+  const balance = await ctx.lasna.getBalance({ address: net.hub });
+  const h = await lasnaWallet.writeContract({ address: net.hub, abi: hubAbi, functionName: "withdrawReact", args: [balance], ...LASNA_TIP });
+  await ctx.lasna.waitForTransactionReceipt({ hash: h });
+  // Any event will do. A withdrawal request for more shares than exist is rejected by the hub and moves nothing.
+  const h2 = await lp.wallet.writeContract({ chain: null, account: lp.account, address: lp.leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [maxUint256] });
+  await lp.client.waitForTransactionReceipt({ hash: h2 });
+  for (const started = Date.now(); Date.now() - started < 60_000; ) {
+    if ((await debt()) > 0n) return balance;
+    await sleep(500);
+  }
+  await fundHubAndCoverDebt(balance);
+  throw new Error("the hub did not go into debt");
+}
+
+async function fundHubAndCoverDebt(amount: bigint): Promise<{ hash: Hex; block: bigint }> {
+  if (amount > 0n) {
+    const h = await lasnaWallet.sendTransaction({ to: net.hub, value: amount, ...LASNA_TIP });
+    await ctx.lasna.waitForTransactionReceipt({ hash: h });
+  }
+  const hash = await lasnaWallet.writeContract({ address: net.hub, abi: hubAbi, functionName: "coverDebt", ...LASNA_TIP });
+  const r = await ctx.lasna.waitForTransactionReceipt({ hash });
+  return { hash, block: r.blockNumber };
+}
+
+/**
+ * The hub is in debt when an order is opened, so it never hears of it. Once it is paid up, the order
+ * is announced again on the origin and completes.
+ */
+async function missedFlow(): Promise<PathResult> {
+  const [o, d] = [ctx.base, ctx.uni];
+  const meta = {
+    id: "missed", title: "Opened while the hub was in debt, announced again, then paid (Base Sepolia → Unichain Sepolia)",
+    proves: "Reactive Network delivers nothing to a contract in debt, and does not deliver what it missed once the debt is paid. Here the hub is put in debt (its funds are withdrawn and it reacts to one more event), an order is opened, and the hub never hears of it. After the hub is funded again, announce(order) on the origin, which anyone may call, makes the vault emit OrderOpened a second time, and the order completes.",
+  };
+  await ensureFunds(ctx, o, amount);
+  const taken = await putHubInDebt(legClients(o.leg, net.keys[1]));
+  log("missed: the hub is in debt");
+  let op: Opened | undefined;
+  let covered: { hash: Hex; block: bigint };
+  try {
+    op = await openOrder(ctx, o, d, amount, 900, { evenIfHubCannotReact: true });
+    await sleep(15_000); // long enough for the hub to have reacted, had it been able to
+    const stage = Number(await ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "stageOf", args: [op.orderId] }));
+    if (stage !== 0) throw new Error(`the hub saw the order (stage ${stage}): it was not in debt`);
+  } finally {
+    covered = await fundHubAndCoverDebt(taken);
+  }
+  log("missed: the hub never saw the order; funded again, waiting out the announce cooldown");
+  const cooldown = Number(await o.client.readContract({ address: o.leg.spoke, abi: spokeAbi, functionName: "ANNOUNCE_COOLDOWN" }));
+  while (Number((await o.client.getBlock()).timestamp) < op.openTs + cooldown) await sleep(1000);
+
+  const receipt = await o.client.getTransactionReceipt({ hash: op.openTx });
+  const order = parseEventLogs({ abi: spokeAbi, logs: receipt.logs, eventName: "OrderOpened" })[0].args.order;
+  const anyone = legClients(o.leg, net.keys[1]);
+  const h = await anyone.wallet.writeContract({ chain: null, account: anyone.account, address: o.leg.spoke, abi: spokeAbi, functionName: "announce", args: [order] });
+  const r = await o.client.waitForTransactionReceipt({ hash: h });
+  const out = await waitOutcome(d, op.orderId, op.destFrom, Date.now(), 180);
+  if (out.outcome !== "delivered") throw new Error(`announced order ${out.outcome}`);
+  await waitLog(o, "Settled", { orderId: op.orderId }, op.originFrom, 180);
+  await waitHubStage(ctx, op.orderId, SETTLED);
+
+  const entries = await orderTimeline(ctx, op.orderId, o, d, op);
+  entries.push(await entry({ client: ctx.lasna }, "lasna", "coverDebt(): the hub is funded again and pays what it owes", covered.hash, covered.block, 1));
+  entries.push(await entry(o, o.leg.key, "OrderOpened again: announce(order) on the origin", h, r.blockNumber, 1));
+  entries.sort((a, b) => a.ts - b.ts || a.rank - b.rank);
+  return { ...meta, orderId: op.orderId, amount: Number(amount) / 1e6, entries };
 }
 
 // ------------------------------------------------------------------ destination-short flows
@@ -310,7 +394,9 @@ async function lpFlow(): Promise<PathResult> {
 
 // ------------------------------------------------------------------------------ main
 
-const FLOWS: Record<string, () => Promise<PathResult>> = { instant, delayed, solver: solverFlow, expired, drained, lp: lpFlow };
+const FLOWS: Record<string, () => Promise<PathResult>> = {
+  instant, delayed, solver: solverFlow, missed: missedFlow, expired, drained, lp: lpFlow,
+};
 
 async function main() {
   const hubOwner = await ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "owner" }) as Address;
@@ -320,8 +406,8 @@ async function main() {
   for (const id of only) {
     const flow = FLOWS[id];
     if (!flow) throw new Error(`unknown flow ${id}`);
-    if (!isOwner && (id === "delayed" || id === "solver")) {
-      results.push({ id, title: id, proves: "", entries: [], skipped: "needs the hub owner key to set budgets" });
+    if (!isOwner && (id === "delayed" || id === "solver" || id === "missed")) {
+      results.push({ id, title: id, proves: "", entries: [], skipped: "needs the hub owner key" });
       continue;
     }
     log(`running ${id}`);

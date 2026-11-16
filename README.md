@@ -65,6 +65,11 @@ whole bridge, and anyone can open a route with nothing but liquidity providers.
 - **Self-healing.** A cron subscription, active only while something is in flight, re-sends any callback
   that was not acknowledged, releases delayed orders, expires late ones and nudges queued payouts. Every
   callback is idempotent.
+- **A hub that goes quiet catches up.** Reactive Network delivers nothing to a contract in debt, and does
+  not deliver what it missed once the debt is paid. Every spoke event but two answers a hub callback, so
+  the hub hears it again by asking again. The two that start something, a new order and a new LP deposit,
+  can be emitted again by anyone (`announce`, `announceDeposit`); the hub ignores an order it already
+  tracks, credits a deposit once, and keeps its books exact in whatever order things arrive.
 - **One signature, one transaction.** `openWithPermit` takes an EIP-2612 signature, so bridging USDC
   needs no separate approval.
 - **Fees that follow inventory.** The hub knows each chain's free liquidity, so it prices each route by how
@@ -106,6 +111,7 @@ whole bridge, and anyone can open a route with nothing but liquidity providers.
 | Reacting to evidence of an origin reorg: write-off and halt of instant delivery | `_onSettleRejected` |
 | Settlement for third-party fills: sees a solver's fill on one chain, releases its escrow on the other | `_onDelivered`, `_advance` |
 | Debt handling: public `coverDebt()` on hub and spokes, so anyone can restart a stalled contract | both contracts |
+| Catching up after missed events: repeated orders ignored, deposits credited once, payouts reported before their funding carried as a shortfall | `_onOpened`, `_onLiquidityDeposited`, `inventoryShortfall` |
 
 Spokes ([src/ClearlineSpoke.sol](src/ClearlineSpoke.sol)) accept callbacks only from their chain's
 callback proxy (`onlyServiceProvider`) and only when the injected sender is the hub (`onlyCallbackSender`).
@@ -127,6 +133,7 @@ test/
   ClearlineFees.t.sol        inventory pricing: tiers, hysteresis, stale quotes, minimum output
   ClearlineSolver.t.sol      solver fills: held, queued and racing orders, reorgs, repayment
   ClearlineResolver.t.sol    the resolved order, and a fill built from nothing but it
+  ClearlineRecovery.t.sol    a hub in debt, lost events, announcing orders and deposits again
   invariant/                 random multi-chain traffic with safety and liveness invariants
 script/
   Deploy.s.sol               DeployHub, DeploySpoke, DeployResolver, ConfigureHub
@@ -144,14 +151,15 @@ JUDGES.md                    generated: contracts, every flow with tx links, lat
 Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
 
 ```bash
-forge test                                   # 85 tests: e2e, unit, fuzz, invariants
+forge test                                   # 96 tests: e2e, unit, fuzz, invariants
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
 ```
 
-The invariant suite drives random orders, deposits, withdrawals, dropped callbacks and time jumps across
-both chains and checks, after every call: each spoke's token balance equals its books; no order is both
-paid and refunded; no token is created. After each run it lets the network go quiet and checks that every
-order resolved and the hub's ledger matches both spokes exactly.
+The invariant suite drives random orders, deposits, withdrawals, solver fills, dropped callbacks, lost
+events, a hub that goes into debt, and time jumps across both chains and checks, after every call: each spoke's token balance equals its books; no order is both
+paid and refunded; no token is created. After each run it pays the hub's debt, announces again whatever
+is still in escrow, lets the network go quiet, and checks that every order resolved and the hub's ledger
+matches both spokes exactly.
 
 ## Run it locally (no faucets)
 
@@ -188,8 +196,9 @@ The local relayer is an approximation for development. **The numbers that count 
    `npm run report -- results/latency-testnet-*.csv`. The harness refuses to open an order when the hub
    is in debt or holds less than one order costs: see "Keep the hub funded" in
    [docs/SECURITY.md](docs/SECURITY.md#liveness).
-6. `npm run paths -- --network testnet` runs every flow once (instant, delayed, filled by a solver, expired
-   then refunded, queued then paid, LP deposit and withdrawal) and records its transactions on all three chains. It
+6. `npm run paths -- --network testnet` runs every flow once (instant, delayed, filled by a solver, missed
+   by a hub in debt then announced, expired then refunded, queued then paid, LP deposit and withdrawal)
+   and records its transactions on all three chains. It
    briefly changes the instant budget and restores it, so pause the traffic bot while it runs.
 7. `npm run judges` regenerates [JUDGES.md](JUDGES.md) and [docs/SUBMISSION.md](docs/SUBMISSION.md) from
    that evidence. Set `REPO_URL`, `VIDEO_URL` and `DASHBOARD_URL` to fill in the links.
@@ -216,6 +225,8 @@ that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic
 | ClearlineResolver | Base Sepolia (84532) | [`0xe9A8D10AbcAaF6CEE10e0FdEDF8E2764f2B9A5ac`](https://sepolia.basescan.org/address/0xe9A8D10AbcAaF6CEE10e0FdEDF8E2764f2B9A5ac) |
 | ClearlineResolver | Unichain Sepolia (1301) | [`0x7a0a4BF9708dc3338C7a3a2558Ee958Cc1858334`](https://sepolia.uniscan.xyz/address/0x7a0a4BF9708dc3338C7a3a2558Ee958Cc1858334) |
 
+These run the build tagged [`deployed-v2`](https://github.com/jerrymusaga/clearline/tree/deployed-v2). `announce`,
+`announceDeposit` and the shortfall accounting on this branch are newer and not deployed yet.
 Source is verified on Sourcify for all five (exact match). The first deployment, without solver fills,
 inventory pricing or the reorg halt, is tagged [`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15);
 its measurements are kept in `harness/results/deployed-2026-11-15/`.
