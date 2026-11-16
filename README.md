@@ -27,7 +27,7 @@ inventory moves, so that flow rebalances it).
  escrow joins LP liquidity
 ```
 
-The user feels one loop, the one the track is about: **origin event → Reactive → destination callback**.
+The user feels one loop: **origin event → Reactive → destination callback**.
 
 Orders the pool will not pay at once (over its instant budget, or more than it holds) are open to any
 solver through an [ERC-7683](https://eips.ethereum.org/EIPS/eip-7683) resolver. The solver pays the
