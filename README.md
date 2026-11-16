@@ -4,11 +4,16 @@
 
 **USDC from Base Sepolia to Unichain Sepolia (and back), paid on the destination about two seconds after the origin block, with nothing off-chain in between.**
 
-**Judges:** [JUDGES.md](JUDGES.md) verifies everything in two minutes. The DoraHacks write-up is [docs/SUBMISSION.md](docs/SUBMISSION.md).
-No solver, no relayer, no attester, no keeper: a reactive contract on Reactive Network is the only
+No solver, relayer, attester or keeper is needed: a reactive contract on Reactive Network is the only
 component between the two chains.
 
+**Judges:** [JUDGES.md](JUDGES.md) verifies everything in two minutes. The DoraHacks write-up is [docs/SUBMISSION.md](docs/SUBMISSION.md).
+
 Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon/detail), track **Every Second Counts**.
+Of the four kinds of entry the [track's announcement](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/)
+names, Clearline is two: "withdrawal queues that settle the moment they can" (the payout queue and LP
+withdrawals) and "vaults that rebalance as conditions shift" (the hub reprices each route as the pool's
+inventory moves, so that flow rebalances it).
 
 ```
  Base Sepolia                     Reactive Lasna                      Unichain Sepolia
@@ -124,13 +129,13 @@ test/
   ClearlineResolver.t.sol    the resolved order, and a fill built from nothing but it
   invariant/                 random multi-chain traffic with safety and liveness invariants
 script/
-  Deploy.s.sol               DeployHub, DeploySpoke, ConfigureHub
+  Deploy.s.sol               DeployHub, DeploySpoke, DeployResolver, ConfigureHub
   deploy.sh                  full testnet deploy
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
                              traffic bot, flow recorder (paths), an ERC-7683 solver,
                              JUDGES.md / write-up generator
-docs/                        SECURITY.md, LATENCY.md, PLAN.md, SUBMISSION.md (generated)
-JUDGES.md                    generated: contracts, every flow with tx links, latency, live traffic
+docs/                        SECURITY.md, LATENCY.md, SUBMISSION.md (generated)
+JUDGES.md                    generated: contracts, every flow with tx links, latency, fee requotes
 .github/workflows/ci.yml     fmt, build, tests, deep invariants, harness typecheck
 ```
 
@@ -169,18 +174,22 @@ The local relayer is an approximation for development. **The numbers that count 
 
 1. `cp .env.example .env` and set `PRIVATE_KEY` (a fresh testnet key).
 2. Fund the deployer:
-   - **lREACT on Lasna:** send Sepolia ETH to the faucet contract on Ethereum Sepolia
+   - **lREACT on Lasna:** from the deployer itself, send ETH to the faucet contract on Ethereum Sepolia
      `0x9b9BB25f1A81078C544C829c5EB7822d747Cf434` or on Base Sepolia `0x2afaFD298b23b62760711756088F75B7409f5967`
      (1 ETH → 100 lREACT, max 5 ETH per transaction) ([docs](https://dev.reactive.network/reactive-mainnet)).
+     The faucet credits the address that sent the ETH, so do not point a public faucet at it. On our
+     runs a deploy took about 0.5 lREACT and each order about 0.1.
    - **ETH** on Base Sepolia and Unichain Sepolia for gas and for each spoke's callback fees.
    - **USDC** from [faucet.circle.com](https://faucet.circle.com) on both chains (20 USDC every 2 hours per chain).
-3. `./script/deploy.sh` deploys the hub, both spokes, registers them and sets the budgets. Addresses land
-   in `deployments/`.
+3. `./script/deploy.sh` deploys the hub, both spokes and their ERC-7683 resolvers, registers the spokes on
+   the hub and sets the budgets and the fee schedule. Addresses land in `deployments/`.
 4. `cd harness && npm run seed -- --network testnet --amount 15`
 5. `npm run latency -- --network testnet --count 50 --amount 0.5`, then
-   `npm run report -- results/latency-testnet-*.csv`.
-6. `npm run paths -- --network testnet` runs every flow once (instant, delayed, expired then refunded,
-   queued then paid, LP deposit and withdrawal) and records its transactions on all three chains. It
+   `npm run report -- results/latency-testnet-*.csv`. The harness refuses to open an order when the hub
+   is in debt or holds less than one order costs: see "Keep the hub funded" in
+   [docs/SECURITY.md](docs/SECURITY.md#liveness).
+6. `npm run paths -- --network testnet` runs every flow once (instant, delayed, filled by a solver, expired
+   then refunded, queued then paid, LP deposit and withdrawal) and records its transactions on all three chains. It
    briefly changes the instant budget and restores it, so pause the traffic bot while it runs.
 7. `npm run judges` regenerates [JUDGES.md](JUDGES.md) and [docs/SUBMISSION.md](docs/SUBMISSION.md) from
    that evidence. Set `REPO_URL`, `VIDEO_URL` and `DASHBOARD_URL` to fill in the links.
@@ -197,6 +206,8 @@ logs every loop to `results/bot-testnet.csv`, and every 10 orders checks the hub
 spokes' callback funds and debt. With `--topup` it refills them from its own wallet. Run it on a machine
 that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic, never as demand.
 
+## Deployed contracts
+
 | Contract | Chain | Address |
 |---|---|---|
 | ClearlineHub | Reactive Lasna (5318007) | [`0x7dBD1bCac98A3Dc158A8851Ffc14B15992fFcC17`](https://lasna.reactscan.net/address/0x7dBD1bCac98A3Dc158A8851Ffc14B15992fFcC17) |
@@ -211,9 +222,9 @@ its measurements are kept in `harness/results/deployed-2026-11-15/`.
 
 ## Latency
 
-On testnet the destination pays 1 to 2 seconds after the origin block, by block timestamps (4 orders on
-this deployment; 7 on the first one, slowest 3 s). A solver that fills an order is repaid on the origin
-1 second after its fill. Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#4-latency).
+On testnet the destination was paid 1 to 2 seconds after the origin block in all 10 timed orders on this
+deployment, by block timestamps (7 more on the first deployment, slowest 3 s). In the one recorded solver
+fill, the repayment landed on the origin 1 second after the fill. Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#4-latency).
 Methodology: [docs/LATENCY.md](docs/LATENCY.md). Every measured order records its three transaction
 hashes (origin open, Lasna react, destination payout) so any number can be checked on an explorer.
 
@@ -224,4 +235,4 @@ in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE). `src/erc7683/IERC7683.sol` is transcribed from the ERC and is CC0.

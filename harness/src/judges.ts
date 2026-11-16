@@ -27,6 +27,9 @@ const repoUrl = process.env.REPO_URL ?? "https://github.com/OWNER/clearline";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
 const TEST_COUNT = 85;
+/** Highest react() gas in the suite (`forge test --mt GasCap -vv`), against Reactive's 900k cap. */
+const WORST_REACT_GAS = "536k";
+const ANNOUNCEMENT = "https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/";
 
 // ------------------------------------------------------------------------------ evidence
 
@@ -68,11 +71,22 @@ async function hubSettings() {
   try {
     const c = createPublicClient({ transport: http(rpc) });
     const hub = hubDep.hub as Address;
-    const [finality, budget] = await Promise.all([
+    const [finality, retryAfter, budget] = await Promise.all([
       c.readContract({ address: hub, abi: hubAbi, functionName: "finalityDelay" }),
+      c.readContract({ address: hub, abi: hubAbi, functionName: "retryAfter" }),
       c.readContract({ address: hub, abi: hubAbi, functionName: "budgets", args: [1301n] }),
     ]);
-    return { finality: Number(finality), cap: Number(budget[0]) / 1e6, refill: Number(budget[1]) / 1e6 };
+    // How long after its deadline the recorded expired order was refunded, by the origin's clock.
+    const expired = paths.find((x) => x.id === "expired" && x.orderId && x.entries.length);
+    const refunded = expired?.entries.find((e) => e.label.startsWith("Refunded"));
+    const track = expired && refunded
+      ? await c.readContract({ address: hub, abi: hubAbi, functionName: "trackOf", args: [expired.orderId!] }).catch(() => undefined)
+      : undefined;
+    const refundAfter = track && refunded ? refunded.ts - Number(track.order.fillDeadline) : undefined;
+    return {
+      finality: Number(finality), retryAfter: Number(retryAfter), refundAfter,
+      cap: Number(budget[0]) / 1e6, refill: Number(budget[1]) / 1e6,
+    };
   } catch {
     return undefined;
   }
@@ -96,6 +110,10 @@ const short = (h: string) => `${h.slice(0, 8)}…${h.slice(-6)}`;
 const txLink = (chain: string, h: string) => (TX[chain] ? `[${short(h)}](${TX[chain]}${h})` : `\`${short(h)}\``);
 const addrLink = (chain: string, a?: string) => (!a ? "_after deploy_" : ADDR[chain] ? `[\`${a}\`](${ADDR[chain]}${a})` : `\`${a}\``);
 const PENDING = (cmd: string) => `_Pending: run \`${cmd}\` after the testnet deploy._`;
+const fullTx = (chain: string, h: string) => (TX[chain] ? `[\`${h}\`](${TX[chain]}${h})` : `\`${h}\``);
+/** The first recorded step of flow `id` whose label starts with `starts`. */
+const step = (id: string, starts: string) =>
+  paths.find((x) => x.id === id && x.entries.length)?.entries.find((e) => e.label.startsWith(starts));
 
 const fmtS = (ms: number) => (Number.isFinite(ms) ? `${(ms / 1000).toFixed(2)} s` : "–");
 const p = (s: Summary | undefined, metric: string, q: "p50" | "p95" | "p99" | "max") =>
@@ -116,6 +134,11 @@ function latencyTable(s: Summary | undefined): string {
     const f = (v: number) => (unit === "ms" ? fmtS(v) : `${v} s`);
     return `| ${label} | ${x.n} | ${f(x.p50)} | ${f(x.p95)} | ${f(x.p99)} | ${f(x.max)} |`;
   };
+  const dir = (k: string, label: string) => {
+    const x = s.byDirection[k]?.chainLoopS;
+    return x ? `${label} ${x.min === x.max ? `${x.max} s` : `${x.min}–${x.max} s`} (n=${x.n})` : undefined;
+  };
+  const byDirection = [dir("base->uni", "Base Sepolia → Unichain Sepolia"), dir("uni->base", "Unichain Sepolia → Base Sepolia")].filter(Boolean);
   return [
     `${s.delivered} of ${s.total} orders delivered (${s.expired} expired, ${s.timeouts} timed out). Instant-path orders only.`,
     "",
@@ -125,6 +148,7 @@ function latencyTable(s: Summary | undefined): string {
     row("observed: origin receipt → payout seen (wall clock, public RPCs)", "afterInclusionMs", "ms"),
     row("observed: send → payout seen (wall clock, includes signing and submitting)", "userFeltMs", "ms"),
     "",
+    ...(byDirection.length ? [`Chain clock by direction: ${byDirection.join("; ")}.`, ""] : []),
     "The first row is the one to check: it is the difference between two block timestamps and does not depend on who is watching. The wall-clock rows were taken from one machine polling public RPCs, so they include that machine's network latency. The split at Lasna is not reported: the three chains' clocks are not synchronized, and a Lasna block often carries a timestamp one second earlier than the L2 block it reacted to.",
   ].join("\n");
 }
@@ -206,17 +230,13 @@ ${latencyTable(latency)}
 
 ${requotesSection()}
 
-## 6. Live traffic
-
-${botSection(bot, addr)}
-
-## 7. Settings that bound risk
+## 6. Settings that bound risk
 
 ${settings ? `- Instant budget into each chain: **${settings.cap} USDC**, refilling at **${settings.refill} USDC/s**. Orders above what is left wait **${settings.finality} s** before payout.
 - Worst case if an origin deposit were reorganized away after an instant payout, over a 60 s window: ${settings.cap} + ${settings.refill} × 60 = **${(settings.cap + settings.refill * 60).toFixed(2)} USDC**.` : "_Read live from the hub after deploy._"}
 - Trust model, owner powers and known limits: [docs/SECURITY.md](docs/SECURITY.md).
 
-## 8. Reproduce
+## 7. Reproduce
 
 \`\`\`bash
 ./script/setup.sh && forge test           # ${TEST_COUNT} tests: e2e, unit, fuzz, invariants (also in CI)
@@ -224,29 +244,104 @@ cd harness && npm install
 npm run localnet                          # three local chains + relayer stand-in, no faucets
 npm run latency -- --network testnet --count 20 --amount 0.5
 \`\`\`
-`;
+${bot ? `\n## 8. Live traffic\n\n${botSection(bot, addr)}\n` : ""}`;
+}
+
+/** The four users of a route and what the loop's speed is worth to each. */
+function whoSection(span: string | undefined): string {
+  const filled = step("solver", "Delivered");
+  const repaid = step("solver", "Settled");
+  const solver = filled && repaid
+    ? `Repaid on the origin ${repaid.ts - filled.ts} s after its fill by block timestamps, in the one recorded run`
+    : "Repaid on the origin two hops after its fill";
+  return [
+    "| | What they do | What the speed is worth to them |",
+    "|---|---|---|",
+    `| Someone moving USDC | Signs once on the origin chain | Funds on the other chain ${span ? `${span} after the origin block` : "about two blocks after the origin block"}; CCTP Fast Transfer publishes 8–20 s |`,
+    "| A liquidity provider | Deposits on either chain and earns the fee | The fee for draining a chain rises in the same reaction that sees it run low, so the pool is not emptied at a stale price |",
+    `| A solver | Pays orders the pool holds back, from its own funds | ${solver}, against the ~1.5-hour bundles above. The same capital is free again at once |`,
+    "| An app or wallet on a newer chain | Sends its users through one contract | A route needs liquidity and nothing else: no solver network to recruit, no relayer to run |",
+  ].join("\n");
+}
+
+/** Which of the track announcement's examples Clearline is, with the transactions that show it. */
+function trackSection(): string {
+  const drained = step("drained", "LiquidityDeposited");
+  const requested = step("lp", "WithdrawalRequested");
+  const lpPaid = step("lp", "LpPaid");
+  const fees = requotes.map((r) => r.feeBps);
+  const queue = drained
+    ? ` On testnet a queued payout was paid in ${txLink(drained.chain, drained.tx)}, the transaction that deposited the missing liquidity.`
+    : "";
+  const lp = requested && lpPaid
+    ? ` LP withdrawals take the same path: one requested on ${CHAIN_NAME[requested.chain]} (${txLink(requested.chain, requested.tx)}) was approved by the hub and paid ${lpPaid.ts - requested.ts} s later (${txLink(lpPaid.chain, lpPaid.tx)}).`
+    : " LP withdrawals take the same path.";
+  const priced = fees.length
+    ? ` On testnet it requoted ${fees.length} times as liquidity left and returned, between ${Math.min(...fees)} and ${Math.max(...fees)} bps ([JUDGES.md, section 5](${repoUrl}/blob/main/JUDGES.md#5-fees-that-followed-inventory)).`
+    : "";
+  return `The track is for DeFi where reaction time matters, with every loop running from an event, through Reactive, to a callback. Its [announcement](${ANNOUNCEMENT}) names four kinds of entry. Clearline is two of them.
+
+- **"Withdrawal queues that settle the moment they can."** A payout the destination cannot cover waits in a first-in first-out queue and is paid by the transaction that brings liquidity back, whether that is an LP deposit or the settlement of an order going the other way.${queue}${lp}
+- **"Vaults that rebalance as conditions shift."** The two vaults are one pool, and the hub is the only contract that sees both. It reprices a route in the same reaction that sees its destination's inventory change: dearer into a chain that is running low, cheaper out of it.${priced} The vaults do not move funds between chains themselves; the fee is what brings flow back.`;
+}
+
+/** The transactions the submission form asks for: one loop from origin event to callback, in full. */
+function proofSection(): string {
+  const flow = paths.find((x) => x.id === "instant" && x.entries.length);
+  if (!flow) return PENDING("npm run paths -- --network testnet");
+  const find = (pred: (e: Entry) => boolean) => flow.entries.find(pred);
+  const rows: [string, Entry | undefined][] = [
+    ["Origin event: `OrderOpened`", find((e) => e.label.startsWith("OrderOpened"))],
+    ["Reactive transaction: the hub's `react()` requests the payout", find((e) => e.chain === "lasna" && e.label.includes("requests the payout"))],
+    ["Callback: the recipient is paid", find((e) => e.label.startsWith("Delivered"))],
+    ["Reactive transaction: the hub reacts to the payout", find((e) => e.chain === "lasna" && e.label.includes("releases the escrow"))],
+    ["Callback: the escrow settles into the pool", find((e) => e.label.startsWith("Settled"))],
+  ];
+  return [
+    "| step | chain | transaction |",
+    "|---|---|---|",
+    ...rows.filter(([, e]) => e).map(([label, e]) => `| ${label} | ${CHAIN_NAME[e!.chain]} | ${fullTx(e!.chain, e!.tx)} |`),
+  ].join("\n");
 }
 
 function submissionMd(settings: Awaited<ReturnType<typeof hubSettings>>): string {
+  const all = latency?.byDirection.all;
   const p50 = p(latency, "userFeltMs", "p50");
-  const p95 = p(latency, "userFeltMs", "p95");
   const loop50 = p(latency, "afterInclusionMs", "p50");
-  const n = latency?.byDirection.all?.userFeltMs.n ?? 0;
+  const n = all?.userFeltMs.n ?? 0;
   const measured = Number.isFinite(p50);
-  const chain50 = p(latency, "chainLoopS", "p50");
-  const chainMax = p(latency, "chainLoopS", "max");
-  const headline = measured
-    ? `paid on the destination ${chain50} s after the origin block (median of ${n} measured orders, slowest ${chainMax} s)`
+  const chainMin = all?.chainLoopS.min ?? NaN;
+  const chainMax = all?.chainLoopS.max ?? NaN;
+  const span = measured ? (chainMin === chainMax ? `${chainMax} s` : `${chainMin}–${chainMax} s`) : undefined;
+  const headline = span
+    ? `paid on the destination ${span} after the origin block in all ${n} measured orders`
     : "paid on the destination about one Reactive block and one destination block after the origin block";
+  const slowest = latencyRows
+    .filter((r) => r.outcome === "delivered" && r.instant)
+    .sort((a, b) => Number(b.userFeltMs) - Number(a.userFeltMs))[0];
+  const slowestNote = slowest
+    ? ` The slowest took ${fmtS(Number(slowest.userFeltMs))} to show up through those RPCs; by block timestamps that order was paid ${slowest.chainLoopS} s after its origin block.`
+    : "";
+  const where = network === "local" ? "on the local devnet (not testnet)" : "on testnet";
   const cap = settings?.cap ?? 50;
   const refill = settings?.refill ?? 0.5;
   const finality = settings?.finality ?? 60;
+  const refundNote = settings?.refundAfter !== undefined
+    ? `an unpaid order was refunded ${settings.refundAfter} s after its deadline in the recorded run`
+    : "an unpaid order is expired a few seconds after its deadline";
+  const judgesUrl = `${repoUrl}/blob/main/JUDGES.md`;
   const links = [
     `[Repository](${repoUrl})`,
     videoUrl ? `[Demo video](${videoUrl})` : "Demo video: _link_",
     dashboardUrl ? `[Live dashboard](${dashboardUrl})` : undefined,
-    `[JUDGES.md: verify in two minutes](${repoUrl}/blob/main/JUDGES.md)`,
+    `[JUDGES.md: verify in two minutes](${judgesUrl})`,
   ].filter(Boolean).join(" · ");
+  const contracts = deployed
+    ? `Contracts: hub on Lasna ${addrLink("lasna", hubDep.hub)}; vaults on Base Sepolia ${addrLink("base", baseDep.spoke)} and Unichain Sepolia ${addrLink("uni", uniDep.spoke)}${baseResolver && uniResolver ? `; ERC-7683 resolvers on Base Sepolia ${addrLink("base", baseResolver)} and Unichain Sepolia ${addrLink("uni", uniResolver)}` : ""}.`
+    : "Contract addresses: _after deploy_.";
+  const traffic = bot
+    ? ` Our labeled traffic bot has run **${bot.total} full loops** since ${new Date(Math.min(...botRows.map((r) => r.submitMs))).toISOString().slice(0, 10)}; that is our own test traffic, which shows liveness, not demand.`
+    : "";
 
   return `# Clearline: instant routes with no off-chain parts
 
@@ -264,15 +359,23 @@ A new chain, or an app on one, needs USDC to move in and out in seconds. Every o
 
 ## What Clearline does
 
-A route is **two vaults and one reactive contract**. A user deposits on chain A. The hub, a reactive contract on Reactive Network, sees the deposit and tells the vault on chain B to pay the recipient from pooled liquidity, in the next Reactive block. The deposit then settles into the pool on chain A. Liquidity providers earn the fee (5 bps).
+A route is **two vaults and one reactive contract**. A user deposits on chain A. The hub, a reactive contract on Reactive Network, sees the deposit and tells the vault on chain B to pay the recipient from pooled liquidity, in the next Reactive block. The deposit then settles into the pool on chain A. Liquidity providers earn the fee: 5 bps while the pool is balanced, between 1 and 40 bps as it tilts.
 
-Launching a route needs only liquidity: no solver network, relayer or attester. Our deploy script launches one for any ERC-20 in one command.
+Launching a route needs only liquidity: no solver network, relayer or attester. \`script/deploy.sh\` deploys one from two token addresses.
+
+## Who uses it
+
+${whoSection(span)}
 
 ## What one second buys
 
-${measured ? `Measured ${network === "local" ? "on the local devnet (not testnet)" : "on testnet"} over ${n} orders: the destination paid **${chain50} s after the origin block (median; slowest ${chainMax} s)**, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible ${fmtS(loop50)} after the origin receipt (median), and ${fmtS(p50)} after pressing send (p95 ${fmtS(p95)}), which includes signing and submitting the transaction. CCTP Fast Transfer publishes 8–20 s.` : "Measured on testnet: _numbers land here after the first runs (`npm run latency`, then `npm run judges`)_."}
+${span ? `Measured ${where} over ${n} orders: the destination paid **${span} after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible ${fmtS(loop50)} after the origin receipt and ${fmtS(p50)} after pressing send (medians), which includes signing and submitting the transaction.${slowestNote} CCTP Fast Transfer publishes 8–20 s.` : "Measured on testnet: _numbers land here after the first runs (`npm run latency`, then `npm run judges`)_."}
 
-Reactive's previous version [made a block every ~7 seconds](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a lost callback is re-sent within 20 s, an unpaid order is expired 5 s after its deadline, the instant budget refills every second, and a cron sweep runs only while something is in flight.
+Reactive's previous version [made a block every ~7 seconds](${ANNOUNCEMENT}), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a callback that goes unanswered is re-sent after ${settings?.retryAfter ?? 20} s, ${refundNote}, the instant budget refills every second, and a cron sweep runs only while something is in flight.
+
+## Where it sits in the track
+
+${trackSection()}
 
 ## Safety, stated up front
 
@@ -294,21 +397,25 @@ Reactive's previous version [made a block every ~7 seconds](https://blog.reactiv
 
 Take Reactive out and you need a relayer network, a solver network or an attester.
 
-## What is live
+## On-chain proof
 
-${deployed ? `- Hub on Lasna \`${hubDep.hub}\`; vaults on Base Sepolia \`${baseDep.spoke}\` and Unichain Sepolia \`${uniDep.spoke}\`.` : "- Contract addresses: _after deploy_."}
-${bot ? `- **${bot.total} full loops** since ${new Date(Math.min(...botRows.map((r) => r.submitMs))).toISOString().slice(0, 10)} from our labeled traffic bot (our own test traffic: it shows liveness, not demand).` : "- Traffic bot history: _after deploy_."}
-- Every flow (instant, delayed, queued then paid, expired then refunded, LP deposit and withdrawal) with its transactions on all three chains: [JUDGES.md](${repoUrl}/blob/main/JUDGES.md).
+One order, from the origin event to the callback and back:
+
+${proofSection()}
+
+${contracts}
+
+Five more flows, each with its transactions on all three chains, are in [JUDGES.md](${judgesUrl}): held for finality, filled by an ERC-7683 solver, queued then paid, expired then refunded, and an LP deposit and withdrawal.${traffic}
 
 ## Craft
 
-- **${TEST_COUNT} tests in public CI**: end-to-end, unit, fuzz and invariants, against a simulated Reactive Network that enforces the 900k reactive gas cap and injects the callback sender the way the real proxy does. Worst-case \`react()\` uses about 534k gas.
+- **${TEST_COUNT} tests in public CI**: end-to-end, unit, fuzz and invariants, against a simulated Reactive Network that enforces the 900k reactive gas cap and injects the callback sender the way the real proxy does. Worst-case \`react()\` uses about ${WORST_REACT_GAS} gas.
 - **Four bugs found by the test suite** and documented, including two that only the invariant runs surfaced.
 - **One command** for a local three-chain devnet, one for a testnet deploy, and a latency harness that records all three transaction hashes for every order.
 
 ## Limits
 
-Testnet only, unaudited. One token per route. The payout queue is strictly first-in first-out. Inventory does not rebalance itself yet. Each order costs the protocol two callbacks, so orders below 0.1 USDC are refused. Full list: [SECURITY.md](${repoUrl}/blob/main/docs/SECURITY.md#known-limitations).
+Testnet only, unaudited. One token per route. The payout queue is strictly first-in first-out. The vaults do not move inventory between chains themselves: fees steer flow, and a route with only one-way demand ends with its liquidity on one chain. Each order costs the hub about 0.1 lREACT in reactions and callbacks, paid by the operator and not yet covered by the fee, so orders below 0.1 USDC are refused. The hub has to stay funded: Reactive Network delivers nothing to a contract in debt, and in the deployed build an order or LP deposit made while the hub is in that state cannot be recovered. Full list: [SECURITY.md](${repoUrl}/blob/main/docs/SECURITY.md#known-limitations).
 `;
 }
 

@@ -54,6 +54,8 @@ export const hubAbi = parseAbi([
   "function stageOf(bytes32) view returns (uint8)",
   "function owner() view returns (address)",
   "function finalityDelay() view returns (uint64)",
+  "function retryAfter() view returns (uint64)",
+  `function trackOf(bytes32 orderId) view returns ((${ORDER} order, uint8 stage, uint8 stuckFrom, uint8 attempts, bool instant, uint64 openedAt, uint64 lastActionAt, uint64 releaseAt, address filler))`,
   "function budgets(uint256) view returns (uint128 capacity, uint128 refillPerSecond, uint128 level, uint64 updatedAt)",
   "function setBudget(uint256 dstChainId, uint128 capacity, uint128 refillPerSecond)",
   "function previewRedeem(uint256 shares) view returns (uint256)",

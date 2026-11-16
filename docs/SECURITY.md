@@ -166,8 +166,15 @@ different amount or recipient than the one the user signed up for on the origin.
   cannot receive (e.g. a blocklisted address), the refund is held and claimable with `claim(to)`.
 - **Recipients who cannot receive** cause the order to expire and be refunded instead of blocking the queue.
 - **LP payouts overtaken by user flow** are cancelled after 10 minutes and the shares returned.
-- **A contract in debt** receives nothing until its debt is paid. `coverDebt()` is public on the hub and
-  both spokes, and `depositTo` on the system contract or callback proxy works too.
+- **A contract in debt** receives nothing until its debt is paid, and what it missed is not delivered
+  afterwards ([Reactive docs](https://dev.reactive.network/economy): the debt check comes before
+  `react()` is called). `coverDebt()` is public on the hub and both spokes, and `depositTo` on the system
+  contract or callback proxy works too.
+- **Keep the hub funded.** For every event after an order's first, a missed event is only a delay: once
+  the hub is paid up, its sweep re-sends the callback it was waiting on, and a spoke answers a repeated
+  callback by emitting the result again. The two events that start something, `OrderOpened` and
+  `LiquidityDeposited`, are emitted once. The deployed build cannot recover one that the hub missed; see
+  the first known limitation.
 
 ## Bugs the test suite found during development
 
@@ -188,9 +195,18 @@ different amount or recipient than the one the user signed up for on the origin.
 
 ## Known limitations
 
+- **An order or LP deposit made while the hub is in debt is lost to the hub.** The hub learns of each from
+  one event. If it is in debt when that event is emitted, Reactive Network does not deliver it, then or
+  later, and in the deployed build nothing emits it again: the escrow or the deposit stays in the origin
+  spoke with no way out. Our own hub was in this state on testnet for 16 hours (2026-11-15 14:00 to
+  2026-11-16 06:18 UTC) after a measurement run used the last of its lREACT; no order or deposit was made
+  in that window, and both spokes hold no escrow. Until a build with a way to announce the event again
+  is deployed, the operator has to keep the hub funded or pause both spokes (`setPaused` blocks orders
+  and deposits), and the harness refuses to open an order when the hub is in debt or cannot pay for it.
 - **Spam costs the protocol, not the spammer.** Each order costs the hub about three reactive
   transactions (in REACT) and the spokes two callbacks (in ETH), while the user pays one origin
-  transaction plus a 5 bps fee. Spokes refuse orders under `minAmount` (0.1 USDC as deployed). On mainnet the
+  transaction plus the route fee (1 to 40 bps). On Lasna that came to about 0.1 lREACT per order over 10
+  timed orders. Spokes refuse orders under `minAmount` (0.1 USDC as deployed). On mainnet the
   fee would need a flat component that covers callback costs. `requestWithdrawal` is likewise cheap to
   call and costs the hub one reaction.
 - **Fills of orders that do not exist** cost the hub one reaction each (it looks the order up and ignores
@@ -203,12 +219,13 @@ different amount or recipient than the one the user signed up for on the origin.
   faster sweeps at higher cost.
 - **Deadlines vs the finality delay.** An order over the instant budget waits `finalityDelay`; if its
   deadline is sooner, it is refunded instead. Wallets should pick deadlines well beyond `finalityDelay`.
-
 - **Head-of-line blocking.** The payout queue is strictly FIFO: a large queued order delays smaller ones
   behind it until liquidity covers it or it expires. Fair, not maximally efficient.
 - **One token per deployment**, plain ERC-20 only (no fee-on-transfer or rebasing tokens).
 - **LP shares are not transferable**; they live in the hub's ledger.
 - **The hub's inventory figure is an estimate** that trails the spokes by one hop; the spokes are the source
   of truth and every payout is checked against their real balance.
-- **Inventory rebalancing is not automated.** Fees do not yet move with inventory, and there is no
-  background canonical-bridge rebalancing.
+- **The protocol does not move inventory between chains.** Fees follow inventory and steer flow back (see
+  Inventory pricing), but nothing rebalances through a canonical bridge in the background. A route that
+  only ever sees one-way demand ends with its liquidity on one chain; orders the other way then queue
+  until an LP or a solver brings funds.

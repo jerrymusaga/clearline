@@ -2,8 +2,8 @@
  * Shared order mechanics for the latency harness, the traffic bot and the paths script:
  * open an order, wait for its outcome, time every leg, and reconstruct its on-chain timeline.
  */
-import { parseEventLogs, maxUint256, type AbiEvent, type Address, type Hex, type PublicClient } from "viem";
-import { erc20Abi, spokeAbi, hubAbi, STAGES } from "./abi.js";
+import { formatEther, parseEther, parseEventLogs, maxUint256, type AbiEvent, type Address, type Hex, type PublicClient } from "viem";
+import { erc20Abi, payableAbi, spokeAbi, hubAbi, STAGES } from "./abi.js";
 import type { Network } from "./config.js";
 import { sleep } from "./config.js";
 import { legClients, lasnaClient, type LegClients } from "./clients.js";
@@ -123,7 +123,30 @@ export type Opened = {
   originFrom: bigint;
 };
 
+const SYSTEM: Address = "0x8888888888888888888888888888888888888888";
+/** One order cost the hub about 0.1 REACT in reactions on Lasna (measured over 10 orders). */
+const HUB_MIN_PER_ORDER = parseEther(process.env.HUB_MIN_REACT ?? "0.12");
+
+/**
+ * Refuse to open an order the hub cannot follow. Reactive Network delivers nothing to a contract in
+ * debt, and an event emitted meanwhile is not delivered later, so an order opened then would sit in
+ * escrow with the hub unaware of it.
+ */
+export async function assertHubCanReact(ctx: Ctx) {
+  const [balance, debt] = await Promise.all([
+    ctx.lasna.getBalance({ address: ctx.net.hub }),
+    ctx.lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "debt", args: [ctx.net.hub] }).catch(() => 0n),
+  ]);
+  if (debt > 0n) {
+    throw new Error(`the hub owes ${formatEther(debt)} REACT and is not reacting: fund it and call coverDebt() before opening orders`);
+  }
+  if (balance < HUB_MIN_PER_ORDER) {
+    throw new Error(`the hub holds ${formatEther(balance)} REACT, less than one order costs: fund it before opening orders`);
+  }
+}
+
 export async function openOrder(ctx: Ctx, o: LegClients, d: LegClients, amount: bigint, windowS: number): Promise<Opened> {
+  await assertHubCanReact(ctx);
   const [destFrom, lasnaFrom, originFrom] = await Promise.all([
     d.client.getBlockNumber(), ctx.lasna.getBlockNumber(), o.client.getBlockNumber(),
   ]);
