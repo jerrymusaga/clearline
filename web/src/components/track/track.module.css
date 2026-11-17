@@ -373,4 +373,9 @@
   .tick[data-minor="true"] span {
     display: none;
   }
+
+  /* Room above a range for its label, so it never prints over the lane's caption above it. */
+  .run:has(> .hollow) {
+    margin-top: 1.75rem;
+  }
 }
