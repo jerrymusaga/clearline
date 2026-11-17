@@ -723,5 +723,16 @@
     "count": 74,
     "minBps": 1,
     "maxBps": 40
+  },
+  "across": {
+    "hubPool": "0xc186fA914353c44b2E33eBE05f21846F1048bEda",
+    "livenessSeconds": 1800,
+    "proposals": 45,
+    "hours": 24,
+    "intervalSeconds": 1884,
+    "repaidAfterSeconds": {
+      "earliest": 1800,
+      "latest": 3684
+    }
   }
 }

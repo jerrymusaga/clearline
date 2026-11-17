@@ -1,6 +1,7 @@
 import { Hero } from "@/components/Hero";
 import { HowItWorks } from "@/components/HowItWorks";
 import { Outcomes } from "@/components/Outcomes";
+import { SolverRepay } from "@/components/SolverRepay";
 import { ResultsSheet } from "@/components/ResultsSheet";
 
 export default function Home() {
@@ -10,6 +11,7 @@ export default function Home() {
       <ResultsSheet />
       <HowItWorks />
       <Outcomes />
+      <SolverRepay />
     </>
   );
 }

@@ -76,6 +76,19 @@ const flows = (pathsFile?.hub === hub ? pathsFile.paths : [])
     };
   });
 
+// Across, read from Ethereum mainnet by `npm run across` in the harness: the comparison for solvers.
+const acrossFile = optional(resolve(results, "across-mainnet.json"));
+const across = acrossFile
+  ? {
+      hubPool: acrossFile.hubPool,
+      livenessSeconds: acrossFile.livenessSeconds,
+      proposals: acrossFile.proposals,
+      hours: acrossFile.window.hours,
+      intervalSeconds: acrossFile.proposalIntervalSeconds.median,
+      repaidAfterSeconds: acrossFile.repaymentSeconds,
+    }
+  : null;
+
 const requotesFile = optional(resolve(results, `requotes-${network}.json`));
 const fees = (requotesFile?.hub === hub ? requotesFile.requotes : []).map((r) => r.feeBps);
 const requotes = { count: fees.length, minBps: fees.length ? Math.min(...fees) : null, maxBps: fees.length ? Math.max(...fees) : null };
@@ -88,6 +101,7 @@ const out = {
   stats,
   flows,
   requotes,
+  across,
 };
 
 if (local) {

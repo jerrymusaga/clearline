@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LEGS, originOf, other, REPO, txUrl } from "@/lib/config";
+import { CIRCLE_ATTEST_SECONDS, CIRCLE_TIMES_URL, LEGS, originOf, other, txUrl } from "@/lib/config";
 import { shortHash } from "@/lib/format";
 import { timed, type TimedTransfer } from "@/lib/recorded";
 import { useSession } from "@/lib/session";
@@ -14,8 +14,6 @@ import styles from "./Hero.module.css";
 import track from "./track/track.module.css";
 
 const SPAN = 20; // seconds across the course
-const PUBLISHED_FROM = 8; // Circle's published range for CCTP Fast Transfer, in seconds
-const PUBLISHED_TO = 20;
 const READY = 0.9; // a beat before each replay starts
 const RUN = 9.4; // run long enough for the published lane to reach the start of its range
 const REST = 2.6; // hold the finished picture before the next one
@@ -47,11 +45,13 @@ export function Hero() {
     if (!el || !shown || mine) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.style.setProperty("--t", String(SPAN));
+      el.dataset.attested = "true";
       clock.current?.show(shown.seconds, true);
       setLanded(true);
       return;
     }
     setLanded(false);
+    el.dataset.attested = "false";
     let frame = 0;
     let start = 0;
     let done = false;
@@ -59,6 +59,7 @@ export function Hero() {
       if (!start) start = now + READY * 1000;
       const t = Math.max(0, (now - start) / 1000);
       el.style.setProperty("--t", String(Math.min(t, RUN)));
+      if (t >= CIRCLE_ATTEST_SECONDS && el.dataset.attested !== "true") el.dataset.attested = "true";
       clock.current?.show(Math.min(t, shown.seconds), t >= shown.seconds);
       if (!done && t >= shown.seconds) {
         done = true;
@@ -76,6 +77,7 @@ export function Hero() {
     const el = field.current;
     if (!el || !mine) return;
     el.style.setProperty("--t", String(SPAN));
+    el.dataset.attested = "true";
     setLanded(true);
     if (mine.paid) {
       clock.current?.show(mine.paid.seconds, true);
@@ -167,16 +169,15 @@ export function Hero() {
               name="CCTP Fast"
               detail={
                 <span>
-                  Circle&rsquo;s <a href={`${REPO}/blob/main/docs/LATENCY.md#baselines-for-comparison`}>published figure</a>, not our measurement
+                  Circle&rsquo;s <a href={CIRCLE_TIMES_URL}>published time</a> to attest, before the mint
                 </span>
               }
             >
-              <div className={track.run} data-landed={landed} style={{ "--until": PUBLISHED_FROM } as React.CSSProperties}>
+              <div className={track.run} data-landed={landed} style={{ "--until": CIRCLE_ATTEST_SECONDS } as React.CSSProperties}>
                 <span className={track.bar} data-kind="published" />
-                <span className={track.hollow} style={{ "--from": PUBLISHED_FROM, "--until": PUBLISHED_TO } as React.CSSProperties}>
-                  <span>
-                    {PUBLISHED_FROM} to {PUBLISHED_TO} s
-                  </span>
+                <span className={track.pmark}>
+                  <b>~{CIRCLE_ATTEST_SECONDS} s</b>
+                  <span>to attest</span>
                 </span>
                 <span className={track.finish} style={{ "--until": shown.seconds } as React.CSSProperties} />
               </div>

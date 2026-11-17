@@ -264,6 +264,39 @@
   }
 }
 
+/* Someone else's published figure: set like a time mark, but in lane paint, and shown once the
+   replay's clock reaches it. */
+.pmark {
+  position: absolute;
+  left: calc(100% * var(--until) / var(--span) + 1.125rem);
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.field[data-attested="true"] .pmark {
+  visibility: visible;
+}
+
+.pmark b {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+  line-height: 0.9;
+}
+
+.pmark span {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.5rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;

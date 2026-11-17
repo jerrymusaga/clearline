@@ -78,6 +78,13 @@ export const LEGS: Record<LegKey, Leg> = {
 };
 
 export const USDC_FAUCET = "https://faucet.circle.com";
+
+/**
+ * Circle's published average time to attest a CCTP Fast Transfer from Base or from Unichain
+ * (1 block confirmation). The mint on the destination is a further transaction after this.
+ */
+export const CIRCLE_ATTEST_SECONDS = 8;
+export const CIRCLE_TIMES_URL = "https://developers.circle.com/cctp/required-block-confirmations";
 export const REPO = "https://github.com/jerrymusaga/clearline";
 
 export const other = (key: LegKey): LegKey => (key === "base" ? "uni" : "base");

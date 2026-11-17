@@ -1,0 +1,20 @@
+{
+  "hubPool": "0xc186fA914353c44b2E33eBE05f21846F1048bEda",
+  "measuredAt": "2026-11-17T17:19:15.067Z",
+  "window": {
+    "fromBlock": 26429011,
+    "toBlock": 26436211,
+    "hours": 24
+  },
+  "livenessSeconds": 1800,
+  "proposals": 45,
+  "proposalIntervalSeconds": {
+    "median": 1884,
+    "min": 1872,
+    "max": 3048
+  },
+  "repaymentSeconds": {
+    "earliest": 1800,
+    "latest": 3684
+  }
+}

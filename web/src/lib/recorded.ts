@@ -26,6 +26,16 @@ export const flows = data.flows as Flow[];
 export const stats = data.stats as { count: number; fastest: number; median: number; slowest: number; date: string };
 export const requotes = data.requotes as { count: number; minBps: number; maxBps: number };
 
+/** Across's solver repayment, measured on Ethereum mainnet (harness/src/across.ts). */
+export const across = data.across as {
+  hubPool: string;
+  livenessSeconds: number;
+  proposals: number;
+  hours: number;
+  intervalSeconds: number;
+  repaidAfterSeconds: { earliest: number; latest: number };
+} | null;
+
 export const flow = (id: string): Flow | undefined => flows.find((f) => f.id === id);
 
 /** The step of a flow whose label starts with `prefix`. */

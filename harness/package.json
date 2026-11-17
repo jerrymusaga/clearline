@@ -15,7 +15,8 @@
     "paths": "tsx src/paths.ts",
     "requotes": "tsx src/requotes.ts",
     "announce": "tsx src/announce.ts",
-    "judges": "tsx src/judges.ts"
+    "judges": "tsx src/judges.ts",
+    "across": "tsx src/across.ts"
   },
   "dependencies": {
     "viem": "^2.21.0"
