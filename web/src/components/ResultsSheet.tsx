@@ -79,7 +79,7 @@ export function ResultsSheet({ limit = 6 }: { limit?: number }) {
         </div>
         <ResultsRows rows={rows} />
         <p className={styles.more}>
-          <Link href="/results">All {stats.count} results</Link>
+          <Link href="/results">All {stats.count} results</Link> &middot; <Link href="/results#verify">Check them against the chains</Link>
         </p>
       </div>
     </section>

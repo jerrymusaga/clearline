@@ -1,0 +1,55 @@
+.box {
+  margin-top: 1.25rem;
+  border-top: 3px solid var(--ink);
+  padding-top: 1rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+}
+
+.row p {
+  flex: 1 1 28rem;
+  max-width: 70ch;
+  font-weight: 500;
+}
+
+.button {
+  border: 3px solid var(--ink);
+  background: var(--ink);
+  color: var(--paint);
+  padding: 0.75rem 1.25rem;
+  font-weight: 700;
+  transition: background-color var(--quick), border-color var(--quick);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--track);
+  border-color: var(--track);
+}
+
+.button:disabled {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.result {
+  padding-top: 0.875rem;
+  font-weight: 500;
+}
+
+.result b {
+  font-weight: 800;
+}
+
+/* Rows the check has reached: matched rows take the track's pale tint, a mismatch the stop colour's. */
+:global(tr[data-verified="match"]) td {
+  background: var(--track-pale);
+}
+
+:global(tr[data-verified="mismatch"]) td {
+  background: color-mix(in srgb, var(--stop) 14%, var(--sheet));
+}

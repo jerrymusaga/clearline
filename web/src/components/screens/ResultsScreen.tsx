@@ -3,6 +3,7 @@ import { FLOW_ORDER, FLOW_TEXT, flowSeconds, stepLabel } from "@/lib/flows";
 import { flows, stats, timed } from "@/lib/recorded";
 import { External } from "../Icons";
 import { ResultsRows } from "../ResultsSheet";
+import { VerifyAll } from "../VerifyAll";
 import { Lane } from "../track/Lane";
 import { Ruler } from "../track/Ruler";
 import track from "../track/track.module.css";
@@ -64,6 +65,7 @@ export function ResultsScreen() {
             Origin block to payout, by block timestamps. Each was sent from one machine through public RPCs, one at a time, in both
             directions.
           </p>
+          <VerifyAll />
           <div style={{ marginTop: "1.25rem" }}>
             <ResultsRows rows={[...timed].reverse()} />
           </div>
