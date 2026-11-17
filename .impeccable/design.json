@@ -4,42 +4,174 @@
   "title": "Design System: Clearline",
   "extensions": {
     "colorMeta": {
-      "track": { "role": "primary", "displayName": "Track Blue", "canonical": "#1769c2", "tonalRamp": ["#082a52", "#0f4e96", "#1769c2", "#3d85d4", "#6fa5e0", "#8fb7e3", "#c6d6ea", "#e9f1fb"] },
-      "time": { "role": "primary", "displayName": "Timing Yellow", "canonical": "#ffd21f", "tonalRamp": ["#4d3e00", "#806800", "#b39200", "#e6bb00", "#ffd21f", "#ffdf5c", "#ffeb99", "#fff7d6"] },
-      "track-deep": { "role": "neutral", "displayName": "Track Shade", "canonical": "#0f4e96" },
-      "track-pale": { "role": "neutral", "displayName": "Track Tint", "canonical": "#e9f1fb" },
-      "published": { "role": "neutral", "displayName": "Published Wash", "canonical": "#8fb7e3" },
-      "paint": { "role": "neutral", "displayName": "Lane Paint", "canonical": "#ffffff" },
-      "sheet": { "role": "neutral", "displayName": "Sheet White", "canonical": "#ffffff" },
-      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#0b1220", "tonalRamp": ["#0b1220", "#1c2a45", "#33466a", "#56688c", "#8091b0", "#a9b6cc", "#c6d6ea", "#eef2f8"] },
-      "ink-soft": { "role": "neutral", "displayName": "Soft Ink", "canonical": "#33466a" },
-      "rule": { "role": "neutral", "displayName": "Table Rule", "canonical": "#c6d6ea" },
-      "warn": { "role": "neutral", "displayName": "Warn Umber", "canonical": "#8a4b00" },
-      "stop": { "role": "neutral", "displayName": "Stop Red", "canonical": "#a3211f" }
+      "track": {
+        "role": "primary",
+        "displayName": "Track Blue",
+        "canonical": "#1769c2",
+        "tonalRamp": [
+          "#082a52",
+          "#0f4e96",
+          "#1769c2",
+          "#3d85d4",
+          "#6fa5e0",
+          "#8fb7e3",
+          "#c6d6ea",
+          "#e9f1fb"
+        ]
+      },
+      "time": {
+        "role": "primary",
+        "displayName": "Timing Yellow",
+        "canonical": "#ffd21f",
+        "tonalRamp": [
+          "#4d3e00",
+          "#806800",
+          "#b39200",
+          "#e6bb00",
+          "#ffd21f",
+          "#ffdf5c",
+          "#ffeb99",
+          "#fff7d6"
+        ]
+      },
+      "track-deep": {
+        "role": "neutral",
+        "displayName": "Track Shade",
+        "canonical": "#0f4e96"
+      },
+      "track-pale": {
+        "role": "neutral",
+        "displayName": "Track Tint",
+        "canonical": "#e9f1fb"
+      },
+      "published": {
+        "role": "neutral",
+        "displayName": "Published Wash",
+        "canonical": "#8fb7e3"
+      },
+      "paint": {
+        "role": "neutral",
+        "displayName": "Lane Paint",
+        "canonical": "#ffffff"
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "canonical": "#ffffff"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#0b1220",
+        "tonalRamp": [
+          "#0b1220",
+          "#1c2a45",
+          "#33466a",
+          "#56688c",
+          "#8091b0",
+          "#a9b6cc",
+          "#c6d6ea",
+          "#eef2f8"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#33466a"
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Table Rule",
+        "canonical": "#c6d6ea"
+      },
+      "warn": {
+        "role": "neutral",
+        "displayName": "Warn Umber",
+        "canonical": "#8a4b00"
+      },
+      "stop": {
+        "role": "neutral",
+        "displayName": "Stop Red",
+        "canonical": "#a3211f"
+      }
     },
     "typographyMeta": {
-      "display": { "displayName": "Display", "purpose": "One page headline per screen, top left." },
-      "headline": { "displayName": "Headline", "purpose": "Section heads on the track and on sheets." },
-      "title": { "displayName": "Lead", "purpose": "Lead paragraph under a display headline." },
-      "body": { "displayName": "Body", "purpose": "All reading text, tabular numerals." },
-      "label": { "displayName": "Label", "purpose": "Ruler numbers, lane captions, table heads, field labels." },
-      "clock": { "displayName": "Clock", "purpose": "The running clock in timing yellow, fixed digit cells." },
-      "time-mark": { "displayName": "Time mark", "purpose": "Measured time beside a finished bar." },
-      "track-voice": { "displayName": "Track voice", "purpose": "Lane names, sheet titles, Send label, table times; uppercase." },
-      "plate": { "displayName": "Plate", "purpose": "Stencilled lane numerals only." },
-      "code": { "displayName": "Code", "purpose": "Addresses and transaction hashes." }
+      "display": {
+        "displayName": "Display",
+        "purpose": "One page headline per screen, top left."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section heads on the track and on sheets."
+      },
+      "title": {
+        "displayName": "Lead",
+        "purpose": "Lead paragraph under a display headline."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All reading text, tabular numerals."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Ruler numbers, lane captions, table heads, field labels."
+      },
+      "clock": {
+        "displayName": "Clock",
+        "purpose": "The running clock in timing yellow, fixed digit cells."
+      },
+      "time-mark": {
+        "displayName": "Time mark",
+        "purpose": "Measured time beside a finished bar."
+      },
+      "track-voice": {
+        "displayName": "Track voice",
+        "purpose": "Lane names, sheet titles, Send label, table times; uppercase."
+      },
+      "plate": {
+        "displayName": "Plate",
+        "purpose": "Stencilled lane numerals only."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Addresses and transaction hashes."
+      }
     },
     "shadows": [],
     "motion": [
-      { "name": "quick", "value": "160ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Background and colour changes on controls and nav underline." },
-      { "name": "bar-growth", "value": "linear, 1 s of course per 1 s of wall time", "purpose": "Bars and the clock are driven by elapsed time, not eased." },
-      { "name": "land", "value": "420ms steps(2, jump-none) 1", "purpose": "The finish line flashes wide once when a transfer lands." }
+      {
+        "name": "quick",
+        "value": "160ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Background and colour changes on controls and nav underline."
+      },
+      {
+        "name": "bar-growth",
+        "value": "linear, 1 s of course per 1 s of wall time",
+        "purpose": "Bars and the clock are driven by elapsed time, not eased."
+      },
+      {
+        "name": "land",
+        "value": "420ms steps(2, jump-none) 1",
+        "purpose": "The finish line flashes wide once when a transfer lands."
+      }
     ],
     "breakpoints": [
-      { "name": "phone", "value": "40rem" },
-      { "name": "header-wrap", "value": "44rem" },
-      { "name": "sheet-split", "value": "56rem" },
-      { "name": "lanes-stack", "value": "60rem" }
+      {
+        "name": "phone",
+        "value": "40rem"
+      },
+      {
+        "name": "header-wrap",
+        "value": "44rem"
+      },
+      {
+        "name": "sheet-split",
+        "value": "56rem"
+      },
+      {
+        "name": "lanes-stack",
+        "value": "60rem"
+      }
     ]
   },
   "components": [
@@ -118,12 +250,36 @@
       "Motion is clock-true and linear, with one stepped flash when a transfer lands."
     ],
     "rules": [
-      { "name": "The Measured Yellow Rule", "body": "Timing yellow is measured time and the Send action, nothing else. The global focus ring, text selection and caret on the track also use it so they stay visible on blue; on white sheets they switch to track blue. Do not use it for navigation, emphasis, secondary actions or decoration.", "section": "colors" },
-      { "name": "The Ink On Paper Rule", "body": "Status colours (warn, stop) live on white sheets as outlines and text, never as fills on the track.", "section": "colors" },
-      { "name": "The Two Voices Rule", "body": "Sentences are Parkinsans. Times, plates and lane names are Big Shoulders. Never set a sentence in Big Shoulders or a measured time in Parkinsans.", "section": "typography" },
-      { "name": "The Seconds Rule", "body": "Time is written as a duration with a spaced unit (\"2 s\", \"8 to 20 s\"). No calendar dates and no clock times appear anywhere in the UI.", "section": "typography" },
-      { "name": "The Flat Track Rule", "body": "If a surface needs separating, change the ground or draw a rule. Never lift it with a shadow.", "section": "elevation" },
-      { "name": "The Hatched Range Rule", "body": "A range is hatched lane paint (-55deg stripes, 4 px paint at half strength, 13 px period), square-ended, with no outline; its label sits above the band so the hatching runs uncovered. Never draw a range as an outlined box.", "section": "shapes" }
+      {
+        "name": "The Measured Yellow Rule",
+        "body": "Timing yellow is measured time and the Send action, nothing else. \"Announce again\", which sends a stuck transfer's order event a second time, counts as Send. Other primary actions (Deposit, Withdraw on Pool) are ink. The global focus ring, text selection and caret on the track also use yellow so they stay visible on blue; on white sheets they switch to track blue. Do not use it for navigation (the current page is underlined in white), emphasis, secondary actions or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink On Paper Rule",
+        "body": "Status colours (warn, stop) live on white sheets as outlines and text, never as fills on the track.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "Sentences are Parkinsans. Times, plates and lane names are Big Shoulders. Never set a sentence in Big Shoulders or a measured time in Parkinsans.",
+        "section": "typography"
+      },
+      {
+        "name": "The Seconds Rule",
+        "body": "Time is written as a duration with a spaced unit (\"2 s\", \"8 to 20 s\"). No calendar dates and no clock times appear anywhere in the UI.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Track Rule",
+        "body": "If a surface needs separating, change the ground or draw a rule. Never lift it with a shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Hatched Range Rule",
+        "body": "A range is hatched lane paint (-55deg stripes, 4 px paint at half strength, 13 px period), square-ended, with no outline; its label sits above the band so the hatching runs uncovered. Never draw a range as an outlined box.",
+        "section": "shapes"
+      }
     ],
     "dos": [
       "Do keep every time and amount on screen sourced from a recorded transfer or a live chain read, and let each mark open its transaction.",

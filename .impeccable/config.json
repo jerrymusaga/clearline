@@ -47,6 +47,60 @@
         ],
         "createdAt": "2026-11-17T00:42:09.245Z",
         "reason": "agent decision: the hatching encodes a range (the published 8 to 20 s), it is data not decoration; decision sketch"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/assigned.html"
+        ],
+        "createdAt": "2026-11-17T13:21:42.127Z",
+        "reason": "agent decision: decision-round sketch of a direction in its own fonts, kept locally as the round's record; not shipping UI and not committed"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/pick-photo-finish.html"
+        ],
+        "createdAt": "2026-11-17T13:21:42.253Z",
+        "reason": "agent decision: decision-round sketch of a direction in its own fonts, kept locally as the round's record; not shipping UI and not committed"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-transit.html"
+        ],
+        "createdAt": "2026-11-17T13:21:42.378Z",
+        "reason": "agent decision: decision-round sketch of a direction in its own fonts, kept locally as the round's record; not shipping UI and not committed"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-onebit.html"
+        ],
+        "createdAt": "2026-11-17T13:21:42.510Z",
+        "reason": "agent decision: decision-round sketch of a direction in its own fonts, kept locally as the round's record; not shipping UI and not committed"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-segment.html"
+        ],
+        "createdAt": "2026-11-17T13:21:42.625Z",
+        "reason": "agent decision: decision-round sketch of a direction in its own fonts, kept locally as the round's record; not shipping UI and not committed"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/canon.html"
+        ],
+        "createdAt": "2026-11-17T13:21:42.727Z",
+        "reason": "agent decision: decision-round sketch of a direction in its own fonts, kept locally as the round's record; not shipping UI and not committed"
       }
     ]
   }
