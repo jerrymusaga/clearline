@@ -62,9 +62,9 @@ npm run report -- results/latency-testnet-*.csv   # writes results/summary.{md,j
 
 | System | What the user waits for | Published figure |
 |---|---|---|
-| CCTP v2 Fast Transfer | Circle attestation after soft finality, then a relayer submits the mint | 8–20 s ([Eco](https://eco.com/support/en/articles/11813797), [Across](https://across.to/blog/cctpv2)) |
+| CCTP Fast Transfer | Circle attests after 1 block confirmation, then someone submits the mint on the destination | about 8 s to attest from Base or Unichain, 20 s from Ethereum ([Circle](https://developers.circle.com/cctp/required-block-confirmations)); the mint comes after |
 | CCTP standard | hard finality | 13–19 min on Ethereum and L2s ([Across](https://across.to/blog/cctpv2)) |
-| Across solver repayment | solver waits for bundle + challenge window (users are paid by the solver up front) | bundles every ~1.5 h plus a challenge period ([Across docs](https://docs.across.to/introduction/actors)) |
+| Across solver repayment | solver waits for the next repayment bundle, then its challenge window (users are paid by the solver up front) | 30 to 61 minutes: bundles a median 31 minutes apart and a 30-minute window, read from Across's HubPool on Ethereum by `harness/src/across.ts` |
 
 ## Local devnet numbers (not a benchmark)
 

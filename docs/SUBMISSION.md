@@ -8,8 +8,8 @@ Track: **Every Second Counts** · [Repository](https://github.com/jerrymusaga/cl
 
 A new chain, or an app on one, needs USDC to move in and out in seconds. Every option today puts something off-chain in the middle:
 
-- **Intent bridges** are instant only where solvers show up. Solvers front their own inventory, integrate each route, and wait to be repaid; Across, for example, batches repayments into [bundles every ~1.5 hours behind a challenge period](https://docs.across.to/introduction/actors). Reactive's own analysis is that [new protocols struggle to attract solvers](https://blog.reactive.network/intents-solvers-and-borrowed-certainty/), so markets fragment into walled gardens with thinner liquidity and worse prices.
-- **Circle's CCTP Fast Transfer** takes [8–20 seconds](https://eco.com/support/en/articles/11813797), relies on Circle's attestation and someone to submit it on the destination, and exists only where Circle supports the chain.
+- **Intent bridges** are instant only where solvers show up. Solvers front their own inventory, integrate each route, and wait to be repaid; on Across a solver is repaid 30 to 61 minutes after a fill: the next repayment bundle (one every 31 minutes on Ethereum over 24 hours measured), then a 30-minute challenge window ([HubPool](https://etherscan.io/address/0xc186fA914353c44b2E33eBE05f21846F1048bEda#readContract), read by [harness/src/across.ts](https://github.com/jerrymusaga/clearline/blob/main/harness/src/across.ts)). Reactive's own analysis is that [new protocols struggle to attract solvers](https://blog.reactive.network/intents-solvers-and-borrowed-certainty/), so markets fragment into walled gardens with thinner liquidity and worse prices.
+- **Circle's CCTP Fast Transfer** needs [about 8 seconds just for Circle to attest](https://developers.circle.com/cctp/required-block-confirmations) a transfer from Base or Unichain (20 from Ethereum), then someone submits the mint on the destination. It relies on Circle's attester and exists only where Circle supports the chain.
 - **Running your own relayer** means an off-chain key that has to stay online and be trusted.
 
 ## What Clearline does
@@ -22,16 +22,16 @@ Launching a route needs only liquidity: no solver network, relayer or attester. 
 
 | | What they do | What the speed is worth to them |
 |---|---|---|
-| Someone moving USDC | Signs once on the origin chain | Funds on the other chain 1–3 s after the origin block; CCTP Fast Transfer publishes 8–20 s |
+| Someone moving USDC | Signs once on the origin chain | Funds on the other chain 1–3 s after the origin block; Circle publishes [about 8 s just to attest](https://developers.circle.com/cctp/required-block-confirmations) a CCTP Fast Transfer from Base or Unichain, before the mint |
 | A liquidity provider | Deposits on either chain and earns the fee | The fee for draining a chain rises in the same reaction that sees it run low, so the pool is not emptied at a stale price |
-| A solver | Pays orders the pool holds back, from its own funds | Repaid on the origin 2 s after its fill by block timestamps, in the one recorded run, against the ~1.5-hour bundles above. The same capital is free again at once |
+| A solver | Pays orders the pool holds back, from its own funds | Repaid on the origin 2 s after its fill by block timestamps, in the one recorded run. On Across a solver waits 30 to 61 minutes. Money waiting to be repaid is money that cannot fill the next order |
 | An app or wallet on a newer chain | Sends its users through one contract | A route needs liquidity and nothing else: no solver network to recruit, no relayer to run |
 
 ## What one second buys
 
-Measured on testnet over 30 orders: the destination paid **1–3 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 2.77 s after the origin receipt and 6.26 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 10.04 s to show up through those RPCs; by block timestamps that order was paid 2 s after its origin block. CCTP Fast Transfer publishes 8–20 s.
+Measured on testnet over 30 orders: the destination paid **1–3 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 2.77 s after the origin receipt and 6.26 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 10.04 s to show up through those RPCs; by block timestamps that order was paid 2 s after its origin block. Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.
 
-Reactive's previous version [made a block every ~7 seconds](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a callback that goes unanswered is re-sent after 20 s, an unpaid order was refunded 13 s after its deadline in the recorded run, the instant budget refills every second, and a cron sweep runs only while something is in flight.
+Reactive's previous version [made a block every ~7 seconds](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a callback that goes unanswered is re-sent after 20 s, an unpaid order is expired a few seconds after its deadline, the instant budget refills every second, and a cron sweep runs only while something is in flight.
 
 ## Where it sits in the track
 

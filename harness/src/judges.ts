@@ -19,6 +19,16 @@ import { arg, LOCAL_RPC, ROOT } from "./config.js";
 import type { Entry } from "./measure.js";
 import type { PathResult } from "./paths.js";
 import type { Requote } from "./requotes.js";
+
+/** Across, read from its HubPool on Ethereum mainnet by `npm run across`. */
+const acrossFile = resolve(import.meta.dirname, "..", "results", "across-mainnet.json");
+const acrossData = existsSync(acrossFile) ? JSON.parse(readFileSync(acrossFile, "utf8")) : undefined;
+const acrossWait = acrossData?.repaymentSeconds
+  ? `${Math.round(acrossData.repaymentSeconds.earliest / 60)} to ${Math.round(acrossData.repaymentSeconds.latest / 60)} minutes`
+  : "tens of minutes";
+const acrossLine = acrossData
+  ? `the next repayment bundle (one every ${Math.round(acrossData.proposalIntervalSeconds.median / 60)} minutes on Ethereum over ${acrossData.window.hours} hours measured), then a ${Math.round(acrossData.livenessSeconds / 60)}-minute challenge window ([HubPool](https://etherscan.io/address/${acrossData.hubPool}#readContract), read by [harness/src/across.ts](REPO/blob/main/harness/src/across.ts))`
+  : "the next repayment bundle and its challenge window";
 import { summarize, parseCsv, type Row, type Summary } from "./report.js";
 
 const network = arg("network", "testnet") as "testnet" | "local";
@@ -267,9 +277,9 @@ function whoSection(span: string | undefined): string {
   return [
     "| | What they do | What the speed is worth to them |",
     "|---|---|---|",
-    `| Someone moving USDC | Signs once on the origin chain | Funds on the other chain ${span ? `${span} after the origin block` : "about two blocks after the origin block"}; CCTP Fast Transfer publishes 8–20 s |`,
+    `| Someone moving USDC | Signs once on the origin chain | Funds on the other chain ${span ? `${span} after the origin block` : "about two blocks after the origin block"}; Circle publishes [about 8 s just to attest](https://developers.circle.com/cctp/required-block-confirmations) a CCTP Fast Transfer from Base or Unichain, before the mint |`,
     "| A liquidity provider | Deposits on either chain and earns the fee | The fee for draining a chain rises in the same reaction that sees it run low, so the pool is not emptied at a stale price |",
-    `| A solver | Pays orders the pool holds back, from its own funds | ${solver}, against the ~1.5-hour bundles above. The same capital is free again at once |`,
+    `| A solver | Pays orders the pool holds back, from its own funds | ${solver}. On Across a solver waits ${acrossWait}. Money waiting to be repaid is money that cannot fill the next order |`,
     "| An app or wallet on a newer chain | Sends its users through one contract | A route needs liquidity and nothing else: no solver network to recruit, no relayer to run |",
   ].join("\n");
 }
@@ -374,8 +384,8 @@ Track: **Every Second Counts** · ${links}
 
 A new chain, or an app on one, needs USDC to move in and out in seconds. Every option today puts something off-chain in the middle:
 
-- **Intent bridges** are instant only where solvers show up. Solvers front their own inventory, integrate each route, and wait to be repaid; Across, for example, batches repayments into [bundles every ~1.5 hours behind a challenge period](https://docs.across.to/introduction/actors). Reactive's own analysis is that [new protocols struggle to attract solvers](https://blog.reactive.network/intents-solvers-and-borrowed-certainty/), so markets fragment into walled gardens with thinner liquidity and worse prices.
-- **Circle's CCTP Fast Transfer** takes [8–20 seconds](https://eco.com/support/en/articles/11813797), relies on Circle's attestation and someone to submit it on the destination, and exists only where Circle supports the chain.
+- **Intent bridges** are instant only where solvers show up. Solvers front their own inventory, integrate each route, and wait to be repaid; on Across a solver is repaid ${acrossWait} after a fill: ${acrossLine.replace("REPO", repoUrl)}. Reactive's own analysis is that [new protocols struggle to attract solvers](https://blog.reactive.network/intents-solvers-and-borrowed-certainty/), so markets fragment into walled gardens with thinner liquidity and worse prices.
+- **Circle's CCTP Fast Transfer** needs [about 8 seconds just for Circle to attest](https://developers.circle.com/cctp/required-block-confirmations) a transfer from Base or Unichain (20 from Ethereum), then someone submits the mint on the destination. It relies on Circle's attester and exists only where Circle supports the chain.
 - **Running your own relayer** means an off-chain key that has to stay online and be trusted.
 
 ## What Clearline does
@@ -390,7 +400,7 @@ ${whoSection(span)}
 
 ## What one second buys
 
-${span ? `Measured ${where} over ${n} orders: the destination paid **${span} after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible ${fmtS(loop50)} after the origin receipt and ${fmtS(p50)} after pressing send (medians), which includes signing and submitting the transaction.${slowestNote} CCTP Fast Transfer publishes 8–20 s.` : "Measured on testnet: _numbers land here after the first runs (`npm run latency`, then `npm run judges`)_."}
+${span ? `Measured ${where} over ${n} orders: the destination paid **${span} after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible ${fmtS(loop50)} after the origin receipt and ${fmtS(p50)} after pressing send (medians), which includes signing and submitting the transaction.${slowestNote} Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.` : "Measured on testnet: _numbers land here after the first runs (`npm run latency`, then `npm run judges`)_."}
 
 Reactive's previous version [made a block every ~7 seconds](${ANNOUNCEMENT}), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a callback that goes unanswered is re-sent after ${settings?.retryAfter ?? 20} s, ${refundNote}, the instant budget refills every second, and a cron sweep runs only while something is in flight.
 

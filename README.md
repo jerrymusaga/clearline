@@ -42,8 +42,8 @@ that someone is off-chain:
 
 | Approach | Who acts on the destination | Time to funds |
 |---|---|---|
-| Intent bridges (Across, etc.) | a solver fronting its own inventory, repaid later through an optimistic settlement layer | seconds for the user; the solver waits [~1.5 h bundles + a challenge window](https://docs.across.to/introduction/actors) |
-| CCTP v2 Fast Transfer | Circle's attestation service, then a relayer submits the mint | [8–20 s](https://eco.com/support/en/articles/11813797) |
+| Intent bridges (Across, etc.) | a solver fronting its own inventory, repaid later through an optimistic settlement layer | seconds for the user; the solver is repaid 30 to 61 minutes later: the next bundle (one every ~31 min), then a 30-minute challenge window, [read from Across's HubPool on mainnet](harness/src/across.ts) |
+| CCTP Fast Transfer | Circle's attestation service, then someone submits the mint | [about 8 s to attest from Base or Unichain](https://developers.circle.com/cctp/required-block-confirmations), then the mint |
 | **Clearline** | **the hub contract on Reactive Network** | **~1 Reactive block + 1 destination block** |
 
 Remove Reactive from Clearline and you need a relayer network, a solver network or an attester. With
