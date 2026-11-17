@@ -347,14 +347,36 @@
       "payTx": "0x1f166abaebcf87ab78faa36d96ce7e36f972d2e868a756a8f265967cf8a86a20",
       "openTs": 1794843867,
       "seenMs": 2258
+    },
+    {
+      "orderId": "0x91684b45728f0e4d300362f975c6257adf7561ea28091d6c5dc550afd02bb3c6",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x67771c83d1b553f8c7d28af63ddf4fd6234eae4c1ad2089c6534a77ac59d543b",
+      "hubTx": "0xcb5e506b47fae340672eef124d8688da944963f94506b6b964080e2e495414ec",
+      "payTx": "0x43dbdabe084f254f150e2a2348749e007c4be13b42dacb9ec767ad6bc436933e",
+      "openTs": 1794936940,
+      "seenMs": 2657
+    },
+    {
+      "orderId": "0x49ce560c72e619a9af3e15969d8820fd319bc3d9fe3a4c1cbed88adf2df89cff",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0x5976d2a2ad327f1174d2cad1283115d03593188404093ee7f427398cbbe82b4f",
+      "hubTx": "0x27344a33898dc4da189c8aecaa0ee8279d02bf749bafba5c45cb9b0bb42935fe",
+      "payTx": "0x17b2ca24d59be5a65b2303ce50a66e3ed30b59356f428e46ed08f695e295a7b0",
+      "openTs": 1794936957,
+      "seenMs": 4442
     }
   ],
   "stats": {
-    "count": 30,
+    "count": 32,
     "fastest": 1,
     "median": 2,
     "slowest": 3,
-    "date": "2026-11-16"
+    "date": "2026-11-17"
   },
   "flows": [
     {

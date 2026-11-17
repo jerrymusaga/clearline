@@ -33,7 +33,7 @@ import { summarize, parseCsv, type Row, type Summary } from "./report.js";
 
 const network = arg("network", "testnet") as "testnet" | "local";
 const outDir = resolve(arg("out-dir", ROOT));
-const repoUrl = process.env.REPO_URL ?? "https://github.com/OWNER/clearline";
+const repoUrl = process.env.REPO_URL ?? "https://github.com/jerrymusaga/clearline";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
 const TEST_COUNT = 96;

@@ -1,6 +1,6 @@
 # Clearline: instant routes with no off-chain parts
 
-**USDC between Base Sepolia and Unichain Sepolia, paid on the destination 1–3 s after the origin block in all 30 measured orders, with nothing off-chain in between and the pool's worst-case loss capped on-chain.**
+**USDC between Base Sepolia and Unichain Sepolia, paid on the destination 1–3 s after the origin block in all 32 measured orders, with nothing off-chain in between and the pool's worst-case loss capped on-chain.**
 
 Track: **Every Second Counts** · [Repository](https://github.com/jerrymusaga/clearline) · Demo video: _link_ · [JUDGES.md: verify in two minutes](https://github.com/jerrymusaga/clearline/blob/main/JUDGES.md)
 
@@ -29,9 +29,9 @@ Launching a route needs only liquidity: no solver network, relayer or attester. 
 
 ## What one second buys
 
-Measured on testnet over 30 orders: the destination paid **1–3 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 2.77 s after the origin receipt and 6.26 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 10.04 s to show up through those RPCs; by block timestamps that order was paid 2 s after its origin block. Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.
+Measured on testnet over 32 orders: the destination paid **1–3 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 2.77 s after the origin receipt and 6.29 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 10.04 s to show up through those RPCs; by block timestamps that order was paid 2 s after its origin block. Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.
 
-Reactive's previous version [made a block every ~7 seconds](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a callback that goes unanswered is re-sent after 20 s, an unpaid order is expired a few seconds after its deadline, the instant budget refills every second, and a cron sweep runs only while something is in flight.
+Reactive's previous version [made a block every ~7 seconds](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a callback that goes unanswered is re-sent after 20 s, an unpaid order was refunded 13 s after its deadline in the recorded run, the instant budget refills every second, and a cron sweep runs only while something is in flight.
 
 ## Where it sits in the track
 
