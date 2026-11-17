@@ -54,16 +54,22 @@ export function SendScreen() {
         {state && state.status !== "open" ? <p className={w.lead}>{state.reason}</p> : null}
       </section>
 
-      {session.transfer ? (
-        <section className={`${track.field} ${w.strip}`} style={{ "--span": 20 } as React.CSSProperties} aria-label="Your transfer">
-          <Ruler span={20} step={2} />
-          <ol className={track.lanes} data-last="true">
-            <Lane number={1} name="Your lane" detail={<span>{LEGS[session.transfer.from].name} to {LEGS[session.transfer.to].name}</span>}>
+      <section className={`${track.field} ${w.strip}`} style={{ "--span": 20 } as React.CSSProperties} aria-label="Your transfer">
+        <Ruler span={20} step={2} />
+        <ol className={track.lanes} data-last="true">
+          <Lane
+            number={1}
+            name="Your lane"
+            detail={<span>{session.transfer ? `${LEGS[session.transfer.from].name} to ${LEGS[session.transfer.to].name}` : "Empty"}</span>}
+          >
+            {session.transfer ? (
               <MyRun session={session} />
-            </Lane>
-          </ol>
-        </section>
-      ) : null}
+            ) : (
+              <p className={w.laneNote}>Your transfer runs here once you send, against the same clock as every other lane.</p>
+            )}
+          </Lane>
+        </ol>
+      </section>
 
       <section className={`sheet ${w.work}`}>
         <div className={`wrap ${w.split}`}>

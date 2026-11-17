@@ -61,9 +61,16 @@
 }
 
 .solvers {
-  margin-top: clamp(2.5rem, 6vh, 4rem);
-  padding-top: 2rem;
-  border-top: var(--line) solid var(--ink);
+  padding-block: clamp(3rem, 8vh, 5rem);
+}
+
+.solvers h2 {
+  font-size: var(--step-3);
+  font-weight: 700;
+}
+
+.solvers p {
+  font-weight: 500;
 }
 
 .solvers dl {

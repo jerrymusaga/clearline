@@ -174,7 +174,9 @@ export function Hero() {
               <div className={track.run} data-landed={landed} style={{ "--until": PUBLISHED_FROM } as React.CSSProperties}>
                 <span className={track.bar} data-kind="published" />
                 <span className={track.hollow} style={{ "--from": PUBLISHED_FROM, "--until": PUBLISHED_TO } as React.CSSProperties}>
-                  {PUBLISHED_FROM} to {PUBLISHED_TO} s
+                  <span>
+                    {PUBLISHED_FROM} to {PUBLISHED_TO} s
+                  </span>
                 </span>
                 <span className={track.finish} style={{ "--until": shown.seconds } as React.CSSProperties} />
               </div>

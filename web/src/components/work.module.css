@@ -307,10 +307,17 @@
 }
 
 .empty {
-  border: 3px dashed var(--rule);
-  padding: 1.5rem;
+  border-top: 3px solid var(--ink);
+  padding-top: 1rem;
   color: var(--ink-soft);
   font-weight: 600;
+}
+
+/* A line of text sitting in an empty lane. */
+.laneNote {
+  font-weight: 600;
+  padding-block: 1.25rem;
+  max-width: 60ch;
 }
 
 /* A lane strip inside a working screen: the visitor's own transfer, drawn on the track. */

@@ -131,7 +131,8 @@
   background: #8fb7e3;
 }
 
-/* A stretch that is a range or a wait, not a measurement: hollow. */
+/* A range, not a measurement: hatched lane paint at reduced strength, square-ended, no outline.
+   The stripes are data (somewhere in this span), not decoration. */
 .hollow {
   position: absolute;
   left: calc(100% * var(--from) / var(--span));
@@ -139,10 +140,15 @@
   top: 50%;
   height: 2.875rem;
   translate: 0 -50%;
-  border: 3px solid var(--paint);
+  background: repeating-linear-gradient(-55deg, rgb(255 255 255 / 0.5) 0 4px, transparent 4px 13px);
   display: flex;
   align-items: center;
-  padding-inline: 0.875rem;
+  padding-inline: 0.5rem;
+}
+
+.hollow > span {
+  background: var(--track);
+  padding: 0.125rem 0.5rem;
   font-weight: 700;
   font-size: var(--step-1);
   white-space: nowrap;
@@ -238,11 +244,18 @@
   font-size: 1.5rem;
 }
 
-/* A recorded run that ends near the course's end: its time is set inside the bar, against its end. */
-.run[data-inside="true"] .mark {
-  left: auto;
-  right: calc(100% - 100% * var(--until) / var(--span) + 0.875rem);
-  color: var(--ink) !important;
+.narrowOnly {
+  display: none;
+}
+
+@media (max-width: 60rem) {
+  .wideOnly {
+    display: none !important;
+  }
+
+  .narrowOnly {
+    display: inline;
+  }
 }
 
 .links {

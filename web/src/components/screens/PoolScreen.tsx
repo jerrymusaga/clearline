@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Hex } from "viem";
 import { LEGS, txUrl, type LegKey } from "@/lib/config";
-import { bpsPercent, formatUsdc, parseUsdc } from "@/lib/format";
+import { bpsPercent, formatUsdc, formatUsdcCents, parseUsdc } from "@/lib/format";
 import { deposit, depositCredited, followWithdrawal, readPosition, requestWithdrawal, type LpPosition, type PoolPhase } from "@/lib/pool";
 import { refreshRoute, useRoute } from "@/lib/route";
 import { explain, SendError } from "@/lib/transfer";
@@ -141,10 +141,10 @@ export function PoolScreen() {
               <Lane
                 key={key}
                 number={i + 1}
-                name={LEGS[key].name.replace(" Sepolia", "")}
+                name={LEGS[key].name}
                 detail={
                   <span>
-                    {free[key] !== undefined ? `${formatUsdc(free[key]!)} USDC free to pay out. ` : ""}
+                    {free[key] !== undefined ? `${formatUsdcCents(free[key]!)} USDC free to pay out. ` : ""}
                     {feeInto[key] !== undefined ? `Fee to send here: ${bpsPercent(feeInto[key]!)}` : "Reading"}
                   </span>
                 }
@@ -152,7 +152,7 @@ export function PoolScreen() {
                 <div className={track.run} data-landed="true" style={{ "--t": held, "--until": held } as React.CSSProperties}>
                   <span className={track.bar} />
                   <span className={track.mark} style={{ color: "var(--paint)" }}>
-                    <b style={{ fontSize: "2.5rem" }}>{pool ? formatUsdc(pool[key]) : "–"}</b>
+                    <b style={{ fontSize: "2.5rem" }}>{pool ? formatUsdcCents(pool[key]) : "–"}</b>
                     <span style={{ fontSize: "1.25rem" }}>USDC</span>
                   </span>
                 </div>
@@ -197,7 +197,7 @@ export function PoolScreen() {
             </label>
             {mode === "withdraw" && position && position.value > 0n ? (
               <button type="button" className={w.secondary} style={{ width: "fit-content" }} onClick={() => setText(formatUsdc(position.value).replace(/,/g, ""))} disabled={busy}>
-                Withdraw all, {formatUsdc(position.value)} USDC
+                Withdraw all, {formatUsdcCents(position.value)} USDC
               </button>
             ) : null}
             <button type="submit" className={w.primary} disabled={busy || amount === undefined || state?.status === "closed"}>
@@ -241,7 +241,7 @@ export function PoolScreen() {
             <dd>
               {position ? (
                 <>
-                  <span className={w.big}>{formatUsdc(position.value)} USDC</span>
+                  <span className={w.big}>{formatUsdcCents(position.value)} USDC</span>
                   <small>{share > 0 ? `${share}% of the pool` : "No deposit yet"}</small>
                 </>
               ) : wallet.status === "connected" ? (
@@ -257,7 +257,7 @@ export function PoolScreen() {
             </dd>
             <dt>Pool</dt>
             <dd>
-              {pool ? `${formatUsdc(pool.totalAssets)} USDC` : "–"}
+              {pool ? `${formatUsdcCents(pool.totalAssets)} USDC` : "–"}
               <small>Across both chains, including escrow on its way back to the pool.</small>
             </dd>
             <dt>You earn</dt>

@@ -17,6 +17,11 @@ export function parseUsdc(text: string): bigint | undefined {
   return value > 0n ? value : undefined;
 }
 
+/** Pool-scale amounts, rounded to cents: "3.50". Use formatUsdc where the exact amount matters. */
+export function formatUsdcCents(value: bigint): string {
+  return (Number(value) / 10 ** USDC_DECIMALS).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 export const shortHash = (hash: string): string => `${hash.slice(0, 6)}…${hash.slice(-4)}`;
 
 /** Fee in basis points as a percentage: 5 -> "0.05%". */

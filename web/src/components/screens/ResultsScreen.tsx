@@ -9,13 +9,14 @@ import track from "../track/track.module.css";
 import w from "../work.module.css";
 
 const DIRECTIONS = [
-  { key: "base->uni", name: "Base to Unichain" },
-  { key: "uni->base", name: "Unichain to Base" },
+  { key: "base->uni", name: "Base Sepolia", to: "Unichain Sepolia" },
+  { key: "uni->base", name: "Unichain Sepolia", to: "Base Sepolia" },
 ] as const;
 
 export function ResultsScreen() {
   const ordered = FLOW_ORDER.map((id) => flows.find((f) => f.id === id)).filter((f) => f !== undefined);
-  const flowSpan = Math.ceil(Math.max(...ordered.map(flowSeconds)) / 10) * 10;
+  // Headroom after the longest run, so every run's time sits beside its bar, never on it.
+  const flowSpan = Math.ceil((Math.max(...ordered.map(flowSeconds)) * 1.15) / 10) * 10;
 
   return (
     <>
@@ -37,7 +38,7 @@ export function ResultsScreen() {
             const runs = timed.filter((t) => t.direction === d.key);
             const counts = [0, 1, 2, 3, 4, 5].map((s) => runs.filter((t) => t.seconds === s).length);
             return (
-              <Lane key={d.key} number={i + 1} name={d.name} detail={<span>{runs.length} timed transfers</span>}>
+              <Lane key={d.key} number={i + 1} name={d.name} detail={<span>To {d.to}, {runs.length} timed transfers</span>}>
                 <div className={track.run} role="img" aria-label={counts.map((c, s) => (c ? `${c} paid in ${s} s` : "")).filter(Boolean).join(", ")}>
                   {counts.map((count, s) =>
                     count ? (
@@ -86,20 +87,20 @@ export function ResultsScreen() {
               const total = flowSeconds(f);
               const text = FLOW_TEXT[f.id] ?? { name: f.title, shows: "" };
               return (
-                <Lane key={f.id} number={i + 1} name={text.name} detail={null}>
+                <Lane
+                  key={f.id}
+                  number={i + 1}
+                  name={text.name}
+                  detail={<span className={track.narrowOnly}>{total} s, first transaction to last</span>}
+                >
                   <div style={{ width: "100%", display: "grid", gap: "0.625rem", paddingBlock: "1rem" }}>
                     <p style={{ maxWidth: "70ch", fontWeight: 600 }}>{text.shows}</p>
-                    <div
-                      className={track.run}
-                      data-landed="true"
-                      data-inside={total > flowSpan * 0.82}
-                      style={{ "--t": total, "--until": total } as React.CSSProperties}
-                    >
+                    <div className={track.run} data-landed="true" style={{ "--t": total, "--until": total } as React.CSSProperties}>
                       <span className={track.bar} />
                       {f.steps.map((s, k) => (
                         <span key={k} className={track.step} style={{ "--at": s.t } as React.CSSProperties} title={s.label} />
                       ))}
-                      <span className={track.mark} style={{ color: "var(--paint)" }}>
+                      <span className={`${track.mark} ${track.wideOnly}`} style={{ color: "var(--paint)" }}>
                         <b style={{ fontSize: "2.5rem" }}>{total} s</b>
                       </span>
                     </div>

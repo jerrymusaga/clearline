@@ -39,17 +39,13 @@ export function SendRow({ id }: { id: string }) {
         />
         <span aria-hidden="true">USDC</span>
       </label>
-      <button
-        type="button"
-        className={`${styles.box} ${styles.direction}`}
-        onClick={form.flip}
-        disabled={form.busy}
-        title="Swap the direction"
-      >
+      <span className={`${styles.box} ${styles.route}`}>
         <span>{LEGS[form.from].name}</span>
         <ArrowRight />
         <span>{LEGS[form.to].name}</span>
-        <Swap size={18} />
+      </span>
+      <button type="button" className={`${styles.box} ${styles.swap}`} onClick={form.flip} disabled={form.busy} title="Swap the direction">
+        <Swap />
         <span className="visually-hidden">Swap the direction</span>
       </button>
       <p className={styles.outcome} id={`${id}-outcome`} role="status">

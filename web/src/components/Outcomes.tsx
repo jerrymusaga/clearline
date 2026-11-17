@@ -14,6 +14,7 @@ export function Outcomes() {
   const repaid = step(solver, "Settled");
 
   return (
+    <>
     <section className={`sheet ${styles.sheet}`} aria-labelledby="outcomes-title">
       <div className={`wrap ${styles.grid}`}>
         <div>
@@ -40,9 +41,11 @@ export function Outcomes() {
           </p>
         </div>
       </div>
-      <div className={`wrap ${styles.grid} ${styles.solvers}`}>
+    </section>
+    <section className={styles.solvers} aria-labelledby="solvers-title">
+      <div className={`wrap ${styles.grid}`}>
         <div>
-          <h2>Open to solvers</h2>
+          <h2 id="solvers-title">Open to solvers</h2>
           <p>
             A transfer the pool holds back can be paid by anyone with their own USDC. The hub repays the escrow on the origin
             {filled && repaid ? `, ${repaid.t - filled.t} s after the fill in the recorded run` : ""}. Orders are described in ERC-7683 terms by a
@@ -70,5 +73,6 @@ export function Outcomes() {
         </div>
       </div>
     </section>
+    </>
   );
 }

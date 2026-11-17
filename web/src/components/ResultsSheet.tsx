@@ -20,6 +20,9 @@ export function ResultsRows({ rows }: { rows: TimedTransfer[] }) {
         <thead>
           <tr>
             <th scope="col">Time</th>
+            <th scope="col" className={styles.route}>
+              Route
+            </th>
             <th scope="col">From</th>
             <th scope="col">To</th>
             <th scope="col">USDC</th>
@@ -35,16 +38,19 @@ export function ResultsRows({ rows }: { rows: TimedTransfer[] }) {
             return (
               <tr key={row.orderId} id={row.orderId}>
                 <td className={styles.time}>{row.seconds} s</td>
-                <td>{from.name}</td>
-                <td>{to.name}</td>
-                <td>{row.amount.toFixed(2)}</td>
-                <td>
+                <td className={styles.route}>
+                  {from.name} to {to.name}, {row.amount.toFixed(2)} USDC
+                </td>
+                <td className={styles.wide}>{from.name}</td>
+                <td className={styles.wide}>{to.name}</td>
+                <td className={styles.wide}>{row.amount.toFixed(2)}</td>
+                <td className={styles.tx} data-label="Opened">
                   <Tx chain={from.key} hash={row.openTx} />
                 </td>
-                <td>
+                <td className={styles.tx} data-label="Hub reacted">
                   <Tx chain="lasna" hash={row.hubTx} />
                 </td>
-                <td>
+                <td className={styles.tx} data-label="Paid">
                   <Tx chain={to.key} hash={row.payTx} />
                 </td>
               </tr>
