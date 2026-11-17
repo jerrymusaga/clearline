@@ -60,8 +60,10 @@
 /* ------------------------------------------------------------------ lanes */
 
 .lane {
+  --lane-pad: 0.875rem;
   min-height: var(--lane);
   align-items: center;
+  padding-block: var(--lane-pad);
   border-top: var(--line) solid var(--paint);
 }
 
@@ -142,15 +144,18 @@
   translate: 0 -50%;
   background: repeating-linear-gradient(-55deg, rgb(255 255 255 / 0.5) 0 4px, transparent 4px 13px);
   display: flex;
-  align-items: center;
-  padding-inline: 0.5rem;
+  align-items: stretch;
 }
 
+/* The range's label sits above the band, starting where the range starts, so the hatching itself
+   runs uncovered from its first second to its last. */
 .hollow > span {
-  background: var(--track);
-  padding: 0.125rem 0.5rem;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.375rem);
   font-weight: 700;
   font-size: var(--step-1);
+  line-height: 1.1;
   white-space: nowrap;
 }
 
@@ -158,8 +163,9 @@
 .finish {
   position: absolute;
   left: calc(100% * var(--until) / var(--span));
-  top: calc(-1 * var(--line));
-  bottom: 0;
+  /* Through the lane's spacing and its rule, so it reads as one line across the lanes. */
+  top: calc(-1 * (var(--line) + var(--lane-pad, 0px)));
+  bottom: calc(-1 * var(--lane-pad, 0px));
   width: 6px;
   translate: -50% 0;
   background: var(--time);
@@ -352,6 +358,7 @@
   }
 
   .lane {
+    --lane-pad: 0px;
     padding-block: 1rem 1.125rem;
   }
 

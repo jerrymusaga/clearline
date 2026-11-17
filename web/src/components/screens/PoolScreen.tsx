@@ -144,8 +144,8 @@ export function PoolScreen() {
                 name={LEGS[key].name}
                 detail={
                   <span>
-                    {free[key] !== undefined ? `${formatUsdcCents(free[key]!)} USDC free to pay out. ` : ""}
-                    {feeInto[key] !== undefined ? `Fee to send here: ${bpsPercent(feeInto[key]!)}` : "Reading"}
+                    {free[key] !== undefined ? `${formatUsdcCents(free[key]!)} USDC free. ` : ""}
+                    {feeInto[key] !== undefined ? `Fee in: ${bpsPercent(feeInto[key]!)}` : "Reading"}
                   </span>
                 }
               >
