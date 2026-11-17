@@ -4,11 +4,17 @@
 
 **USDC from Base Sepolia to Unichain Sepolia (and back), paid on the destination about two seconds after the origin block, with nothing off-chain in between.**
 
+**Live app: [clearline-transfer.vercel.app](https://clearline-transfer.vercel.app).** Send test USDC from your own wallet
+and watch the clock, or open [Results](https://clearline-transfer.vercel.app/results#verify) and have your browser check
+every timed transfer against the three chains.
+
+[![Clearline's home page: a real testnet transfer paid 2 s after its origin block, beside the ~8 s Circle publishes just to attest a CCTP Fast Transfer](web/src/app/opengraph-image.png)](https://clearline-transfer.vercel.app)
+
 No solver, relayer, attester or keeper is needed: a reactive contract on Reactive Network is the only
 component between the two chains.
 
 **Judges:** [JUDGES.md](JUDGES.md) verifies everything in two minutes. The DoraHacks write-up is [docs/SUBMISSION.md](docs/SUBMISSION.md).
-The web app (send, results, pool) is in [web/](web/).
+The web app's source (send, results, pool) is in [web/](web/).
 
 Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon/detail), track **Every Second Counts**.
 Of the four kinds of entry the [track's announcement](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/)

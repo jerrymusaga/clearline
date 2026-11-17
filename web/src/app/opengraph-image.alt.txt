@@ -1,0 +1,1 @@
+Clearline's home page: a real testnet transfer paid 2 seconds after its origin block, raced against the 8 seconds Circle publishes just to attest a CCTP Fast Transfer.

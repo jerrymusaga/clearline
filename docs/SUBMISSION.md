@@ -2,7 +2,7 @@
 
 **USDC between Base Sepolia and Unichain Sepolia, paid on the destination 1–3 s after the origin block in all 32 measured orders, with nothing off-chain in between and the pool's worst-case loss capped on-chain.**
 
-Track: **Every Second Counts** · [Repository](https://github.com/jerrymusaga/clearline) · Demo video: _link_ · [JUDGES.md: verify in two minutes](https://github.com/jerrymusaga/clearline/blob/main/JUDGES.md)
+Track: **Every Second Counts** · [Live app](https://clearline-transfer.vercel.app) · [Repository](https://github.com/jerrymusaga/clearline) · Demo video: _link_ · [JUDGES.md: verify in two minutes](https://github.com/jerrymusaga/clearline/blob/main/JUDGES.md)
 
 ## The problem
 

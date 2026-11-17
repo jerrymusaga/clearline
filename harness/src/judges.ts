@@ -34,6 +34,7 @@ import { summarize, parseCsv, type Row, type Summary } from "./report.js";
 const network = arg("network", "testnet") as "testnet" | "local";
 const outDir = resolve(arg("out-dir", ROOT));
 const repoUrl = process.env.REPO_URL ?? "https://github.com/jerrymusaga/clearline";
+const appUrl = process.env.APP_URL ?? "https://clearline-transfer.vercel.app";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
 const TEST_COUNT = 96;
@@ -226,6 +227,8 @@ function judgesMd(settings: Awaited<ReturnType<typeof hubSettings>>): string {
 ${network === "local" ? "\n> **Local devnet preview.** These are not testnet transactions.\n" : ""}
 **What Clearline is:** USDC between Base Sepolia and Unichain Sepolia with nothing off-chain in between. A reactive contract on Reactive Network watches both chains and pays from pooled liquidity on the destination in the next Reactive block. Track: **Every Second Counts**.
 
+**Try it live:** [${appUrl.replace("https://", "")}](${appUrl}). Send from your own wallet (test USDC from [Circle's faucet](https://faucet.circle.com)), or open [Results](${appUrl}/results#verify) and press the button that checks every timed transfer against the three chains from your browser.
+
 ## 1. The contracts
 
 ${deployed ? contracts : contracts + "\n\n" + PENDING("./script/deploy.sh")}
@@ -362,6 +365,7 @@ function submissionMd(settings: Awaited<ReturnType<typeof hubSettings>>): string
     ? `${COUNT[others.length] ?? others.length} more flow${others.length === 1 ? "" : "s"}, each with its transactions on all three chains, ${others.length === 1 ? "is" : "are"} in [JUDGES.md](${judgesUrl}): ${others.length > 1 ? `${others.slice(0, -1).join(", ")}, and ${others[others.length - 1]}` : others[0]}.`
     : `Every other flow is recorded in [JUDGES.md](${judgesUrl}) once \`npm run paths\` has run.`;
   const links = [
+    `[Live app](${appUrl})`,
     `[Repository](${repoUrl})`,
     videoUrl ? `[Demo video](${videoUrl})` : "Demo video: _link_",
     dashboardUrl ? `[Live dashboard](${dashboardUrl})` : undefined,
