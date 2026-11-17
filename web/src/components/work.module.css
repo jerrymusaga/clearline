@@ -192,6 +192,18 @@
   border-color: var(--rule);
 }
 
+/* A primary action that is not Send (deposit, withdraw): ink, because yellow is kept for Send. */
+.primary.ink:not(:disabled) {
+  background: var(--ink);
+  color: var(--paint);
+}
+
+.primary.ink:hover:not(:disabled) {
+  background: var(--track);
+  border-color: var(--track);
+  color: var(--paint);
+}
+
 .secondary {
   border: 3px solid var(--ink);
   background: var(--sheet);

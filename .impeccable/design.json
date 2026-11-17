@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-17T00:00:00Z",
+  "title": "Design System: Clearline",
+  "extensions": {
+    "colorMeta": {
+      "track": { "role": "primary", "displayName": "Track Blue", "canonical": "#1769c2", "tonalRamp": ["#082a52", "#0f4e96", "#1769c2", "#3d85d4", "#6fa5e0", "#8fb7e3", "#c6d6ea", "#e9f1fb"] },
+      "time": { "role": "primary", "displayName": "Timing Yellow", "canonical": "#ffd21f", "tonalRamp": ["#4d3e00", "#806800", "#b39200", "#e6bb00", "#ffd21f", "#ffdf5c", "#ffeb99", "#fff7d6"] },
+      "track-deep": { "role": "neutral", "displayName": "Track Shade", "canonical": "#0f4e96" },
+      "track-pale": { "role": "neutral", "displayName": "Track Tint", "canonical": "#e9f1fb" },
+      "published": { "role": "neutral", "displayName": "Published Wash", "canonical": "#8fb7e3" },
+      "paint": { "role": "neutral", "displayName": "Lane Paint", "canonical": "#ffffff" },
+      "sheet": { "role": "neutral", "displayName": "Sheet White", "canonical": "#ffffff" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#0b1220", "tonalRamp": ["#0b1220", "#1c2a45", "#33466a", "#56688c", "#8091b0", "#a9b6cc", "#c6d6ea", "#eef2f8"] },
+      "ink-soft": { "role": "neutral", "displayName": "Soft Ink", "canonical": "#33466a" },
+      "rule": { "role": "neutral", "displayName": "Table Rule", "canonical": "#c6d6ea" },
+      "warn": { "role": "neutral", "displayName": "Warn Umber", "canonical": "#8a4b00" },
+      "stop": { "role": "neutral", "displayName": "Stop Red", "canonical": "#a3211f" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "One page headline per screen, top left." },
+      "headline": { "displayName": "Headline", "purpose": "Section heads on the track and on sheets." },
+      "title": { "displayName": "Lead", "purpose": "Lead paragraph under a display headline." },
+      "body": { "displayName": "Body", "purpose": "All reading text, tabular numerals." },
+      "label": { "displayName": "Label", "purpose": "Ruler numbers, lane captions, table heads, field labels." },
+      "clock": { "displayName": "Clock", "purpose": "The running clock in timing yellow, fixed digit cells." },
+      "time-mark": { "displayName": "Time mark", "purpose": "Measured time beside a finished bar." },
+      "track-voice": { "displayName": "Track voice", "purpose": "Lane names, sheet titles, Send label, table times; uppercase." },
+      "plate": { "displayName": "Plate", "purpose": "Stencilled lane numerals only." },
+      "code": { "displayName": "Code", "purpose": "Addresses and transaction hashes." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "quick", "value": "160ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Background and colour changes on controls and nav underline." },
+      { "name": "bar-growth", "value": "linear, 1 s of course per 1 s of wall time", "purpose": "Bars and the clock are driven by elapsed time, not eased." },
+      { "name": "land", "value": "420ms steps(2, jump-none) 1", "purpose": "The finish line flashes wide once when a transfer lands." }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "40rem" },
+      { "name": "header-wrap", "value": "44rem" },
+      { "name": "sheet-split", "value": "56rem" },
+      { "name": "lanes-stack", "value": "60rem" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Send Button (track)",
+      "kind": "button",
+      "refersTo": "button-send",
+      "description": "The one action on the track. Yellow because Send is the only action allowed to carry timing yellow.",
+      "html": "<button class=\"ds-send\">Send</button>",
+      "css": ".ds-send { height: 3.5rem; min-width: 8.5rem; padding: 0.3rem 1.75rem 0; border: 3px solid #ffd21f; border-radius: 0; background: #ffd21f; color: #0b1220; font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 1.875rem; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), border-color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-send:hover { background: #ffffff; border-color: #ffffff; } .ds-send:active { translate: 0 2px; } .ds-send:focus-visible { outline: 3px solid #ffd21f; outline-offset: 3px; } .ds-send:disabled { background: transparent; border-color: #ffffff; color: #ffffff; cursor: not-allowed; }"
+    },
+    {
+      "name": "Send Button (sheet)",
+      "kind": "button",
+      "refersTo": "button-send-sheet",
+      "description": "Full-width Send on the Send screen's white sheet.",
+      "html": "<button class=\"ds-send-sheet\">Send</button>",
+      "css": ".ds-send-sheet { height: 3.75rem; width: 100%; border: 3px solid #0b1220; border-radius: 0; background: #ffd21f; color: #0b1220; font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 2rem; letter-spacing: 0.05em; text-transform: uppercase; padding-top: 0.25rem; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-send-sheet:hover { background: #0b1220; color: #ffd21f; } .ds-send-sheet:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary Button (sheet)",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Every other action on a white sheet.",
+      "html": "<button class=\"ds-secondary\">Withdraw all</button>",
+      "css": ".ds-secondary { border: 3px solid #0b1220; border-radius: 0; background: #ffffff; color: #0b1220; padding: 0.625rem 1.125rem; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; font-weight: 700; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-secondary:hover { background: #0b1220; color: #ffffff; } .ds-secondary:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; }"
+    },
+    {
+      "name": "Outline Button (track)",
+      "kind": "button",
+      "refersTo": "button-track-outline",
+      "description": "Non-Send actions on the blue track, such as swap and Send another.",
+      "html": "<div style=\"background:#1769c2;padding:1rem\"><button class=\"ds-outline\">Send another</button></div>",
+      "css": ".ds-outline { border: 3px solid #ffffff; border-radius: 0; background: transparent; color: #ffffff; padding: 0.5rem 1rem; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; font-weight: 700; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-outline:hover { background: #ffffff; color: #1769c2; } .ds-outline:focus-visible { outline: 3px solid #ffd21f; outline-offset: 3px; }"
+    },
+    {
+      "name": "Amount Field (sheet)",
+      "kind": "input",
+      "refersTo": "input-sheet",
+      "description": "A 3 px ink box with the unit inside; focus is a track-blue outline.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Amount</span><span class=\"ds-input\"><input value=\"1\" aria-label=\"Amount\"><span>USDC</span></span></label>",
+      "css": ".ds-field { display: grid; gap: 0.375rem; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; color: #0b1220; } .ds-label { font-size: 0.875rem; font-weight: 700; } .ds-input { height: 3.5rem; display: flex; align-items: center; gap: 0.75rem; border: 3px solid #0b1220; padding-inline: 1rem; font-size: 1.5rem; font-weight: 700; background: #ffffff; } .ds-input:focus-within { outline: 3px solid #1769c2; outline-offset: 3px; } .ds-input input { flex: 1; min-width: 0; border: 0; padding: 0; background: transparent; outline: none; font: inherit; color: inherit; } .ds-input span { font-size: 1.0625rem; }"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "description": "Wordmark, three links and the route lamp on the track, closed by a 4 px paint rule.",
+      "html": "<header class=\"ds-nav\"><a class=\"ds-mark\" href=\"#\">Clearline</a><nav><a href=\"#\">Send</a><a href=\"#\">Results</a><a href=\"#\">Pool</a></nav><span class=\"ds-status\"><i class=\"ds-lamp\"></i>Route open</span></header>",
+      "css": ".ds-nav { display: flex; align-items: center; gap: 2rem; padding: 0.875rem 1.5rem; background: #1769c2; color: #ffffff; border-bottom: 4px solid #ffffff; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; } .ds-mark { font-family: 'Big Shoulders', 'DIN Condensed', sans-serif; font-weight: 800; font-size: 1.875rem; letter-spacing: 0.04em; text-transform: uppercase; color: inherit; text-decoration: none; } .ds-nav nav { display: flex; gap: 2rem; margin-left: auto; font-weight: 600; } .ds-nav nav a { color: inherit; text-decoration: none; padding-block: 0.375rem; border-bottom: 3px solid transparent; transition: border-color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-nav nav a:hover { border-bottom-color: #ffffff; } .ds-nav a:focus-visible { outline: 3px solid #ffd21f; outline-offset: 3px; } .ds-status { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; } .ds-lamp { width: 0.75rem; height: 0.75rem; border: 2px solid #ffffff; background: #ffffff; }"
+    },
+    {
+      "name": "Lane",
+      "kind": "custom",
+      "description": "Signature: plate, caption, and a course with a measured bar, yellow finish line and time mark, and a hatched published range.",
+      "html": "<div class=\"ds-lane\"><span class=\"ds-plate\">1</span><span class=\"ds-who\"><b>Clearline</b>Base Sepolia to Unichain Sepolia</span><span class=\"ds-course\"><i class=\"ds-bar\"></i><i class=\"ds-finish\"></i><span class=\"ds-mark\"><b>2 s</b>Paid</span></span></div><div class=\"ds-lane\"><span class=\"ds-plate\">2</span><span class=\"ds-who\"><b>CCTP Fast</b>Published figure</span><span class=\"ds-course\"><i class=\"ds-pub\"></i><i class=\"ds-range\"></i></span></div>",
+      "css": ".ds-lane { display: grid; grid-template-columns: 3.375rem 9rem 1fr; column-gap: 1.25rem; align-items: center; min-height: 6.75rem; padding: 0.875rem 1.5rem; background: #1769c2; color: #ffffff; border-top: 4px solid #ffffff; font-family: 'Parkinsans', 'Avenir Next', sans-serif; } .ds-plate { width: 3.375rem; height: 3.375rem; display: grid; place-items: center; background: #ffffff; color: #1769c2; font-family: 'Big Shoulders Stencil', 'Big Shoulders', 'DIN Condensed', sans-serif; font-weight: 800; font-size: 2.625rem; line-height: 1; padding-top: 0.2rem; } .ds-who { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.875rem; font-weight: 600; line-height: 1.25; } .ds-who b { font-family: 'Big Shoulders', 'DIN Condensed', sans-serif; font-weight: 800; font-size: 1.75rem; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1; } .ds-course { position: relative; height: 3.5rem; } .ds-bar { position: absolute; left: 0; top: 50%; translate: 0 -50%; height: 2.875rem; width: 10%; background: #ffffff; } .ds-finish { position: absolute; left: 10%; top: -1rem; bottom: -1rem; width: 6px; translate: -50% 0; background: #ffd21f; } .ds-mark { position: absolute; left: calc(10% + 1.125rem); top: 50%; translate: 0 -50%; display: flex; align-items: baseline; gap: 0.625rem; color: #ffd21f; font-family: 'Big Shoulders', 'DIN Condensed', sans-serif; font-weight: 800; font-size: 1.5rem; text-transform: uppercase; white-space: nowrap; } .ds-mark b { font-size: 3.25rem; line-height: 0.9; } .ds-pub { position: absolute; left: 0; top: 50%; translate: 0 -50%; height: 2.875rem; width: 40%; background: #8fb7e3; } .ds-range { position: absolute; left: 40%; width: 60%; top: 50%; translate: 0 -50%; height: 2.875rem; background: repeating-linear-gradient(-55deg, rgb(255 255 255 / 0.5) 0 4px, transparent 4px 13px); }"
+    },
+    {
+      "name": "Results Table",
+      "kind": "card",
+      "refersTo": "results-sheet",
+      "description": "White sheet in ink: 3 px ink head rule, 1 px row rules, times in the track voice, hashes as blue links.",
+      "html": "<div class=\"ds-sheet\"><table class=\"ds-table\"><thead><tr><th>Time</th><th>From</th><th>USDC</th><th>Paid</th></tr></thead><tbody><tr><td class=\"ds-time\">2 s</td><td>Base Sepolia</td><td>0.50</td><td><a href=\"#\">0x6798…c389</a></td></tr><tr><td class=\"ds-time\">1 s</td><td>Unichain Sepolia</td><td>0.50</td><td><a href=\"#\">0x3589…c838</a></td></tr></tbody></table></div>",
+      "css": ".ds-sheet { background: #ffffff; color: #0b1220; padding: 1.5rem; font-family: 'Parkinsans', 'Avenir Next', sans-serif; font-variant-numeric: tabular-nums; } .ds-table { width: 100%; border-collapse: collapse; } .ds-table th { text-align: left; font-size: 0.875rem; font-weight: 700; padding: 0 1rem 0.5rem 0; border-bottom: 3px solid #0b1220; } .ds-table td { padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid #c6d6ea; vertical-align: baseline; } .ds-table tbody tr:hover td { background: #e9f1fb; } .ds-time { font-family: 'Big Shoulders', 'DIN Condensed', sans-serif; font-weight: 800; font-size: 1.75rem; line-height: 1; } .ds-table a { color: #1769c2; font-weight: 600; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.92em; } .ds-table a:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Photo Finish",
+    "overview": "Clearline is a running track seen from above. Track blue covers the page; white lane paint, four pixels wide, rules it into full-width lanes, each opened by a stencilled number plate. Time is drawn to scale: a ruler runs across the top of the lanes, one second is the same length in every lane, and bars grow one second per second. Results are posted on white sheets in ink, the way a meet posts its results board.\n\nThe system is flat and square. Nothing is rounded, shadowed or blurred. Bars are solid lane paint with square ends; a range that is published rather than measured is hatched paint, never an outlined box. Timing yellow is rare on purpose: it marks measured time and the Send action, so wherever it appears the eye knows it is looking at a real result or the one thing to do.\n\nEvery figure is real. Times, amounts and transaction marks come from recorded transfers or live chain reads, and each mark opens its transaction. The UI shows durations, never calendar dates or clock times.",
+    "keyCharacteristics": [
+      "Track blue ground, white 4 px lane paint, white results sheets in ink.",
+      "A shared time ruler: every lane measures the same course in seconds.",
+      "Timing yellow for measured time and Send only.",
+      "Big Shoulders (and its stencil cut) is the track's voice; Parkinsans is the reading voice.",
+      "Zero radius, zero shadow, zero blur; ranges are hatched.",
+      "Motion is clock-true and linear, with one stepped flash when a transfer lands."
+    ],
+    "rules": [
+      { "name": "The Measured Yellow Rule", "body": "Timing yellow is measured time and the Send action, nothing else. The global focus ring, text selection and caret on the track also use it so they stay visible on blue; on white sheets they switch to track blue. Do not use it for navigation, emphasis, secondary actions or decoration.", "section": "colors" },
+      { "name": "The Ink On Paper Rule", "body": "Status colours (warn, stop) live on white sheets as outlines and text, never as fills on the track.", "section": "colors" },
+      { "name": "The Two Voices Rule", "body": "Sentences are Parkinsans. Times, plates and lane names are Big Shoulders. Never set a sentence in Big Shoulders or a measured time in Parkinsans.", "section": "typography" },
+      { "name": "The Seconds Rule", "body": "Time is written as a duration with a spaced unit (\"2 s\", \"8 to 20 s\"). No calendar dates and no clock times appear anywhere in the UI.", "section": "typography" },
+      { "name": "The Flat Track Rule", "body": "If a surface needs separating, change the ground or draw a rule. Never lift it with a shadow.", "section": "elevation" },
+      { "name": "The Hatched Range Rule", "body": "A range is hatched lane paint (-55deg stripes, 4 px paint at half strength, 13 px period), square-ended, with no outline; its label sits above the band so the hatching runs uncovered. Never draw a range as an outlined box.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do keep every time and amount on screen sourced from a recorded transfer or a live chain read, and let each mark open its transaction.",
+      "Do draw time to scale on the shared ruler, so one second is the same length in every lane.",
+      "Do use 4 px paint for lane lines on the track, 3 px ink for heavy rules and control borders on sheets, 1 px rule colour for table rows.",
+      "Do switch focus rings and selection to track blue on white sheets.",
+      "Do keep motion linear and clock-true: bars grow one second per second, the clock ticks in tenths.",
+      "Do write plainly and specifically: say what happened, with the number."
+    ],
+    "donts": [
+      "Don't use timing yellow for anything except measured time and the Send action.",
+      "Don't outline a range; hatch it.",
+      "Don't round, shadow or blur anything.",
+      "Don't show calendar dates or clock times; show durations in seconds.",
+      "Don't ease or bounce motion; the only accent is the finish line's single stepped flash.",
+      "Don't set sentences in Big Shoulders or put status colours on the blue track."
+    ]
+  }
+}

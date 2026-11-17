@@ -27,11 +27,12 @@
 }
 
 .nav a:hover {
-  border-bottom-color: var(--paint);
+  border-bottom-color: rgb(255 255 255 / 0.5);
 }
 
+/* The current page is marked in lane paint. Yellow stays for measured time and Send. */
 .nav a[aria-current="page"] {
-  border-bottom-color: var(--time);
+  border-bottom-color: var(--paint);
 }
 
 .side {

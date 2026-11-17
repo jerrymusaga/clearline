@@ -10,3 +10,4 @@ shots/
 # written and re-added by `next dev` itself
 AGENTS.md
 CLAUDE.md
+.vercel

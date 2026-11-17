@@ -200,7 +200,7 @@ export function PoolScreen() {
                 Withdraw all, {formatUsdcCents(position.value)} USDC
               </button>
             ) : null}
-            <button type="submit" className={w.primary} disabled={busy || amount === undefined || state?.status === "closed"}>
+            <button type="submit" className={`${w.primary} ${w.ink}`} disabled={busy || amount === undefined || state?.status === "closed"}>
               {label}
             </button>
             {mode === "deposit" ? (
