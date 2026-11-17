@@ -80,8 +80,8 @@ const requotesFile = optional(resolve(results, `requotes-${network}.json`));
 const fees = (requotesFile?.hub === hub ? requotesFile.requotes : []).map((r) => r.feeBps);
 const requotes = { count: fees.length, minBps: fees.length ? Math.min(...fees) : null, maxBps: fees.length ? Math.max(...fees) : null };
 
+// No generation time: the file must come out identical from the same evidence, so CI can check it is current.
 const out = {
-  generatedAt: new Date().toISOString(),
   network,
   contracts: { hub, base: leg(84532), uni: leg(1301) },
   timed,
