@@ -1,0 +1,44 @@
+import { HUB, LEGS, REPO, addressUrl } from "@/lib/config";
+import styles from "./Footer.module.css";
+
+const CONTRACTS = [
+  { role: "Hub", chain: "Reactive Lasna", key: "lasna" as const, address: HUB },
+  { role: "Vault", chain: LEGS.base.name, key: "base" as const, address: LEGS.base.spoke },
+  { role: "Vault", chain: LEGS.uni.name, key: "uni" as const, address: LEGS.uni.spoke },
+  { role: "Resolver (ERC-7683)", chain: LEGS.base.name, key: "base" as const, address: LEGS.base.resolver },
+  { role: "Resolver (ERC-7683)", chain: LEGS.uni.name, key: "uni" as const, address: LEGS.uni.resolver },
+].filter((c) => c.address);
+
+export function Footer() {
+  return (
+    <footer className={styles.foot}>
+      <div className={`wrap ${styles.grid}`}>
+        <div className={styles.about}>
+          <span className={`track-voice ${styles.mark}`}>Clearline</span>
+          <p>USDC between Base Sepolia and Unichain Sepolia, through one contract on Reactive Network. Testnet only, unaudited.</p>
+          <div className={styles.links}>
+            <a href={REPO}>Source on GitHub</a>
+            <a href={`${REPO}/blob/main/JUDGES.md`}>Evidence, transaction by transaction</a>
+            <a href={`${REPO}/blob/main/docs/SECURITY.md`}>Security model and limits</a>
+          </div>
+        </div>
+        <table className={styles.contracts}>
+          <caption>Contracts, source-verified on Sourcify</caption>
+          <tbody>
+            {CONTRACTS.map((c) => (
+              <tr key={`${c.role}-${c.key}`}>
+                <th scope="row">{c.role}</th>
+                <td>{c.chain}</td>
+                <td>
+                  <a className="code" href={addressUrl(c.key, c.address!)}>
+                    {c.address}
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </footer>
+  );
+}

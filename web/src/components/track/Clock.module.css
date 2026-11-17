@@ -1,0 +1,24 @@
+.clock {
+  display: inline-flex;
+  align-items: baseline;
+  color: var(--time);
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: clamp(4.25rem, 8.6vw, 7.25rem);
+  line-height: 0.82;
+}
+
+/* Fixed cells, so a running clock does not shiver. */
+.clock span {
+  display: inline-block;
+  width: 0.5em;
+  text-align: center;
+}
+
+.clock span[data-sep] {
+  width: 0.24em;
+}
+
+.clock[data-landed="true"] span[data-tenths] {
+  display: none;
+}

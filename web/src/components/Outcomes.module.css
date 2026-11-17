@@ -1,0 +1,89 @@
+.sheet {
+  background: var(--sheet);
+  color: var(--ink);
+  margin-top: clamp(3rem, 8vh, 5.5rem);
+  padding-block: clamp(2.5rem, 6vh, 4.5rem);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 2.5rem clamp(2rem, 6vw, 6rem);
+  align-items: start;
+}
+
+.grid h2 {
+  font-size: var(--step-3);
+  font-weight: 700;
+}
+
+.grid > div > p {
+  padding-top: 0.875rem;
+  max-width: 46ch;
+  font-weight: 500;
+}
+
+.rows {
+  border-top: 3px solid var(--ink);
+}
+
+.rows li {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.25rem 1.25rem;
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--rule);
+  align-items: baseline;
+}
+
+.rows b {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.rows strong {
+  display: block;
+}
+
+.rows span {
+  color: var(--ink-soft);
+}
+
+.more {
+  padding-top: 1rem;
+  font-weight: 700;
+}
+
+.sheet a {
+  color: var(--track);
+}
+
+.solvers {
+  margin-top: clamp(2.5rem, 6vh, 4rem);
+  padding-top: 2rem;
+  border-top: var(--line) solid var(--ink);
+}
+
+.solvers dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.375rem 1.25rem;
+  padding-top: 1rem;
+  font-size: var(--step--1);
+}
+
+.solvers dt {
+  font-weight: 700;
+}
+
+.solvers dd {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 56rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

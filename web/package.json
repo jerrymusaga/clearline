@@ -1,0 +1,28 @@
+{
+  "name": "clearline-web",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Clearline web app: landing page, send, results and pool",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "data": "node scripts/data.mjs",
+    "typecheck": "tsc --noEmit",
+    "shots": "node scripts/shots.mjs"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "viem": "^2.57.20"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "puppeteer-core": "^25.17.0",
+    "typescript": "^5.9.0"
+  }
+}

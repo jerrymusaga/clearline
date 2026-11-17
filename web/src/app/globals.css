@@ -1,0 +1,187 @@
+/* Clearline: a running track seen from above.
+   Track blue covers the page, white lane paint gives it structure, timing yellow is kept for
+   measured time and the Send action, and results sit on white sheets in ink. */
+
+:root {
+  --track: #1769c2; /* the ground */
+  --track-deep: #0f4e96; /* shade: the footer, pressed states */
+  --track-pale: #e9f1fb; /* the ground of working screens, tinted from the track */
+  --paint: #ffffff; /* lane lines, plates, text on the track */
+  --time: #ffd21f; /* measured time, and the one action */
+  --ink: #0b1220; /* text on sheets and on yellow */
+  --ink-soft: #33466a; /* secondary text on sheets, tinted from the track's hue */
+  --sheet: #ffffff;
+  --rule: #c6d6ea; /* light table rules on sheets */
+  --warn: #8a4b00; /* slow or waiting, on sheets */
+  --stop: #a3211f; /* failed or refunded-with-problem, on sheets */
+
+  --font-reading: var(--font-parkinsans), "Avenir Next", "Segoe UI", sans-serif;
+  --font-track: var(--font-big-shoulders), "DIN Condensed", "Arial Narrow", sans-serif;
+  --font-stencil: var(--font-big-shoulders-stencil), var(--font-big-shoulders), "DIN Condensed", sans-serif;
+  --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --line: 4px; /* lane paint */
+  --edge: clamp(1.25rem, 3.2vw, 2.75rem); /* page side margin */
+  --wide: 90rem;
+
+  --step--1: 0.875rem;
+  --step-0: 1.0625rem;
+  --step-1: 1.25rem;
+  --step-2: 1.625rem;
+  --step-3: clamp(1.875rem, 1.3rem + 2vw, 2.75rem);
+  --step-4: clamp(2.5rem, 1.2rem + 4.6vw, 5rem);
+
+  --quick: 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--track);
+  color-scheme: light;
+  scrollbar-color: var(--paint) var(--track-deep);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--track);
+  color: var(--paint);
+  font-family: var(--font-reading);
+  font-size: var(--step-0);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--time);
+}
+
+main {
+  flex: 1;
+}
+
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+figure,
+dl,
+dd {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 0.16em;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: var(--time);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--time);
+  outline-offset: 3px;
+}
+
+/* On a white sheet the focus ring is track blue: yellow would vanish. */
+.sheet :focus-visible,
+.work :focus-visible {
+  outline-color: var(--track);
+}
+
+.sheet ::selection,
+.work ::selection {
+  background: var(--track);
+  color: var(--paint);
+}
+
+/* The track's voice: plates, lane labels, times. */
+.track-voice {
+  font-family: var(--font-track);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.code {
+  font-family: var(--font-code);
+  font-size: 0.92em;
+  letter-spacing: -0.01em;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--wide);
+  margin-inline: auto;
+  padding-inline: var(--edge);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

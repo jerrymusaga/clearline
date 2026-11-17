@@ -1,0 +1,356 @@
+/* The track: a time ruler over full-width lanes. Every row shares one grid, so the ruler and
+   every bar measure the same course, and one second is the same length everywhere. */
+
+.field {
+  --span: 20; /* seconds across the course */
+  --t: 0; /* seconds elapsed, set by the clock that drives this field */
+  --plate: 3.375rem;
+  --who: 10.5rem;
+  --inset: max(var(--edge), calc((100vw - var(--wide)) / 2 + var(--edge)));
+  --lane: clamp(6.75rem, 13.8vh, 8.25rem);
+  position: relative;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--plate) var(--who) minmax(0, 1fr);
+  column-gap: 1.25rem;
+  padding-inline: var(--inset);
+}
+
+.course {
+  position: relative;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------ ruler */
+
+.ruler {
+  height: 2rem;
+  align-items: end;
+}
+
+.ruler .course {
+  height: 100%;
+}
+
+.tick {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% * var(--at) / var(--span));
+  height: 0.625rem;
+  border-left: 2px solid var(--paint);
+}
+
+.tick span {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0;
+  transform: translateX(-50%);
+  font-size: var(--step--1);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* The last label ends at its tick, so a unit never runs off the course. */
+.tick:last-child span {
+  transform: translateX(-100%);
+}
+
+/* ------------------------------------------------------------------ lanes */
+
+.lane {
+  min-height: var(--lane);
+  align-items: center;
+  border-top: var(--line) solid var(--paint);
+}
+
+.lanes[data-last="true"] > .lane:last-child {
+  border-bottom: var(--line) solid var(--paint);
+}
+
+/* The part of the field that is timed: the ruler and the lanes the hairline reads. */
+.timed {
+  position: relative;
+}
+
+.plate {
+  width: var(--plate);
+  height: var(--plate);
+  display: grid;
+  place-items: center;
+  background: var(--paint);
+  color: var(--track);
+  font-family: var(--font-stencil);
+  font-weight: 800;
+  font-size: 2.625rem;
+  line-height: 1;
+  padding-top: 0.2rem;
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.name {
+  font-size: 1.75rem;
+}
+
+.lane .course {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+
+/* One timed run inside a lane: it carries its own clock (--t) and whether it has landed. */
+.run {
+  position: relative;
+  align-self: stretch;
+  flex: 1;
+  min-height: 3.5rem;
+}
+
+/* A measured stretch of time: flat, square-ended lane paint. */
+.bar {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  height: 2.875rem;
+  translate: 0 -50%;
+  width: calc(100% * min(var(--t), var(--until), var(--span)) / var(--span));
+  background: var(--paint);
+}
+
+/* A published figure that is not ours to time: paler until its earliest claim. */
+.bar[data-kind="published"] {
+  background: #8fb7e3;
+}
+
+/* A stretch that is a range or a wait, not a measurement: hollow. */
+.hollow {
+  position: absolute;
+  left: calc(100% * var(--from) / var(--span));
+  width: calc(100% * (var(--until) - var(--from)) / var(--span));
+  top: 50%;
+  height: 2.875rem;
+  translate: 0 -50%;
+  border: 3px solid var(--paint);
+  display: flex;
+  align-items: center;
+  padding-inline: 0.875rem;
+  font-weight: 700;
+  font-size: var(--step-1);
+  white-space: nowrap;
+}
+
+/* The finish line: where the timed transfer landed. Yellow is measured time. */
+.finish {
+  position: absolute;
+  left: calc(100% * var(--until) / var(--span));
+  top: calc(-1 * var(--line));
+  bottom: 0;
+  width: 6px;
+  translate: -50% 0;
+  background: var(--time);
+  z-index: 1;
+  opacity: 0;
+}
+
+.run[data-landed="true"] .finish {
+  opacity: 1;
+  animation: land 420ms steps(2, jump-none) 1;
+}
+
+@keyframes land {
+  0% {
+    width: 18px;
+  }
+  100% {
+    width: 6px;
+  }
+}
+
+.mark {
+  position: absolute;
+  left: calc(100% * var(--until) / var(--span) + 1.125rem);
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  color: var(--time);
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.run[data-landed="true"] .mark {
+  visibility: visible;
+}
+
+.mark b {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: clamp(3.25rem, 6.2vw, 5.25rem);
+  line-height: 0.9;
+}
+
+.mark span {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 2rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* A run longer than the course: the bar is cut where the course ends, with a break drawn in it,
+   and its time is set inside the bar's end in ink instead of beyond it. */
+.run[data-over="true"] .bar::after {
+  content: "";
+  position: absolute;
+  right: 8.5rem;
+  top: -6px;
+  bottom: -6px;
+  width: 0.625rem;
+  background: var(--track);
+  transform: skewX(-18deg);
+}
+
+.run[data-over="true"] .finish {
+  display: none;
+}
+
+.run[data-over="true"] .mark {
+  left: auto;
+  right: 0.875rem;
+  color: var(--ink);
+}
+
+.run[data-over="true"] .mark b {
+  font-size: 2.5rem;
+}
+
+.run[data-over="true"] .mark span {
+  font-size: 1.5rem;
+}
+
+/* A recorded run that ends near the course's end: its time is set inside the bar, against its end. */
+.run[data-inside="true"] .mark {
+  left: auto;
+  right: calc(100% - 100% * var(--until) / var(--span) + 0.875rem);
+  color: var(--ink) !important;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.875rem;
+}
+
+/* A step inside a recorded run: a cut in the bar where something happened on a chain. */
+.step {
+  position: absolute;
+  left: calc(100% * var(--at) / var(--span));
+  top: 50%;
+  height: 2.875rem;
+  width: 3px;
+  translate: -50% -50%;
+  background: var(--track);
+  z-index: 1;
+}
+
+/* A count of runs that finished in the same second: one square per run, stacked from the lane's foot. */
+.stack {
+  position: absolute;
+  left: calc(100% * var(--at) / var(--span));
+  bottom: 0.875rem;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 2px;
+}
+
+.stack i {
+  width: 1rem;
+  height: 0.375rem;
+  background: var(--paint);
+}
+
+.stack b {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding-bottom: 0.25rem;
+}
+
+/* ------------------------------------------------------------------ the judge's hairline */
+
+.hair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--hair, 0);
+  width: 2px;
+  background: var(--paint);
+  pointer-events: none;
+  z-index: 2;
+  display: none;
+}
+
+.hair output {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  background: var(--paint);
+  color: var(--ink);
+  font-size: var(--step--1);
+  font-weight: 700;
+  padding: 0.125rem 0.5rem;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .field[data-hair="on"] .hair {
+    display: block;
+  }
+}
+
+/* ------------------------------------------------------------------ narrow screens */
+
+@media (max-width: 60rem) {
+  .field {
+    --who: 1fr;
+    --lane: auto;
+  }
+
+  .row {
+    grid-template-columns: var(--plate) minmax(0, 1fr);
+    row-gap: 0.75rem;
+  }
+
+  .row .course {
+    grid-column: 1 / -1;
+  }
+
+  .lane {
+    padding-block: 1rem 1.125rem;
+  }
+
+  .lane .course {
+    min-height: 3.5rem;
+  }
+
+  .ruler .plateSpace {
+    display: none;
+  }
+
+  .tick[data-minor="true"] span {
+    display: none;
+  }
+}

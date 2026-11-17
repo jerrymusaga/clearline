@@ -1,0 +1,53 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-segment.html"
+        ],
+        "createdAt": "2026-11-17T00:38:26.713Z",
+        "reason": "agent decision: this file is a decision-round sketch of the dealt seven-segment world, whose defining material is LED glow on black; it is not shipping UI"
+      },
+      {
+        "rule": "radial-spotlight-glow",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/canon.html"
+        ],
+        "createdAt": "2026-11-17T00:42:09.143Z",
+        "reason": "agent decision: this sketch depicts the category-default bridge page on purpose, as the standing alternative on the decision page; not shipping UI"
+      },
+      {
+        "rule": "hard-offset-shadow",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-onebit.html"
+        ],
+        "createdAt": "2026-11-17T00:42:09.177Z",
+        "reason": "agent decision: hard one-pixel window shadows are native to the dealt one-bit desktop world this sketch represents; not shipping UI"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-onebit.html"
+        ],
+        "createdAt": "2026-11-17T00:42:09.210Z",
+        "reason": "agent decision: title-bar pinstripes and ordered dither are the one-bit desktop world's material; decision sketch, not shipping UI"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/pick-photo-finish.html"
+        ],
+        "createdAt": "2026-11-17T00:42:09.245Z",
+        "reason": "agent decision: the hatching encodes a range (the published 8 to 20 s), it is data not decoration; decision sketch"
+      }
+    ]
+  }
+}

@@ -1,0 +1,728 @@
+{
+  "generatedAt": "2026-11-17T01:09:25.394Z",
+  "network": "testnet",
+  "contracts": {
+    "hub": "0xAe8ba220d16442d7ea28741a4bA9f6cf3dd3a711",
+    "base": {
+      "chainId": 84532,
+      "spoke": "0x26796E1E9caD26835e12B60bAeB1c1e23515f63c",
+      "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "callbackProxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
+      "resolver": "0x94e4Dc0CE00058f86cbeE4c0A7Ce8291a757B82a"
+    },
+    "uni": {
+      "chainId": 1301,
+      "spoke": "0x3aB43eC7a09B6821CCa813B4Bc01873Edbc4Be61",
+      "usdc": "0x31d0220469e10c4E71834a79b1f276d740d3768F",
+      "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
+      "resolver": "0xd83123986B5024D02277CcD5a6BB122eA3E64706"
+    }
+  },
+  "timed": [
+    {
+      "orderId": "0xa0c3a59fd5b076c2a536c47c277b3fdd0146959958885a44d48b3ee6c94cdc61",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 3,
+      "openTx": "0xd5db42a3ae44f56095704faaca931c256cee3684aee11226fd4bb8bae2b852cf",
+      "hubTx": "0x9a1164450536957e1fbf1e4933b1c26650f0fa3e670e2294fa4c22f47e2df526",
+      "payTx": "0x3a37921956989c7ca3f4ee74f81ba66a1988ae99cc2576ed71388ca62a757365",
+      "openTs": 1794843460,
+      "seenMs": 4301
+    },
+    {
+      "orderId": "0x49e2dc75a5593a546403e1d5cfa240d5267c50ef4cb9b216bef1b1880a06e894",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0x5303e69cc5f1b580dd9362cddb43bc5ea2f5fe6669b1cd8fec88e225b8531712",
+      "hubTx": "0xbf41cfdd9bd72dde99a8d0c11ede05c7d13409dbfa81097b5b4ca3763fbf22b8",
+      "payTx": "0xbe3458d5dc3a00d1d54f65bf2c79691f17182c464637b488d239d534c31fbcc3",
+      "openTs": 1794843476,
+      "seenMs": 2668
+    },
+    {
+      "orderId": "0xb57f4c13d8d57b39af91704672efd3c19d61f88c200efecb716ab11745623b08",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 3,
+      "openTx": "0x53d6d51652de98f5c1a125b16701c32b8ce15c5a4b2ede4c7b9688c0dbe2ef15",
+      "hubTx": "0x2872f933363e59ea0062eb019c467f94c679a4def05e10b43bc75c6b1b6228b6",
+      "payTx": "0x3ff91a76ea9c456fcc231eb6fc96c444475da910db84617553b7fe2a320974ff",
+      "openTs": 1794843487,
+      "seenMs": 4915
+    },
+    {
+      "orderId": "0xbe3876ad42fd8a02e05cb2d28c0d906e0822c315c2132d6a0f242ddbba6849bb",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x8bce32639d7b0d4f4c01f37812a6634d4024afc4b2b74b6f4558675780801fd0",
+      "hubTx": "0x117b19a216467d9e8f05a1cd0f9243b9ef665af06b478d2d2452da71bdebccbd",
+      "payTx": "0xc2b1ec3fbfedecd218e16e55d5dede63b9cdda1095f9d17709a2aea694cb1727",
+      "openTs": 1794843501,
+      "seenMs": 2205
+    },
+    {
+      "orderId": "0x9d9ad7a6a78ec16e77963a032508320ecb3485996fd22b2ee1fbc15ff8e40341",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x6a26cc47804519257103e24406811313fba910e282a5e14252fe349d3a20c7b6",
+      "hubTx": "0x796070c79f97349ca4f347bbe1e5818b4693eed8c6dd1267d3c5e1d6decdae82",
+      "payTx": "0x7683b5dede9a4261e26c19eeaf3e70f0c44e7e0646adb2b5b07438f48d4a16b3",
+      "openTs": 1794843510,
+      "seenMs": 2871
+    },
+    {
+      "orderId": "0xae93b6e7aed8cf6dd8887d829f8fe7ba0951d5ed307a1100edf7e34a0bbe0261",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x7c846c6367253a9aeac62c02c5f55b306ec5425f6c3c3d6b1ed144cc6c104038",
+      "hubTx": "0xc977c561abc4a633ce54ce337ce29be650a9eed2f8b00bebdf5e2b0e391538f1",
+      "payTx": "0x00b0db8af76526fb40d807a25ebcc9dc1e3acb73ff24bc4b96bf6b74fb8ba1e2",
+      "openTs": 1794843523,
+      "seenMs": 2843
+    },
+    {
+      "orderId": "0x5822839463afb3353d1a0feefa7730aea4d6ad9118cfa90e4bc73e5e718e356f",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0xb28d8d6c270ab5cc1e9eddf0e33a269eb5df910fd66bbbbfcebb51633dc15786",
+      "hubTx": "0xbb8643201a47605c12ed15871040ead343e02983b90a358fe2d96f777b7d0792",
+      "payTx": "0x2f9cca7b411988a5bf3eac37d9d892b3068cb4aa67008864f02bd96354dcd210",
+      "openTs": 1794843534,
+      "seenMs": 3687
+    },
+    {
+      "orderId": "0xe5ec5a226213ea6815d8d6e09de0b63e0add9e2e383931c8dd9d666327888103",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0xfca43cb5860d7988a3d28911085183defae38484cb89515383a9c0f7be89b27f",
+      "hubTx": "0xc62ade24be338908fa1f2a8ad5f22957e2b245d08d2163e258aed6b4c8279fd9",
+      "payTx": "0x538606d2d93fd47a9648f685f10894f4cd488002d2e4855f9b5c67d676d0a2fe",
+      "openTs": 1794843548,
+      "seenMs": 1435
+    },
+    {
+      "orderId": "0x821a9dc7b1b38eff70946bc9402ddd4d5fadede064ccec0f939bde50d106f0f7",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x19fd76999032e702490f8f0d4a9cf9d69af654b900722214b5112212c5da71eb",
+      "hubTx": "0xa9586ee37cd4ee0f192b9578c2cc299dcb14b153bb2ce1a671ad15adcf15fae8",
+      "payTx": "0x4a5a1f072b720014119f25c89871ff6b8a9e842ca386f99a7ffc4e5728916ca0",
+      "openTs": 1794843558,
+      "seenMs": 3852
+    },
+    {
+      "orderId": "0x5fcfac5d0c9b9cb903c02f8fe5d23fdf3b219dc0c91a874b7857fcf7775a3f00",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0xf47e7d7fd12504e18213a2a9d266a2e067b5d004077932a34ad23f3db66a41f5",
+      "hubTx": "0x4bd0f53fa77be58b73be028d6ff34c3914b7fb9034d4f7e164f343c5cf50a2a7",
+      "payTx": "0xb8f897db87cee2cc426d7c89ff96c6f1735fa34cc940fa2f4eaad6990c29d8ba",
+      "openTs": 1794843572,
+      "seenMs": 1509
+    },
+    {
+      "orderId": "0xded02eab011bf242c364afdc1a0e4a3a07d104e544afcabe6804c6ae5fdb9d45",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 3,
+      "openTx": "0xed60a315620cf79efff69901cbc7132b15c7e3395492ee1a9a49e1bbc030364c",
+      "hubTx": "0xbaa001e0e9edd661e383224744f529c76e44e2f133fa451d41b2ef85f56900d4",
+      "payTx": "0x5f9731c70af0d0c62bb1103730eff04e6c21b8bc41d611b058c087c128708a5d",
+      "openTs": 1794843599,
+      "seenMs": 4322
+    },
+    {
+      "orderId": "0x168b6757d429047cc2baf33f54603ec90cc9a4053f43d97510038840ed0efece",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0xa686f6ce8a929a37303178b5155e4a4c085a9a00966cb6a244f02633c8253419",
+      "hubTx": "0x0f2b39a442dd3982518ebdc6f6922809d7f21c63715cac547e8f2af9e9a7d07c",
+      "payTx": "0xa1c0ae8e84bdbe6c776f39c455c0eeacb6bf7102b8695977438947b0fbe6b760",
+      "openTs": 1794843614,
+      "seenMs": 2461
+    },
+    {
+      "orderId": "0x85d0165831567ac500c9c4636132056fe8660804a5e9b3f41759898faad04e4d",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x74454d51e6cb0cc3f56f0901f33a9fda81468863b32a364bc3d1b7c21bbd03d6",
+      "hubTx": "0xb98e05decd4ecf8015e30e990f01f87e4884034ecd211fe41bcc3f6a85a51568",
+      "payTx": "0xb79603d84865b8c8a1c5673d547d7d2a5d739d47fe5b96f44f74852339492a82",
+      "openTs": 1794843627,
+      "seenMs": 3307
+    },
+    {
+      "orderId": "0xb94e86c4eb52b12843fbfb94d361b793202d76acc5ca7aaad68cdf083f9c45e3",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0xca05be1733512fb2584ad3cf38e8905f1557f6da7f8d81e546949ceec9d6d1cd",
+      "hubTx": "0xe3f604187ee019cc966ef51190ea4d09a11cb60066136d00dd617c11b79a0ebe",
+      "payTx": "0x0a1c95316d783cfb0a7cacf3fcb01065ba794dd9bd2e1ed75c5695a83251028a",
+      "openTs": 1794843640,
+      "seenMs": 2685
+    },
+    {
+      "orderId": "0x41ac2db6bba01a9c34819158d9704c876abad2f957d0296cf0b05da6d96eb4c4",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0x712f4fed4a35cadd36cd72a178f7774852d03187d37656697bc26cf6395e5ce2",
+      "hubTx": "0xfd8277f2c57dbd56c80452eab866e4196a971dfc17ea9800b78139c1b53b9f6f",
+      "payTx": "0xb893b4a3ed0208c8bbaf3ed111697ab7527617921f56816660e024cc955e966c",
+      "openTs": 1794843650,
+      "seenMs": 2575
+    },
+    {
+      "orderId": "0xcb235cf997d7f6469d53a2e6d35f0f156d86e0f3965cde4657fbc55e0bd0c612",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0xe0ba051466ea7e96676ebc1d677c0d0a5fc6bd003919bdaf1cb4dca3df342c74",
+      "hubTx": "0x01ea921c2eb507cd84ad90b66ea9108c69ba7e47d58f8bcbf45dbd37065ee93b",
+      "payTx": "0xd3f8685d39b7b8d29321bcdfae5db663c4f7a80c9e194c57d0b74f6160664430",
+      "openTs": 1794843661,
+      "seenMs": 3070
+    },
+    {
+      "orderId": "0x71697933467a28f22d3b3d4055a6c4c178aba47bad0c0edc167b509a9cd1a4ef",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 3,
+      "openTx": "0x0b044e0aa4efe0008737b0d97e7baa12c2a03eab1b6bbdab136789fd2aa90683",
+      "hubTx": "0x2ee0c218713782fe39f511fc1a93662d5853f872342c3a89966d704a6ab16c3b",
+      "payTx": "0x8638ecd189c18fe0558d2ccafda859ede01f9a5ac6049b6819cdaacb0c104985",
+      "openTs": 1794843671,
+      "seenMs": 4302
+    },
+    {
+      "orderId": "0xbd8127778401399cb65d96de16d28c3d035fbae9877c2cb8690e12972a54f369",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x88c6d5c4ada5aa991b5884036fc0dce6ae7f9f5052003aa53a88caf033270836",
+      "hubTx": "0x2b03ea332de0ec2c83611556c59fb13ecc6cac005948c1e496b3ea880a4b8ccb",
+      "payTx": "0x32056918071497751ed822e90c26a4e02ef5b25f8d51b5b973c06473c7133911",
+      "openTs": 1794843686,
+      "seenMs": 2049
+    },
+    {
+      "orderId": "0x33a1e147129e3241e132d64f6e23c35310b385966c9e081f2534d31286e3cf7c",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x1b7152c08c08fcde8db0d8c7a7d1002ad5a47e2c0cc8f2679f466dad4805bf4a",
+      "hubTx": "0x463d18ad6f7cd511fdedc52fa907aa64dc88165f4e52a41e811cf5cd18675dda",
+      "payTx": "0xee3403f6fd7bd100f268790063a961901c2f13d4c148388fe71cf9743670b3af",
+      "openTs": 1794843697,
+      "seenMs": 3635
+    },
+    {
+      "orderId": "0x7b09c3aee5bc596bbc931e96fd76f19d623144b20a0da4a48c122b5f3377aeb2",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0x529924f39ab3c2e4ce221bb380869c5d8301070483f0595fc48abb8f376ab7f2",
+      "hubTx": "0x6e3883c1ff5737a42d3f237fe4d2980090873b4a1bd8915fc9c676406214d1cc",
+      "payTx": "0xbcdd78a0a7be1e02325961fb8d19d548b3bc6a24026c71662089c3fe939f96a4",
+      "openTs": 1794843710,
+      "seenMs": 2591
+    },
+    {
+      "orderId": "0x6ca865c551a45650a9682737fa81316674f6e0738a35d6a4bc737019b056851a",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x7db1e21fa95261394975838d0864f3ea2ac341bbc5dc55debce3ccb686fa706c",
+      "hubTx": "0xb501ced5d875139f5ef749be0d43e7babc83cd863ef4d50b5378c2718e5ae9a9",
+      "payTx": "0xfce3cdd80bf68535166f4496424820b1386e1f279278a69d57cbe0fdcdf12ba0",
+      "openTs": 1794843742,
+      "seenMs": 2569
+    },
+    {
+      "orderId": "0x560b54d061dfd133fc2d651d5a6b180e50f9e427bb5ad518baf2f8d9193128c0",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0xff8087b03a8f0bb30cc1a34cc9ba70c6005a2a64f42882a7da19eadfa1c79bce",
+      "hubTx": "0x6a827697da292be663e7d03f310bea66e81b4666ec991a9ffe4444397aa4c3bd",
+      "payTx": "0xa798958fb7b7e0534af5e2afc8193756c069955152fa2b514b524acefd269c94",
+      "openTs": 1794843777,
+      "seenMs": 3831
+    },
+    {
+      "orderId": "0xda6d716685a2d4088a70c24cc23c3b43d8c4d90c19c31adbbbf93d0d92a12d62",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x071e93fc7f569a3a36fec9dce6e99aa538deb25c3f51f54e78a8092f1a1ebe75",
+      "hubTx": "0x7d1a4242293a7cfa5b483c6d00ff2401330fba42c639f99056c3ed209f7d4f25",
+      "payTx": "0xf7950958fac776246fa9ddbbbd19b56750df4bb0e6ceadfbda2dd222cbaa587e",
+      "openTs": 1794843788,
+      "seenMs": 3098
+    },
+    {
+      "orderId": "0x5a033faeca2b6feedd3bb768909c5194410b2f7004b5f822f8285c628aaa8c21",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0xddbf23c55d524b00ce53deb1f0358fe60ec7b8602aeae641d69d890d8df0ff89",
+      "hubTx": "0x3d08a45df409830ec15d3a4af8ffd8cbc9dbec7ecdd9cc8fdbfc9cb468f14b50",
+      "payTx": "0x12f2425e73d310696d15977469fbcfaa431475f42d68044b6ef717548cb94338",
+      "openTs": 1794843803,
+      "seenMs": 2579
+    },
+    {
+      "orderId": "0xbad16e4a1dba70b9d0aa116b46f1163267d842b4097edec51aae022b13b5e3db",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 3,
+      "openTx": "0x94ff58acfb8ae6a44e475348513b60c986320b185e53f8cf6499cc84c1089d01",
+      "hubTx": "0xacc31bdf10bf11b8f67e9b996debba7b62d7ea3129930b0ed1e14b360fcac745",
+      "payTx": "0x32369ce6f8fa646c7fb9e23b4b20358b1571150bdb1642bc74df8803f0ea6220",
+      "openTs": 1794843812,
+      "seenMs": 3728
+    },
+    {
+      "orderId": "0x525152de724865bf87822991e9f6aa37cbaf43ec3466675231488467fe5307f5",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x82c82b08e96bb76abe90e54016fe3d81d5734b4ecfb0d432f9a2f24a5a9d7ed6",
+      "hubTx": "0xfa991a102b3e0bb2ca8e2a1012dcaaf27054be98c7c93e38d91b4324908b2612",
+      "payTx": "0x600f20e3122efa8e02d20acfb6ee04be6a4aa995f5570f3d9211aa0db80a20b2",
+      "openTs": 1794843824,
+      "seenMs": 2384
+    },
+    {
+      "orderId": "0x8fbf4e6fd3a448b1958c227b93d974681de1b9ab431d69d72ddfedcc5415acf3",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 3,
+      "openTx": "0x4334090eebf749510f67f19120abd42fd15282b615504a9d91ec6ff5dcf27c1d",
+      "hubTx": "0x08baeb52b4a385f2d2a7641887b8c3c3b63884a322d79296a2f85280462dbf1d",
+      "payTx": "0xa8427f4b6b3c70e6e3424b5b84ee613d04b0db817dbc088aff4e4eba3ec6accc",
+      "openTs": 1794843833,
+      "seenMs": 3540
+    },
+    {
+      "orderId": "0x796154dcc59f9e1564e58a7675db4cd13068a194d4d2ac975a79603f919b76b5",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0xb43f24403dcba10072e0bd134d7438a3402b8e34384c6211c2c954e0cab20c33",
+      "hubTx": "0x83f693108374e4860df60fd780fddda413ed3410c373663f4b4c244bc7aba3ee",
+      "payTx": "0x3589b1bfbf6571aaffafda87f68856fcb8ad3455138e7e2bb5c2f25b1461c838",
+      "openTs": 1794843846,
+      "seenMs": 1372
+    },
+    {
+      "orderId": "0x69fb22593f3c32a84e304a65eedef0f0536630ca9d154f7ed373ac1eb5cb1e27",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0xd9a5f45c275294f7464ae98a73b5f93b9ced708a29595b03e722ff96ddfa0a98",
+      "hubTx": "0xda969ba1f7b7c6570799d6fe5947e85ccfa080a9a2b9e4a2d5ee8176a567d692",
+      "payTx": "0x679833787a023d47767ed4005854517754a1daacf6d9ecbff11925ef01b1c389",
+      "openTs": 1794843855,
+      "seenMs": 2775
+    },
+    {
+      "orderId": "0x4eaf1230c1efec0d030cc354268d06748fd5ff5d9ee36fe17e4cee7f54279a21",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0x97bb3496f06dc8d69ee93e5a935f6ad5593af4fed5dbdd145f17e95bd9ed6226",
+      "hubTx": "0x4cc5992ece65248af504ad7d2452054d03167f619cbcc0374394634eb7520de2",
+      "payTx": "0x1f166abaebcf87ab78faa36d96ce7e36f972d2e868a756a8f265967cf8a86a20",
+      "openTs": 1794843867,
+      "seenMs": 2258
+    }
+  ],
+  "stats": {
+    "count": 30,
+    "fastest": 1,
+    "median": 2,
+    "slowest": 3,
+    "date": "2026-11-16"
+  },
+  "flows": [
+    {
+      "id": "instant",
+      "title": "Instant delivery (Base Sepolia → Unichain Sepolia)",
+      "orderId": "0x242ef4335fe5001e0e77ce3e24140ef90abee051f3dec1285bd7ed4bd9cf166e",
+      "amount": 0.5,
+      "steps": [
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0x7d386dadab2896ee3e7f5884e450a3f45be23a6175970986562d76602bcbd695",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the payout on the destination",
+          "tx": "0xa129c6500debf7d846d1546200f22c079875f83a042a32d593311b85ff037a4a",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: releases the escrow into the pool on the origin",
+          "tx": "0x0cb7f0c9a3d17318c46cbd0c7a7a8cd1618543dc7a98eb905827dc3eba12d2b9",
+          "t": 2
+        },
+        {
+          "chain": "uni",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0x90f83c5b3130c9dbf58daadc27d3250694c8d34465983e5fadb33caa2efb7607",
+          "t": 3
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0x85bd15d6f62196163100686c5d0a8d311385d1b27d9bfdcc297a3809dd14d890",
+          "t": 4
+        },
+        {
+          "chain": "base",
+          "label": "Settled: escrow joins pool liquidity",
+          "tx": "0x35b6d3d846d8b3a7dba44438ec5c86b36d052353dc65b67e9f2eb73d267ed1b8",
+          "t": 5
+        }
+      ]
+    },
+    {
+      "id": "delayed",
+      "title": "Over the instant budget: waits for finality (Unichain Sepolia → Base Sepolia)",
+      "orderId": "0xf9bd7248ec25941828066e2cb5bcf59e606cca6d2c9187b4362e3fd490f9db35",
+      "amount": 0.5,
+      "steps": [
+        {
+          "chain": "uni",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0x3d002f7a73356c593135d683061c6cf2cb9f1781292926e13af4226c36ab6a43",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: over the instant budget, holds for the finality delay",
+          "tx": "0x16748247aea342d0480483fe40e6b083ec8e9ef701404199730ab2b1775f8847",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: finality delay over, requests the payout",
+          "tx": "0xc469821d742b59d334d0fe9316174bc738a21a994bd936f2f1513eba955b2eb3",
+          "t": 61
+        },
+        {
+          "chain": "base",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0x9db720078416e3e4a6ae2a329b38bf27674f865a482df24bad5af16851a4b7c8",
+          "t": 64
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: releases the escrow into the pool on the origin",
+          "tx": "0xdf2efdb5933a48176fb9ad7249f03ae6bd83c4608d360efdaef3bb0d223a4d60",
+          "t": 65
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0xb2eaf4ea2ab985e4ca5741a4c4902bfe367d7c7f95df5d67e012375e4a17ff66",
+          "t": 67
+        },
+        {
+          "chain": "uni",
+          "label": "Settled: escrow joins pool liquidity",
+          "tx": "0xe69de0d708dbc67766cdf6b1926c668340f79c511bc1595c21cb2b65342b6638",
+          "t": 68
+        }
+      ]
+    },
+    {
+      "id": "solver",
+      "title": "Held for finality, filled by an ERC-7683 solver (Base Sepolia → Unichain Sepolia)",
+      "orderId": "0x1cca680c477d0423db3fade4e0dbe87270b0b062595dbd3fd7f3bbfece636c6e",
+      "amount": 0.5,
+      "steps": [
+        {
+          "chain": "lasna",
+          "label": "hub reacts: over the instant budget, holds for the finality delay",
+          "tx": "0x26f305685eb065573d73331a2f464c84d237e22c69f3982fcfaec0c0040e0341",
+          "t": 0
+        },
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0xba25fc9cf7bcca49f40bdb1596da0c476dc4f913f04aa4749492c7668596d25a",
+          "t": 1
+        },
+        {
+          "chain": "uni",
+          "label": "Delivered: a solver paid the recipient from its own funds",
+          "tx": "0x5e3534436d2b79bc2ac14925985fc4422eb66ab60d43fda5d7af9f3a5f47d70e",
+          "t": 8
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: sees the fill, releases the escrow to the solver on the origin",
+          "tx": "0x230300685495a88e21881c4dc41f82f81a038699b1d686eabd97b606d53c2f9e",
+          "t": 8
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0xabd8cb3b548e20f4130d5337165365d59073d2258132ba2c1786e8fa1a3ad1d1",
+          "t": 9
+        },
+        {
+          "chain": "base",
+          "label": "Settled: escrow paid to the solver",
+          "tx": "0x1bed157eb696aeb906ed0ca81c77e9e13705c30729dc8d771b4204786c908647",
+          "t": 10
+        }
+      ]
+    },
+    {
+      "id": "missed",
+      "title": "Opened while the hub was in debt, announced again, then paid (Base Sepolia → Unichain Sepolia)",
+      "orderId": "0x2855157ba6a925e3b8a86803af67bc2dadba02b09d8fd9a3f55aab318e95002e",
+      "amount": 0.5,
+      "steps": [
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0xae17786cd0e156cfce2741e1c989c64c2ae7f8ea2dc9e721fcadbf024d38932b",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "coverDebt(): the hub is funded again and pays what it owes",
+          "tx": "0xc2ae4b36a1777d39c7ced3465c870b4d6d654e77df96dddf59ccbf4b558f756f",
+          "t": 20
+        },
+        {
+          "chain": "base",
+          "label": "OrderOpened again: announce(order) on the origin",
+          "tx": "0x122e0fc51f42be898f468c974b703875e9f99d15339e4b0dfaf8de1787fa5494",
+          "t": 74
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the payout on the destination",
+          "tx": "0x80f54a100d639ccc5ecd75bcfe4df2a5f0b28de02b8917d7a5af046c8a96d8fd",
+          "t": 74
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: releases the escrow into the pool on the origin",
+          "tx": "0x07cba4ee4c3ef5c014b1322f04b2888834568cd2b782d5789dd08aa45398fec7",
+          "t": 76
+        },
+        {
+          "chain": "uni",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0x96107b15ca9c0c07b75bfd644e1cbca425ccc6bbe76f42a34e1efc7efc7e7b51",
+          "t": 77
+        },
+        {
+          "chain": "base",
+          "label": "Settled: escrow joins pool liquidity",
+          "tx": "0x5fe388fdbb0caa92fd87116869d8f7ffe2a407e396648ed84663efb5aad2b420",
+          "t": 78
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0xf418160cf0ee15d2298d795c0add4a15f405722747da00458742258255b1e599",
+          "t": 78
+        }
+      ]
+    },
+    {
+      "id": "expired",
+      "title": "Destination short, deadline passes: expired and refunded",
+      "orderId": "0x6e3aa2eb7489d76788c924c107c9d8ffc89d4b8c3f1315226c61ec6972ee71d3",
+      "amount": 0.5,
+      "steps": [
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0x3fbd55ea8dfb7cdf871bb1626c08d65b3b64254d4e2ad8c01520d8007fa1f95b",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the payout on the destination",
+          "tx": "0xd70992706e1af0889eb533077d5efe001acd5c153d12877f1ff39fc0c882d094",
+          "t": 0
+        },
+        {
+          "chain": "uni",
+          "label": "Queued: destination short of liquidity",
+          "tx": "0xfae58e721bab63eed2638088a6fc597c974e441983a6c760d093c160ec32b37f",
+          "t": 3
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: notes the payout is queued",
+          "tx": "0x1fe76452225ab45a154d0ebbfbf23089952d8cb6adae3b3c09a585b26fc484e7",
+          "t": 3
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: deadline passed, asks the destination to expire it",
+          "tx": "0x7e7ad76db7356b5a32776cffd00f4f4a4a415d0c35012808408241992fcaba39",
+          "t": 49
+        },
+        {
+          "chain": "uni",
+          "label": "Expired: destination will never pay",
+          "tx": "0x341b2a907069705e1521d4154f4a7d4fc6d61231741319644971d52f38b23fbd",
+          "t": 52
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the full refund on the origin",
+          "tx": "0xf967b45b86c2129de74b3132d652b882e1d3ad183e6b8cb74f95a53f1db0cf0c",
+          "t": 52
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (refunded)",
+          "tx": "0xcf59353fc65b2f4d6f8793f14311378140c9c1a54ff38ac2f1f35e5c63097845",
+          "t": 53
+        },
+        {
+          "chain": "base",
+          "label": "Refunded: full amount back to sender",
+          "tx": "0x5d04cabe263c68bada04a105f330e46f86d6104285bc681226132af13323f23b",
+          "t": 54
+        }
+      ]
+    },
+    {
+      "id": "drained",
+      "title": "Destination short, liquidity arrives: queued, then paid",
+      "orderId": "0xac7cc9632af205c73cd7c9399939477866b466d6c1f2a3176fd70206fd3359b0",
+      "amount": 0.5,
+      "steps": [
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0xfc9545ee392d9305d394a97986bf4823dde4a831ffef6cf219fe6c6bc20b234d",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the payout on the destination",
+          "tx": "0xfa1e338c41c9a89231717d6bec86fd51fa562e8a3371b42d7a4f1a9b325cb971",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: notes the payout is queued",
+          "tx": "0x84947df22fc23d547fe1950a3972d8567d5b6b72c19de0e22b3030c7e0b43afc",
+          "t": 2
+        },
+        {
+          "chain": "uni",
+          "label": "Queued: destination short of liquidity",
+          "tx": "0xbe28f1f00afe6437beff5886a2f71f8cf5158ac7dc3abe93a8b7fb244b0f2a41",
+          "t": 3
+        },
+        {
+          "chain": "uni",
+          "label": "LiquidityDeposited: LP liquidity returns; the queue drains in this tx",
+          "tx": "0x304dd7be246844722a179cb2103c87e7cd31a9a951d7f40b5320a8d4d366a639",
+          "t": 9
+        },
+        {
+          "chain": "uni",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0x304dd7be246844722a179cb2103c87e7cd31a9a951d7f40b5320a8d4d366a639",
+          "t": 9
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: releases the escrow into the pool on the origin",
+          "tx": "0x235bb6d7438f91aa9879e6643208fda84a953258047b1ce0cc8a21d36ed0d0ed",
+          "t": 9
+        },
+        {
+          "chain": "base",
+          "label": "Settled: escrow joins pool liquidity",
+          "tx": "0x566f321c367a71f0594a5f7404318ab129b6a23e35ce4e9b9ec8bf432c76904f",
+          "t": 11
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0xd2a9033b20ebfc48d44678fba9cb4757176f90c07ecba5f9e8d01524ee42fed6",
+          "t": 11
+        }
+      ]
+    },
+    {
+      "id": "lp",
+      "title": "Liquidity provider: deposit, shares on the hub, withdrawal",
+      "amount": 1,
+      "steps": [
+        {
+          "chain": "base",
+          "label": "LiquidityDeposited: LP deposits on Base Sepolia",
+          "tx": "0x4c7972a55611115c2261c83f00c44309c509b4aa8fb3d7df4d172d55681abe1b",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: shares minted (0.99945)",
+          "tx": "0xf9ee0a8bd3f75f76dc0cf313c598e2885ab1b690c7fdc646a76742921624ef11",
+          "t": 0
+        },
+        {
+          "chain": "base",
+          "label": "WithdrawalRequested: LP redeems those shares on Base Sepolia",
+          "tx": "0xb1dd77e93f98418e2b524d90c76d48c1567cb52d45291232169286b051600271",
+          "t": 4
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: withdrawal approved against uncommitted liquidity",
+          "tx": "0x574e85d1e1a57b353848a83c89a0a141837fa8abc9aa8ece26f3a5b04a2b42eb",
+          "t": 4
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: withdrawal closed",
+          "tx": "0x47490f66e8ecee02bac4ff85d6dc6ec2ba90f9a630d26117c8a4f41866334a00",
+          "t": 5
+        },
+        {
+          "chain": "base",
+          "label": "LpPaid: LP paid on Base Sepolia",
+          "tx": "0xa4aa4f6cdbf53cfc4137b30aa119e0f7bfb499064ac3f1146fb59d2bed2ffb61",
+          "t": 6
+        }
+      ]
+    }
+  ],
+  "requotes": {
+    "count": 74,
+    "minBps": 1,
+    "maxBps": 40
+  }
+}

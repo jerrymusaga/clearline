@@ -1,0 +1,54 @@
+.hero {
+  padding-top: clamp(1.25rem, 3.4vh, 2.5rem);
+}
+
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 1.5rem 3rem;
+  padding-bottom: clamp(1.5rem, 3.6vh, 2.5rem);
+}
+
+.lead h1 {
+  font-size: var(--step-4);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  max-width: 13ch;
+}
+
+.reading {
+  text-align: right;
+}
+
+.caption {
+  max-width: 36ch;
+  margin-left: auto;
+  padding-top: 0.75rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.caption ul {
+  justify-content: flex-end;
+}
+
+@media (max-width: 60rem) {
+  .lead {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .reading {
+    text-align: left;
+  }
+
+  .caption {
+    margin-left: 0;
+  }
+
+  .caption ul {
+    justify-content: flex-start;
+  }
+}

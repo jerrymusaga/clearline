@@ -1,0 +1,79 @@
+.sheet {
+  background: var(--sheet);
+  color: var(--ink);
+  padding-block: clamp(1.5rem, 3.4vh, 2.5rem) clamp(2.5rem, 6vh, 4.5rem);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 2.5rem;
+  padding-bottom: 1.25rem;
+}
+
+.head h2 {
+  font-size: 2.25rem;
+  letter-spacing: 0.03em;
+}
+
+.head p {
+  flex: 1 1 28rem;
+  max-width: 70ch;
+  font-weight: 500;
+}
+
+.head p b {
+  font-weight: 800;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: collapse;
+}
+
+.table th {
+  text-align: left;
+  font-size: var(--step--1);
+  font-weight: 700;
+  padding: 0 1rem 0.5rem 0;
+  border-bottom: 3px solid var(--ink);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.table tbody tr:hover td {
+  background: var(--track-pale);
+}
+
+.time {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.table a {
+  color: var(--track);
+  font-weight: 600;
+}
+
+.more {
+  padding-top: 1.25rem;
+  font-weight: 700;
+}
+
+.more a {
+  color: var(--track);
+}

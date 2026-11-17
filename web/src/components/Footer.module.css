@@ -1,0 +1,60 @@
+.foot {
+  background: var(--track-deep);
+  margin-top: auto;
+  padding-block: 3rem 2.5rem;
+  font-size: var(--step--1);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr);
+  gap: 2rem clamp(1.5rem, 5vw, 5rem);
+}
+
+.about p {
+  max-width: 34ch;
+  padding-top: 0.75rem;
+}
+
+.about .mark {
+  font-size: 1.625rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  padding-top: 1.25rem;
+  font-weight: 600;
+}
+
+.contracts {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.contracts caption {
+  text-align: left;
+  font-weight: 700;
+  padding-bottom: 0.5rem;
+}
+
+.contracts th,
+.contracts td {
+  text-align: left;
+  font-weight: 400;
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-top: 1px solid rgb(255 255 255 / 0.45);
+  vertical-align: top;
+}
+
+.contracts td:last-child {
+  padding-right: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 52rem) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

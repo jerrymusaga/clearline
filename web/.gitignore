@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
+.env*.local
+# review screenshots
+shots/
+# written and re-added by `next dev` itself
+AGENTS.md
+CLAUDE.md

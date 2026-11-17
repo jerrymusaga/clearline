@@ -8,6 +8,7 @@ No solver, relayer, attester or keeper is needed: a reactive contract on Reactiv
 component between the two chains.
 
 **Judges:** [JUDGES.md](JUDGES.md) verifies everything in two minutes. The DoraHacks write-up is [docs/SUBMISSION.md](docs/SUBMISSION.md).
+The web app (send, results, pool) is in [web/](web/).
 
 Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon/detail), track **Every Second Counts**.
 Of the four kinds of entry the [track's announcement](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/)
@@ -139,6 +140,7 @@ script/
   Deploy.s.sol               DeployHub, DeploySpoke, DeployResolver, ConfigureHub
   deploy.sh                  full testnet deploy, resumable from a failed step
   verify.sh                  Sourcify verification of the five deployed contracts
+web/                         the web app: landing page, Send, Results, Pool (Next.js)
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
                              traffic bot, flow recorder (paths), an ERC-7683 solver,
                              JUDGES.md / write-up generator

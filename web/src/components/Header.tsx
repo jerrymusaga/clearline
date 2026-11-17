@@ -1,0 +1,52 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { shortHash } from "@/lib/format";
+import { useRoute } from "@/lib/route";
+import { disconnect, useWallet } from "@/lib/wallet";
+import styles from "./Header.module.css";
+
+const LINKS = [
+  { href: "/send", label: "Send" },
+  { href: "/results", label: "Results" },
+  { href: "/pool", label: "Pool" },
+];
+
+const STATUS_TEXT = { open: "Route open", low: "Route open, hub funds low", closed: "Route paused", loading: "Reading the route" };
+
+export function Header() {
+  const path = usePathname();
+  const route = useRoute();
+  const wallet = useWallet();
+  const status = route.state?.status ?? "loading";
+
+  return (
+    <header className="wrap">
+      <div className={styles.bar}>
+        <Link href="/" className={`track-voice ${styles.mark}`} aria-label="Clearline, home">
+          Clearline
+        </Link>
+        <nav className={styles.nav} aria-label="Main">
+          {LINKS.map((link) => (
+            <Link key={link.href} href={link.href} aria-current={path === link.href ? "page" : undefined}>
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+        <div className={styles.side}>
+          <span className={styles.status} role="status" title={route.state?.reason ?? route.error}>
+            <span className={styles.lamp} data-status={status} aria-hidden="true" />
+            {STATUS_TEXT[status]}
+          </span>
+          {wallet.status === "connected" && wallet.address ? (
+            <button type="button" className={styles.wallet} onClick={disconnect} title="Disconnect this wallet">
+              <span className="code">{shortHash(wallet.address)}</span>
+              <span className="visually-hidden">, disconnect</span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -30,3 +30,9 @@ docs/PLAN.md
 
 # one-off local tooling
 script/local/
+
+# design tool: local runtime state
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/build/
+.impeccable/hook.cache.json

@@ -1,0 +1,94 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2.5rem);
+  padding-block: 0.875rem;
+  border-bottom: var(--line) solid var(--paint);
+}
+
+.mark {
+  font-size: 1.875rem;
+  text-decoration: none;
+  padding-block: 0.125rem;
+}
+
+.nav {
+  display: flex;
+  gap: clamp(0.75rem, 2.4vw, 2rem);
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.nav a {
+  text-decoration: none;
+  padding-block: 0.375rem;
+  border-bottom: 3px solid transparent;
+  transition: border-color var(--quick);
+}
+
+.nav a:hover {
+  border-bottom-color: var(--paint);
+}
+
+.nav a[aria-current="page"] {
+  border-bottom-color: var(--time);
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A lane-paint square: filled when the route is open, hollow when it is not. */
+.lamp {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--paint);
+  background: var(--paint);
+}
+
+.lamp[data-status="low"] {
+  background: linear-gradient(to top, var(--paint) 50%, transparent 50%);
+}
+
+.lamp[data-status="closed"],
+.lamp[data-status="loading"] {
+  background: transparent;
+}
+
+.wallet {
+  border: 2px solid var(--paint);
+  background: transparent;
+  padding: 0.375rem 0.75rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  transition: background-color var(--quick), color var(--quick);
+}
+
+.wallet:hover {
+  background: var(--paint);
+  color: var(--track);
+}
+
+@media (max-width: 44rem) {
+  .bar {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  .side {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+}
