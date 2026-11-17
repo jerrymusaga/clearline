@@ -4,7 +4,7 @@ out/
 broadcast/
 
 # dependencies (installed by script/setup.sh at pinned versions)
-lib/
+/lib/
 node_modules/
 
 # secrets and local environment
