@@ -1,5 +1,23 @@
 {
-  "note": "Rescues on testnet. Times are block timestamps. The first rescue ran under the first guard (0x72E3FC00fC682D4ce652523A9582De70A01f6EEc), which followed every Chainlink update and ran out of lREACT; the current guard follows every update only while a loan is within 10% of its line.",
+  "note": "Rescues on testnet. Times are block timestamps. The first rescue ran under the first guard, which followed every Chainlink update and ran out of lREACT. The second followed every update only while a loan was within 10% of its line and otherwise looked again every ~18 minutes. The current guard also rests on a ~3-hour look while every loan is more than 25% above its line.",
+  "guards": [
+    {
+      "guard": "0x72E3FC00fC682D4ce652523A9582De70A01f6EEc",
+      "followed": "every ETH/USD update",
+      "end": "ran out of lREACT after 195 price reactions in 13.5 hours (0.0144995 each); blacklisted at Lasna block 8673037, tx 0x59fcb0cf8d307bf7a2819e4e2f8b1fe7cc68faebddd59417123f4dfade7cbb5a"
+    },
+    {
+      "guard": "0xDD026d3025e995315f483C46120E1eeB1A1B7BD8",
+      "followed": "every update within 10% of a line, else Cron1000",
+      "end": "retired: its plan cancelled and refunded (Unichain 0xe66223f6b28abd09350ffa6e74de4f115ce3957e1e6486e726e6d15032d3712b), its feed pointed at 0x...dEaD so it stops reacting to prices (Lasna 0xea38459dc0dfe8375666e2f15e63b4adf990cade6365033c8e42e9184b8c6376)"
+    },
+    {
+      "guard": "0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321",
+      "followed": "every update within 10% of a line, Cron1000 within 25%, else Cron10000",
+      "end": null,
+      "reserves": "1 lREACT deposited on the system contract (0x4aec389c8929d35d2438775e30ee549e95164f9115aec4c4f7bedf735e2d715b)"
+    }
+  ],
   "loan": {
     "chain": "Base Sepolia (84532)",
     "morpho": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
@@ -8,14 +26,28 @@
     "collateralWeth": "0.012",
     "triggerBps": 13000,
     "targetBps": 14500,
-    "reopened": "Closed and reopened on 2026-11-18 so the current guard saw it from its first event: repay 0xf273ae9f8dade9ce643dd0a5daffcf936e5f58b3a6d548fdb9237ca2b4ca21a8, borrow 0x1052f3f97a7b28a922aa25c39ec56e414adc2ee8b8d56febbcd0b4c4da56d8bb"
+    "reopened": [
+      {
+        "for": "0xDD026d3025e995315f483C46120E1eeB1A1B7BD8",
+        "repay": "0xf273ae9f8dade9ce643dd0a5daffcf936e5f58b3a6d548fdb9237ca2b4ca21a8",
+        "borrow": "0x1052f3f97a7b28a922aa25c39ec56e414adc2ee8b8d56febbcd0b4c4da56d8bb"
+      },
+      {
+        "for": "0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321",
+        "repay": "0xe549444c804b38873c2cc84c71a09513cf578ff5689eac2eb88b56ecebce9fc5",
+        "withdrawCollateral": "0x8317003cffe0e914ef9921b0d88cdcf638f0d4140b650476c649a4cb8b0161e3",
+        "supplyCollateral": "0x3715dadf963ce8bad451ba9f4f8288c426f14b1cda19edc385ba5707322d4c53",
+        "borrow": "0x8891c59c47db7dee2f93f7128ebb87c1002993b98ad6b5d6c5fa4b85f111e107"
+      }
+    ],
+    "borrowedUsdc": "10"
   },
   "reserve": {
     "chain": "Unichain Sepolia (1301)",
-    "standingId": "0xf46d569e4300dc73b08ed70abc2ceeb363493d1aba36478c09632847ae545f57",
-    "openTx": "0x10aba45c490b5c2ced5781fe959b30fc145e6b62e4ac171fe67ce623636d122f",
+    "standingId": "0x0d6fa70c77805a3bdcfb52e7d8cc8d1cfb94cb04b1da152b071150253eaf0143",
+    "openTx": "0xfbbfa1b0080cc3f3cd8e39307ebe966a46bdf25bb42e06a684fd538f4aee70b6",
     "amount": "10.000000",
-    "guard": "0xDD026d3025e995315f483C46120E1eeB1A1B7BD8"
+    "guard": "0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321"
   },
   "rescues": [
     {

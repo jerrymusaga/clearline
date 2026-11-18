@@ -21,6 +21,7 @@ contract RescueTest is ReactiveSim {
     uint256 internal constant CRON1 = 0xf02d6ea5c22a71cffe930a4523fcb4f129be6c804db50e4202fb4e0b07ccb514;
     uint256 internal constant CRON10 = 0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687;
     uint256 internal constant CRON1000 = 0xe20b31294d84c3661ddc8f423abb9c70310d0cf172aa2714ead78029b325e3f4;
+    uint256 internal constant CRON10000 = 0xd214e1d84db704ed42d37f538ea9bf71e44ba28bc1cc088b2f5deca654677a56;
     uint256 internal constant LLTV = 0.86e18;
     /// @dev 10^(36 + 6 - 18 - 8): Chainlink's 8-decimal ETH/USD to Morpho's price for USDC per WETH.
     uint256 internal constant PRICE_SCALE = 1e16;
@@ -65,7 +66,7 @@ contract RescueTest is ReactiveSim {
 
         // Lasna: the guard, a condition contract for Clearline's standing orders.
         vm.chainId(LASNA);
-        guard = new RescueGuard{value: 10 ether}(address(hub), BASE, CRON1, CRON1000, 1_000e6);
+        guard = new RescueGuard{value: 10 ether}(address(hub), BASE, CRON1, CRON1000, CRON10000, 1_000e6);
         guard.configure(
             RescueGuard.Config({
                 morpho: address(morpho),
@@ -471,6 +472,7 @@ contract RescueTest is ReactiveSim {
         _price(1795);
         _pump();
         assertFalse(guard.watching());
+        assertEq(guard.restTopic(), CRON1000, "within 25% of its line: looks again in ~18 minutes");
         _price(1500); // unheard while resting
         _pump();
         assertEq(morpho.debtOf(params, borrower), 1_100e6);
@@ -510,9 +512,65 @@ contract RescueTest is ReactiveSim {
         _price(1795);
         _pump();
         assertFalse(guard.watching(), "nothing to protect yet");
+        assertEq(guard.restTopic(), CRON10000, "nothing to protect: the slowest look");
         _borrow(borrower, 1e18, 1_220e6);
         _protect(borrower, 500e6);
         assertTrue(guard.watching());
+    }
+
+    function test_RestsOnTheThreeHourCronWhenEveryLoanIsFar() public {
+        _borrow(borrower, 1e18, 1_000e6); // 1.548 at $1,800: more than 25% above 1.20
+        _protect(borrower, 500e6);
+        _price(1790);
+        _pump();
+        assertFalse(guard.watching());
+        assertEq(guard.restTopic(), CRON10000);
+
+        uint256 before = otherReactions;
+        _tickAll(1, CRON1000); // the 18-minute cron no longer reaches it
+        assertFalse(guard.watching());
+        assertEq(otherReactions, before);
+
+        _tickAll(1, CRON10000); // the 3-hour cron: look at the next price
+        assertTrue(guard.watching());
+        _price(1785); // 1.535: still far, back to resting
+        _pump();
+        assertFalse(guard.watching());
+        assertEq(guard.restTopic(), CRON10000);
+        assertEq(otherReactions, before + 2, "one look every ~3 hours costs two reactions");
+    }
+
+    function test_ABorrowIntoTheMiddleBandWakesAFarGuard() public {
+        _borrow(borrower, 1e18, 1_000e6);
+        _protect(borrower, 500e6);
+        _price(1795); // 1.544: far
+        _pump();
+        assertEq(guard.restTopic(), CRON10000);
+        vm.chainId(BASE);
+        vm.prank(borrower);
+        morpho.borrow(params, 100e6, 0, borrower, borrower); // 1.403: within 25% of the line
+        _pump();
+        assertTrue(guard.watching(), "a 3-hour look is too slow for it now");
+        _price(1794);
+        _pump();
+        assertFalse(guard.watching());
+        assertEq(guard.restTopic(), CRON1000, "rests on the 18-minute cron instead");
+    }
+
+    function test_ALoanEventThatMovesAwayLeavesItResting() public {
+        _borrow(borrower, 1e18, 1_000e6);
+        _protect(borrower, 500e6);
+        _price(1795);
+        _pump();
+        assertEq(guard.restTopic(), CRON10000);
+        vm.chainId(BASE);
+        vm.startPrank(borrower);
+        usdcBase.approve(address(morpho), 100e6);
+        morpho.repay(params, 100e6, 0, borrower, ""); // further from the line
+        vm.stopPrank();
+        _pump();
+        assertFalse(guard.watching());
+        assertEq(guard.restTopic(), CRON10000);
     }
 
     function _drainBase() internal {

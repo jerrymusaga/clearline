@@ -58,17 +58,32 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     /// @notice After a release is refused or returned unpaid, wait this long before trying again
     ///         (a top-up of the plan lifts it).
     uint64 public constant PAUSE = 2 minutes;
-    /// @notice The guard follows every price update only while some loan is within this share of
-    ///         its line (health under the line times 1.10). Further away it stops listening to
-    ///         the price and checks back on `sampleTopic`'s cron, because every update it hears
-    ///         costs a reaction and the feed can update dozens of times an hour.
+    /// @notice How closely the guard follows the price, by how far the closest loan is from its
+    ///         line. Every update it hears costs a reaction, and the feed can update dozens of
+    ///         times an hour, so it pays for each one only when a loan is close:
+    ///
+    ///           under the line x 1.10   every price update
+    ///           under the line x 1.25   rests, and looks again on `nearSampleTopic` (Cron1000, ~18 min)
+    ///           further away            rests, and looks again on `farSampleTopic` (Cron10000, ~3 h)
+    ///
+    ///         A loan event (a borrow, a collateral withdrawal) is heard at once at every speed,
+    ///         so only price moves wait for the next look: from the far band a loan reaches its
+    ///         line only if the price falls about 20% between two looks, from the middle band
+    ///         about 9% within 18 minutes.
     uint256 public constant WATCH_MARGIN_BPS = 1000;
+    uint256 public constant FAR_MARGIN_BPS = 2500;
+
+    uint8 internal constant WATCH = 0;
+    uint8 internal constant NEAR = 1;
+    uint8 internal constant FAR = 2;
 
     address public immutable hub;
     uint256 public immutable loanChainId;
     uint256 public immutable cronTopic;
-    /// @notice The slow cron that wakes a resting guard to look at the price again.
-    uint256 public immutable sampleTopic;
+    /// @notice The cron that wakes a guard resting while some loan is in the middle band.
+    uint256 public immutable nearSampleTopic;
+    /// @notice The cron that wakes a guard resting while every loan is far from its line.
+    uint256 public immutable farSampleTopic;
 
     // ------------------------------------------------------------------ configuration
     address public morpho;
@@ -95,8 +110,10 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     uint256 public rotation;
     bool public checkPending;
     bool public cronActive;
-    /// @notice True while subscribed to every price update; false while resting on the slow cron.
+    /// @notice True while subscribed to every price update; false while resting on a cron.
     bool public watching;
+    /// @notice The cron a resting guard waits for; zero while watching.
+    uint256 public restTopic;
 
     event Watching(address morpho, bytes32 marketId, address feed, address receiver);
     event FeedChanged(address feed);
@@ -126,13 +143,15 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         address hub_,
         uint256 loanChainId_,
         uint256 cronTopic_,
-        uint256 sampleTopic_,
+        uint256 nearSampleTopic_,
+        uint256 farSampleTopic_,
         uint128 maxRescue_
     ) payable Ownable(msg.sender) {
         hub = hub_;
         loanChainId = loanChainId_;
         cronTopic = cronTopic_;
-        sampleTopic = sampleTopic_;
+        nearSampleTopic = nearSampleTopic_;
+        farSampleTopic = farSampleTopic_;
         maxRescue = maxRescue_;
     }
 
@@ -272,17 +291,22 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         if (from == CRON_SOURCE) {
             if (log.chainId != block.chainid) return;
             if (log.topic0 == cronTopic) _checkAll();
-            else if (log.topic0 == sampleTopic) _watch(); // resting: listen to the next price again
+            else if (restTopic != 0 && log.topic0 == restTopic) _watch(); // listen to the next price again
         } else if (log.chainId == loanChainId && from == feed) {
             if (topic0 == IChainlinkAggregator.AnswerUpdated.selector) {
                 answer = int256(log.topic1);
                 _checkAll();
-                if (!_anyNear()) _rest();
+                uint8 tier = _tier();
+                if (tier != WATCH) _rest(tier == FAR ? farSampleTopic : nearSampleTopic);
             }
         } else if (log.chainId == loanChainId && from == morpho && bytes32(log.topic1) == marketId) {
             _onMorpho(topic0, log);
-            // A loan event can bring a loan near its line while the guard rests.
-            if (!watching && _anyNear()) _watch();
+            // A loan event can bring a loan closer to its line while the guard rests: if it now
+            // needs a closer look than the cron it rests on, listen to the next price.
+            if (!watching) {
+                uint8 tier = _tier();
+                if (tier == WATCH || (tier == NEAR && restTopic == farSampleTopic)) _watch();
+            }
         }
     }
 
@@ -422,44 +446,49 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         emit CronSubscribed(false);
     }
 
-    /// @dev Listen to every price update; stop the slow cron.
+    /// @dev Listen to every price update; stop the cron it rested on.
     function _watch() internal {
         if (watching) return;
         watching = true;
         _feedSubscription(true);
-        SYSTEM.unsubscribe(
-            block.chainid, CRON_SOURCE, sampleTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
-        );
+        uint256 topic = restTopic;
+        if (topic != 0) {
+            restTopic = 0;
+            SYSTEM.unsubscribe(
+                block.chainid, CRON_SOURCE, topic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
+            );
+        }
         emit WatchingChanged(true);
     }
 
-    /// @dev Every loan is far from its line: stop paying for each price update and check back
-    ///      on the slow cron.
-    function _rest() internal {
+    /// @dev No loan is near its line: stop paying for each price update and look again on `topic`.
+    function _rest(uint256 topic) internal {
         if (!watching) return;
         watching = false;
         _feedSubscription(false);
-        SYSTEM.subscribe(
-            block.chainid, CRON_SOURCE, sampleTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
-        );
+        restTopic = topic;
+        SYSTEM.subscribe(block.chainid, CRON_SOURCE, topic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         emit WatchingChanged(false);
     }
 
-    /// @dev True while anything needs the guard to follow every price: a loan within
-    ///      WATCH_MARGIN_BPS of its line, a rescue in flight or waiting, or no price known yet.
-    function _anyNear() internal view returns (bool) {
-        if (checkPending || answer <= 0) return true;
+    /// @dev How closely to follow the price (see WATCH_MARGIN_BPS). WATCH while anything needs
+    ///      every update: a loan within WATCH_MARGIN_BPS of its line, a rescue in flight or
+    ///      waiting, or no price known yet. NEAR while a loan is within FAR_MARGIN_BPS. FAR
+    ///      otherwise, including when there is nothing to protect.
+    function _tier() internal view returns (uint8 tier) {
+        if (checkPending || answer <= 0) return WATCH;
+        tier = FAR;
         for (uint256 i; i < borrowers.length; ++i) {
             address borrower = borrowers[i];
             Plan storage p = plans[borrower];
             if (!p.active || p.remaining == 0) continue;
-            if (rescues[borrower].orderId != bytes32(0)) return true;
+            if (rescues[borrower].orderId != bytes32(0)) return WATCH;
             (uint256 health, uint256 debt,) = _health(loans[borrower]);
-            if (debt != 0 && health * 10_000 < uint256(p.triggerBps) * (10_000 + WATCH_MARGIN_BPS)) {
-                return true;
-            }
+            if (debt == 0) continue;
+            uint256 line = uint256(p.triggerBps);
+            if (health * 10_000 < line * (10_000 + WATCH_MARGIN_BPS)) return WATCH;
+            if (health * 10_000 < line * (10_000 + FAR_MARGIN_BPS)) tier = NEAR;
         }
-        return false;
     }
 
     function _addr(uint256 topic) internal pure returns (address) {

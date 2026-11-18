@@ -50,16 +50,22 @@ library BaseSepolia {
 contract DeployRescueGuard is Script {
     uint256 internal constant CRON1_TOPIC =
         0xf02d6ea5c22a71cffe930a4523fcb4f129be6c804db50e4202fb4e0b07ccb514;
-    /// About every 17 minutes at Lasna's ~1 s blocks: how often a resting guard looks at the price.
+    /// Every 1,000 Lasna blocks, about 18 minutes: how often a resting guard looks at the price
+    /// while some loan is within 25% of its line.
     uint256 internal constant CRON1000_TOPIC =
         0xe20b31294d84c3661ddc8f423abb9c70310d0cf172aa2714ead78029b325e3f4;
+    /// Every 10,000 Lasna blocks, about 3 hours: how often it looks while every loan is further away.
+    uint256 internal constant CRON10000_TOPIC =
+        0xd214e1d84db704ed42d37f538ea9bf71e44ba28bc1cc088b2f5deca654677a56;
 
     function run() external returns (RescueGuard guard) {
         address hub = vm.envAddress("HUB");
         uint256 funding = vm.envOr("GUARD_FUNDING", uint256(3 ether)); // lREACT
         uint128 maxRescue = uint128(vm.envOr("MAX_RESCUE", uint256(50e6))); // 50 USDC per rescue
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
-        guard = new RescueGuard{value: funding}(hub, 84_532, CRON1_TOPIC, CRON1000_TOPIC, maxRescue);
+        guard = new RescueGuard{value: funding}(
+            hub, 84_532, CRON1_TOPIC, CRON1000_TOPIC, CRON10000_TOPIC, maxRescue
+        );
         vm.stopBroadcast();
         console.log("RescueGuard", address(guard));
         vm.writeJson(vm.serializeAddress("guard", "guard", address(guard)), "deployments/rescue-lasna.json");
