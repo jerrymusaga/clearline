@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Verifies the deployed contracts on Sourcify (no API key needed). Run after ./script/deploy.sh.
+# A contract created by a deploy script can come back as extra_file_input_bug (the IR pipeline
+# compiles it together with the script); script/verify-full-input.py resubmits it with the
+# script's whole compiler input.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; source .env; set +a
@@ -17,3 +20,11 @@ verify "$BASE_SPOKE" src/ClearlineSpoke.sol:ClearlineSpoke --chain base-sepolia
 verify "$UNI_SPOKE" src/ClearlineSpoke.sol:ClearlineSpoke --chain unichain-sepolia
 verify "$BASE_RESOLVER" src/erc7683/ClearlineResolver.sol:ClearlineResolver --chain base-sepolia
 verify "$UNI_RESOLVER" src/erc7683/ClearlineResolver.sol:ClearlineResolver --chain unichain-sepolia
+
+# Rescue, when deployed (./script/deploy-rescue.sh)
+if [ -f deployments/rescue-lasna.json ] && [ -f deployments/rescue-84532.json ]; then
+  GUARD=$(jq -r .guard deployments/rescue-lasna.json)
+  RECEIVER=$(jq -r .receiver deployments/rescue-84532.json)
+  verify "$GUARD" src/rescue/RescueGuard.sol:RescueGuard --chain 5318007 --rpc-url "$LASNA_RPC"
+  verify "$RECEIVER" src/rescue/RescueReceiver.sol:RescueReceiver --chain base-sepolia
+fi
