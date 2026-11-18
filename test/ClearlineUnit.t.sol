@@ -26,27 +26,27 @@ contract ClearlineUnitTest is ReactiveSim {
         vm.chainId(BASE);
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(ClearlineSpoke.UnsupportedRoute.selector, 10));
-        spokeBase.open(10, bob, 100e6, uint64(block.timestamp + 300));
+        spokeBase.open(10, bob, 100e6, uint64(vm.getBlockTimestamp() + 300));
     }
 
     function test_open_rejectsOwnChain() public {
         vm.chainId(BASE);
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(ClearlineSpoke.UnsupportedRoute.selector, BASE));
-        spokeBase.open(BASE, bob, 100e6, uint64(block.timestamp + 300));
+        spokeBase.open(BASE, bob, 100e6, uint64(vm.getBlockTimestamp() + 300));
     }
 
     function test_open_rejectsZeroRecipient() public {
         vm.chainId(BASE);
         vm.prank(alice);
         vm.expectRevert(ClearlineSpoke.ZeroAddress.selector);
-        spokeBase.open(UNI, address(0), 100e6, uint64(block.timestamp + 300));
+        spokeBase.open(UNI, address(0), 100e6, uint64(vm.getBlockTimestamp() + 300));
     }
 
     function test_open_rejectsDeadlineOutsideWindow() public {
         vm.chainId(BASE);
-        uint64 tooSoon = uint64(block.timestamp + 29);
-        uint64 tooFar = uint64(block.timestamp + 1 days + 1);
+        uint64 tooSoon = uint64(vm.getBlockTimestamp() + 29);
+        uint64 tooFar = uint64(vm.getBlockTimestamp() + 1 days + 1);
         vm.startPrank(alice);
         vm.expectRevert(abi.encodeWithSelector(ClearlineSpoke.BadDeadline.selector, tooSoon));
         spokeBase.open(UNI, bob, 100e6, tooSoon);
@@ -60,20 +60,20 @@ contract ClearlineUnitTest is ReactiveSim {
         spokeBase.setMinAmount(10e6);
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(ClearlineSpoke.AmountTooSmall.selector, 9e6, 10e6));
-        spokeBase.open(UNI, bob, 9e6, uint64(block.timestamp + 300));
+        spokeBase.open(UNI, bob, 9e6, uint64(vm.getBlockTimestamp() + 300));
     }
 
     function test_open_whenPaused_reverts_butInFlightOrdersFinish() public {
         _deposit(UNI, bob, 1000e6);
         vm.chainId(BASE);
         vm.prank(alice);
-        bytes32 id = spokeBase.open(UNI, bob, 100e6, uint64(block.timestamp + 300));
+        bytes32 id = spokeBase.open(UNI, bob, 100e6, uint64(vm.getBlockTimestamp() + 300));
 
         vm.chainId(BASE);
         spokeBase.setPaused(true);
         vm.prank(alice);
         vm.expectRevert(ClearlineSpoke.Paused.selector);
-        spokeBase.open(UNI, bob, 100e6, uint64(block.timestamp + 300));
+        spokeBase.open(UNI, bob, 100e6, uint64(vm.getBlockTimestamp() + 300));
 
         _pump();
         assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled), "pausing never strands an order");
@@ -82,7 +82,7 @@ contract ClearlineUnitTest is ReactiveSim {
     function test_open_recordsEscrowAndFee() public {
         vm.chainId(BASE);
         vm.prank(alice);
-        bytes32 id = spokeBase.open(UNI, bob, 10_000e6, uint64(block.timestamp + 300));
+        bytes32 id = spokeBase.open(UNI, bob, 10_000e6, uint64(vm.getBlockTimestamp() + 300));
         (address sender,,, ClearlineSpoke.EscrowStatus status, uint256 amount) = spokeBase.escrows(id);
         assertEq(sender, alice);
         assertEq(uint8(status), uint8(ClearlineSpoke.EscrowStatus.Open));
@@ -148,7 +148,7 @@ contract ClearlineUnitTest is ReactiveSim {
         _deposit(UNI, bob, 1000e6);
         vm.chainId(BASE);
         vm.prank(alice);
-        spokeBase.open(UNI, bob, 100e6, uint64(block.timestamp + 300));
+        spokeBase.open(UNI, bob, 100e6, uint64(vm.getBlockTimestamp() + 300));
         _pump();
         assertTrue(hub.cronActive());
         vm.chainId(LASNA);
@@ -184,13 +184,13 @@ contract ClearlineUnitTest is ReactiveSim {
         _deposit(UNI, bob, 5000e6);
         vm.chainId(BASE);
         vm.prank(alice);
-        spokeBase.open(UNI, bob, 800e6, uint64(block.timestamp + 300));
+        spokeBase.open(UNI, bob, 800e6, uint64(vm.getBlockTimestamp() + 300));
         _relayLogs(); // the hub consumes budget when it sees the order
         uint256 after_ = hub.budgetLevel(UNI);
         assertEq(after_, 1000e6 - (800e6 - 0.4e6));
-        vm.warp(block.timestamp + 5);
+        vm.warp(vm.getBlockTimestamp() + 5);
         assertEq(hub.budgetLevel(UNI), after_ + 50e6);
-        vm.warp(block.timestamp + 1000);
+        vm.warp(vm.getBlockTimestamp() + 1000);
         assertEq(hub.budgetLevel(UNI), 1000e6, "capped");
     }
 
@@ -210,7 +210,7 @@ contract ClearlineUnitTest is ReactiveSim {
         for (uint256 i; i < 7; ++i) {
             vm.chainId(BASE);
             vm.prank(alice);
-            ids[i] = spokeBase.open(UNI, bob, 100e6, uint64(block.timestamp + 600));
+            ids[i] = spokeBase.open(UNI, bob, 100e6, uint64(vm.getBlockTimestamp() + 600));
             _pump();
             assertEq(uint8(_payout(UNI, ids[i])), uint8(ClearlineSpoke.PayoutStatus.Queued));
         }

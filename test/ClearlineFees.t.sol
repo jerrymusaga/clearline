@@ -111,8 +111,8 @@ contract ClearlineFeesTest is ReactiveSim {
         usdcBase.approve(address(spokeBase), 100e6);
         (uint256 nowOut,) = spokeBase.quote(UNI, 100e6);
         vm.expectRevert(abi.encodeWithSelector(ClearlineSpoke.BelowMinimum.selector, nowOut, quoted));
-        spokeBase.openAtLeast(UNI, alice, 100e6, uint64(block.timestamp) + 600, quoted);
-        spokeBase.openAtLeast(UNI, alice, 100e6, uint64(block.timestamp) + 600, nowOut);
+        spokeBase.openAtLeast(UNI, alice, 100e6, uint64(vm.getBlockTimestamp()) + 600, quoted);
+        spokeBase.openAtLeast(UNI, alice, 100e6, uint64(vm.getBlockTimestamp()) + 600, nowOut);
         vm.stopPrank();
     }
 

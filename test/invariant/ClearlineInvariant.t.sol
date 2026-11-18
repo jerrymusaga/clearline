@@ -74,7 +74,7 @@ contract ClearlineHandler is ReactiveSim {
         if (status != ClearlineSpoke.PayoutStatus.None && status != ClearlineSpoke.PayoutStatus.Queued) {
             return;
         }
-        if (block.timestamp > order.fillDeadline) return;
+        if (vm.getBlockTimestamp() > order.fillDeadline) return;
         _fill(solver, order, solver);
         minted += order.amountOut;
         _pump();
@@ -94,7 +94,7 @@ contract ClearlineHandler is ReactiveSim {
     /// @dev What anyone can do after the hub has missed events: announce again every order still
     ///      in escrow and every deposit.
     function _announceEverything() internal {
-        vm.warp(block.timestamp + spokeBase.ANNOUNCE_COOLDOWN());
+        vm.warp(vm.getBlockTimestamp() + spokeBase.ANNOUNCE_COOLDOWN());
         for (uint256 i; i < orderIds.length; ++i) {
             bytes32 id = orderIds[i];
             uint256 origin = originOf[id];

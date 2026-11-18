@@ -189,12 +189,12 @@ contract ClearlineResolverTest is ReactiveSim {
         (bytes memory payToken, bytes memory paySender, bytes memory payFormula,,, uint256 delay) =
             abi.decode(_args(r.payments[0]), (bytes, bytes, bytes, uint256, uint256, uint256));
         uint256 senderBefore = usdcBase.balanceOf(_account(paySender));
-        uint256 filledAt = block.timestamp;
+        uint256 filledAt = vm.getBlockTimestamp();
         _relayLogs();
         _relayCallbacks();
         assertEq(MockUSDC(_account(payToken)).balanceOf(treasury), _constant(payFormula));
         assertEq(senderBefore - usdcBase.balanceOf(_account(paySender)), _constant(payFormula));
-        assertLe(block.timestamp - filledAt, delay, "within the estimated delay");
+        assertLe(vm.getBlockTimestamp() - filledAt, delay, "within the estimated delay");
 
         _pump();
         assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
@@ -226,7 +226,7 @@ contract ClearlineResolverTest is ReactiveSim {
 
         (bytes32 late, OrderLib.Order memory lateOrder) = _openOrder(BASE, alice, bob, 1500e6, 60);
         vm.chainId(UNI);
-        vm.warp(block.timestamp + 61);
+        vm.warp(vm.getBlockTimestamp() + 61);
         vm.expectRevert(abi.encodeWithSelector(ClearlineResolver.DeadlinePassed.selector, late));
         resolver.resolve(abi.encode(lateOrder));
     }

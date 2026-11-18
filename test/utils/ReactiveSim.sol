@@ -49,6 +49,8 @@ abstract contract ReactiveSim is Test {
     mapping(address emitter => uint256 chainId) internal chainOfEmitter;
     /// @notice Simulated time at which each order's Delivered log was emitted.
     mapping(bytes32 orderId => uint256) internal deliveredAt;
+    /// @notice The most recent order whose Delivered log was relayed.
+    bytes32 internal lastDelivered;
 
     /// @notice Reactive Network's per-transaction gas cap; every react() runs under it.
     uint256 internal constant REACT_GAS_CAP = 900_000;
@@ -132,7 +134,7 @@ abstract contract ReactiveSim is Test {
     /// @notice Hand every recorded spoke log that matches a hub subscription to `hub.react()`.
     function _relayLogs() internal returns (bool progressed) {
         Vm.Log[] memory logs = vm.getRecordedLogs();
-        uint256 emittedAt = block.timestamp;
+        uint256 emittedAt = vm.getBlockTimestamp();
         bool warped;
         for (uint256 i; i < logs.length; ++i) {
             uint256 chainId = chainOfEmitter[logs[i].emitter];
@@ -141,26 +143,75 @@ abstract contract ReactiveSim is Test {
                 logs[i].topics[0] == IClearlineSpoke.Delivered.selector && deliveredAt[logs[i].topics[1]] == 0
             ) {
                 deliveredAt[logs[i].topics[1]] = emittedAt;
+                lastDelivered = logs[i].topics[1];
             }
             IReactive.LogRecord memory rec = _record(chainId, logs[i]);
-            if (!sys.matches(address(hub), rec)) continue;
-            // A contract in debt receives nothing, and what it missed is not delivered later.
-            if (_hubInDebt()) {
-                logsLost++;
-                continue;
+            if (sys.matches(address(hub), rec)) {
+                // A contract in debt receives nothing, and what it missed is not delivered later.
+                if (_hubInDebt()) {
+                    logsLost++;
+                } else if (dropNextLogs > 0) {
+                    dropNextLogs--;
+                    logsLost++;
+                } else {
+                    if (!warped) {
+                        vm.warp(vm.getBlockTimestamp() + hopDelay); // origin block -> Lasna block
+                        warped = true;
+                    }
+                    _react(rec);
+                    progressed = true;
+                }
             }
-            if (dropNextLogs > 0) {
-                dropNextLogs--;
-                logsLost++;
-                continue;
+            // Other reactive contracts on the network (an app built on Clearline) get their logs too.
+            for (uint256 j; j < otherReactors.length; ++j) {
+                address reactor = otherReactors[j];
+                if (!sys.matches(reactor, rec) || sys.debt(reactor) > 0) continue;
+                if (!warped) {
+                    vm.warp(vm.getBlockTimestamp() + hopDelay);
+                    warped = true;
+                }
+                _reactOn(reactor, rec);
+                progressed = true;
             }
-            if (!warped) {
-                vm.warp(block.timestamp + hopDelay); // origin block -> Lasna block
-                warped = true;
-            }
-            _react(rec);
-            progressed = true;
         }
+    }
+
+    /// @notice Reactive contracts besides the hub that the relayer serves.
+    address[] internal otherReactors;
+
+    function _reactOn(address reactor, IReactive.LogRecord memory rec) internal {
+        uint256 prev = block.chainid;
+        vm.chainId(LASNA);
+        vm.prank(SYSTEM);
+        uint256 before = gasleft();
+        IReactive(payable(reactor)).react{gas: REACT_GAS_CAP}(rec);
+        uint256 used = before - gasleft();
+        if (used > maxReactGas) maxReactGas = used;
+        reactions++;
+        otherReactions++;
+        vm.chainId(prev);
+        _collectCallbacks();
+    }
+
+    uint256 internal otherReactions;
+
+    /// @notice Advance `seconds_` and deliver one cron tick to every contract subscribed to `topic`.
+    function _tickAll(uint256 seconds_, uint256 topic) internal {
+        _pump();
+        vm.warp(vm.getBlockTimestamp() + seconds_);
+        IReactive.LogRecord memory rec;
+        rec.chainId = LASNA;
+        rec.contractAddress = CRON_SOURCE;
+        rec.topic0 = topic;
+        rec.data = abi.encode(block.number);
+        rec.opCode = 1;
+        if (sys.matches(address(hub), rec) && !_hubInDebt()) _react(rec);
+        for (uint256 j; j < otherReactors.length; ++j) {
+            if (sys.matches(otherReactors[j], rec) && sys.debt(otherReactors[j]) == 0) {
+                _reactOn(otherReactors[j], rec);
+            }
+        }
+        _pump();
     }
 
     /// @notice Deliver every callback the hub requested, through the destination's proxy.
@@ -168,7 +219,7 @@ abstract contract ReactiveSim is Test {
         MockSystemContract.Request[] memory reqs = pendingCallbacks;
         delete pendingCallbacks;
         if (reqs.length == 0) return false;
-        vm.warp(block.timestamp + hopDelay); // Lasna block -> destination block
+        vm.warp(vm.getBlockTimestamp() + hopDelay); // Lasna block -> destination block
         for (uint256 i; i < reqs.length; ++i) {
             _deliver(reqs[i]);
         }
@@ -250,7 +301,7 @@ abstract contract ReactiveSim is Test {
     /// @notice Advance `seconds_` and deliver one cron tick, if the hub is subscribed to cron.
     function _tick(uint256 seconds_) internal {
         _pump(); // relay anything already emitted before time moves on
-        vm.warp(block.timestamp + seconds_);
+        vm.warp(vm.getBlockTimestamp() + seconds_);
         IReactive.LogRecord memory rec;
         rec.chainId = LASNA;
         rec.contractAddress = CRON_SOURCE;
@@ -287,14 +338,14 @@ abstract contract ReactiveSim is Test {
     function _announce(OrderLib.Order memory order) internal {
         ClearlineSpoke s = _spoke(order.originChainId);
         vm.chainId(order.originChainId);
-        vm.warp(block.timestamp + s.ANNOUNCE_COOLDOWN());
+        vm.warp(vm.getBlockTimestamp() + s.ANNOUNCE_COOLDOWN());
         s.announce(order);
     }
 
     function _announceDeposit(uint256 chainId, uint256 depositId) internal {
         ClearlineSpoke s = _spoke(chainId);
         vm.chainId(chainId);
-        vm.warp(block.timestamp + s.ANNOUNCE_COOLDOWN());
+        vm.warp(vm.getBlockTimestamp() + s.ANNOUNCE_COOLDOWN());
         s.announceDeposit(depositId);
     }
 
@@ -338,7 +389,7 @@ abstract contract ReactiveSim is Test {
         t.mint(user, amount);
         vm.startPrank(user);
         t.approve(address(s), amount);
-        orderId = s.open(_other(originChainId), recipient, amount, uint64(block.timestamp) + window);
+        orderId = s.open(_other(originChainId), recipient, amount, uint64(vm.getBlockTimestamp()) + window);
         vm.stopPrank();
     }
 
@@ -360,7 +411,7 @@ abstract contract ReactiveSim is Test {
             recipient: recipient,
             amount: amount,
             amountOut: amountOut,
-            fillDeadline: uint64(block.timestamp) + window
+            fillDeadline: uint64(vm.getBlockTimestamp()) + window
         });
         orderId = _open(originChainId, user, recipient, amount, window);
         require(orderId == OrderLib.id(order), "order mismatch");

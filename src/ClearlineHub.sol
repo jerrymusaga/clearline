@@ -4,6 +4,7 @@ pragma solidity ^0.8.29;
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {AbstractReactive} from "@reactive/src/base/AbstractReactive.sol";
 import {ISystemContract} from "@reactive/src/interfaces/ISystemContract.sol";
+import {IClearlineCondition} from "./interfaces/IClearlineCondition.sol";
 import {IClearlineSpoke} from "./interfaces/IClearlineSpoke.sol";
 import {OrderLib} from "./libraries/OrderLib.sol";
 
@@ -66,6 +67,23 @@ contract ClearlineHub is AbstractReactive, Ownable {
         bool open;
     }
 
+    /// @notice A standing order: escrowed on its origin, released part by part by its condition.
+    struct StandingTrack {
+        uint256 originChainId;
+        uint256 dstChainId;
+        address owner;
+        address recipient;
+        address condition;
+        uint16 feeBps;
+        bool cancelled;
+        uint64 armedAt;
+        uint32 releases;
+        uint128 remaining; //   may still be released
+        uint128 refundTotal; // owed back to the owner since it was cancelled
+        uint128 refundAcked; // confirmed refunded by the origin
+        bytes payoutData;
+    }
+
     /// @notice Token bucket limiting how much may be delivered before the origin deposit is final.
     struct Bucket {
         uint128 capacity;
@@ -87,6 +105,10 @@ contract ClearlineHub is AbstractReactive, Ownable {
     uint64 public constant GAS_REFUND = 300_000;
     uint64 public constant GAS_PAY_LP = 800_000;
     uint64 public constant GAS_SET_FEE = 200_000;
+    /// @notice A released part must be paid within this long, or it returns to its standing order.
+    uint64 public constant RELEASE_WINDOW = 5 minutes;
+    /// @notice Gas a condition contract may use when the hub tells it what happened.
+    uint256 public constant CONDITION_GAS = 250_000;
 
     /// @notice A chain holding exactly its even share of the pool's free liquidity has ratio 10_000.
     uint256 public constant BALANCED = 10_000;
@@ -157,6 +179,13 @@ contract ClearlineHub is AbstractReactive, Ownable {
     /// @notice Escrow owed to the pool by origin spokes for orders already paid on the destination.
     uint256 public pendingCredit;
 
+    // -------------------------------------------------------------- standing orders
+    mapping(bytes32 standingId => StandingTrack) internal _standings;
+    /// @notice For an order released from a standing order: which one.
+    mapping(bytes32 orderId => bytes32 standingId) public standingOf;
+    /// @dev Set while a condition contract is being told something; it may not release then.
+    bool internal _notifying;
+
     // ---------------------------------------------------------------------- events
     event SpokeRegistered(uint256 indexed chainId, address spoke);
     event BudgetSet(uint256 indexed dstChainId, uint128 capacity, uint128 refillPerSecond);
@@ -185,6 +214,11 @@ contract ClearlineHub is AbstractReactive, Ownable {
     event InstantHalted(uint256 indexed originChainId, bytes32 indexed orderId);
     event InstantResumed(uint256 indexed originChainId);
     event FeeScheduleSet(uint16[5] feeBps);
+    event StandingArmed(bytes32 indexed standingId, address indexed condition, address owner, uint256 amount);
+    event StandingReleased(
+        bytes32 indexed standingId, bytes32 indexed orderId, uint256 amount, uint256 amountOut
+    );
+    event StandingCancelled(bytes32 indexed standingId, uint256 refundTotal);
     event RouteRepriced(
         uint256 indexed originChainId, uint256 indexed dstChainId, uint16 feeBps, uint256 dstRatio
     );
@@ -197,6 +231,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
     error NotStuck(bytes32 key);
     error BadSchedule();
     error WithdrawFailed();
+    error NotCondition();
+    error NotReleasable();
 
     uint8 internal constant REJECT_MALFORMED = 1;
     uint8 internal constant REJECT_SHARES = 2;
@@ -249,6 +285,14 @@ contract ClearlineHub is AbstractReactive, Ownable {
             _onLpQueued(chainId, log.topic2);
         } else if (topic0 == IClearlineSpoke.LpPayoutFailed.selector) {
             _onLpPayoutFailed(chainId, log.topic2);
+        } else if (topic0 == IClearlineSpoke.StandingOpened.selector) {
+            _onStandingOpened(chainId, key, log.data);
+        } else if (topic0 == IClearlineSpoke.StandingCancelRequested.selector) {
+            _onStandingCancel(chainId, key);
+        } else if (topic0 == IClearlineSpoke.StandingRefunded.selector) {
+            (, uint256 total) = abi.decode(log.data, (uint256, uint256));
+            StandingTrack storage st = _standings[key];
+            if (st.originChainId == chainId && total > st.refundAcked) st.refundAcked = uint128(total);
         }
         // Anything else (admin events) falls through.
     }
@@ -314,6 +358,14 @@ contract ClearlineHub is AbstractReactive, Ownable {
         }
         _advance(orderId, t, Stage.Settling);
         if (filler != address(0)) _reprice();
+        bytes32 sid = standingOf[orderId];
+        if (sid != bytes32(0)) {
+            StandingTrack storage st = _standings[sid];
+            _notify(
+                st.condition,
+                abi.encodeCall(IClearlineCondition.onReleaseClosed, (sid, orderId, true, st.remaining))
+            );
+        }
     }
 
     function _onQueued(uint256 chainId, bytes32 orderId) internal {
@@ -331,10 +383,17 @@ contract ClearlineHub is AbstractReactive, Ownable {
         if (s == Stage.Stuck) _addLive(orderId);
 
         committed[chainId] -= t.order.amountOut;
-        // The origin only refunds after the deadline on its own clock (an order can expire early,
-        // e.g. when the recipient cannot receive). Until then, park it; the sweeper sends the refund.
-        if (_pastDeadline(t)) _advance(orderId, t, Stage.Refunding);
-        else _setStage(orderId, t, Stage.Refunding);
+        bytes32 sid = standingOf[orderId];
+        if (sid != bytes32(0)) {
+            _returnRelease(orderId, t, sid);
+        } else if (_pastDeadline(t)) {
+            // The origin only refunds after the deadline on its own clock (an order can expire
+            // early, e.g. when the recipient cannot receive). Until then, park it; the sweeper
+            // sends the refund.
+            _advance(orderId, t, Stage.Refunding);
+        } else {
+            _setStage(orderId, t, Stage.Refunding);
+        }
         _reprice();
     }
 
@@ -385,6 +444,152 @@ contract ClearlineHub is AbstractReactive, Ownable {
         }
         _setStage(orderId, t, Stage.Refunded);
         _removeLive(orderId);
+    }
+
+    // =====================================================================================
+    //                                   Standing orders
+    // =====================================================================================
+    //
+    // Money escrowed on one chain now, paid on another the moment a condition holds. The
+    // condition is any contract on Reactive Network the owner names. It watches whatever it
+    // likes and calls `release` from its own react(); the part is paid by the destination's
+    // pool in the callback of that same transaction, so the payout is one Reactive loop from
+    // the event that triggered it. Each release becomes an ordinary order, and from there
+    // everything an order goes through applies: retries, the queue, expiry and settlement.
+
+    function _onStandingOpened(uint256 chainId, bytes32 standingId, bytes calldata data) internal {
+        OrderLib.Standing memory s = abi.decode(data, (OrderLib.Standing));
+        if (
+            s.originChainId != chainId || s.originSpoke != spokeOf[chainId] || s.dstChainId == chainId
+                || spokeOf[s.dstChainId] == address(0) || s.condition == address(0)
+                || OrderLib.id(s) != standingId
+        ) {
+            emit LogRejected(chainId, standingId, REJECT_MALFORMED);
+            return;
+        }
+        StandingTrack storage st = _standings[standingId];
+        if (st.owner != address(0)) return; // announced again
+        st.originChainId = chainId;
+        st.dstChainId = s.dstChainId;
+        st.owner = s.owner;
+        st.recipient = s.recipient;
+        st.condition = s.condition;
+        st.feeBps = s.feeBps;
+        st.armedAt = uint64(block.timestamp);
+        st.remaining = uint128(s.amount);
+        st.payoutData = s.payoutData;
+        emit StandingArmed(standingId, s.condition, s.owner, s.amount);
+        _notify(s.condition, abi.encodeCall(IClearlineCondition.onArmed, (standingId, s)));
+    }
+
+    /// @notice For a standing order's condition contract: pay `amount` of it to its recipient on
+    ///         its destination now. Call it from your react(); the payout callback goes out in
+    ///         the same transaction. The escrow must be final (armed for `finalityDelay`), so a
+    ///         release needs no instant budget: nothing an origin reorg could take back is paid.
+    /// @return orderId The order this part travels as.
+    function release(bytes32 standingId, uint256 amount) external returns (bytes32 orderId) {
+        StandingTrack storage st = _standings[standingId];
+        if (msg.sender != st.condition || msg.sender == address(0)) revert NotCondition();
+        if (
+            _notifying || st.cancelled || block.timestamp < st.armedAt + finalityDelay || amount == 0
+                || amount > st.remaining
+        ) revert NotReleasable();
+
+        OrderLib.Order memory o = OrderLib.Order({
+            originChainId: st.originChainId,
+            originSpoke: spokeOf[st.originChainId],
+            dstChainId: st.dstChainId,
+            nonce: OrderLib.releaseNonce(standingId, ++st.releases),
+            sender: st.owner,
+            recipient: st.recipient,
+            amount: amount,
+            amountOut: amount - (amount * st.feeBps) / 10_000,
+            fillDeadline: uint64(block.timestamp) + RELEASE_WINDOW
+        });
+        orderId = OrderLib.id(o);
+        st.remaining -= uint128(amount);
+        standingOf[orderId] = standingId;
+
+        Track storage t = _tracks[orderId];
+        t.order = o;
+        t.openedAt = uint64(block.timestamp);
+        t.instant = true;
+        committed[o.dstChainId] += o.amountOut;
+        _addLive(orderId);
+        emit OrderTracked(orderId, o.originChainId, o.dstChainId, o.amountOut, true);
+        emit StandingReleased(standingId, orderId, amount, o.amountOut);
+        _advance(orderId, t, Stage.Delivering);
+        _ensureCron();
+        _reprice();
+    }
+
+    /// @dev A released part the destination did not pay. Nothing left the origin, so the amount
+    ///      returns to the standing order, or to its owner if it was cancelled meanwhile.
+    function _returnRelease(bytes32 orderId, Track storage t, bytes32 sid) internal {
+        StandingTrack storage st = _standings[sid];
+        if (st.cancelled) {
+            st.refundTotal += uint128(t.order.amount);
+            _sendStandingRefund(sid, st);
+        } else {
+            st.remaining += uint128(t.order.amount);
+        }
+        _setStage(orderId, t, Stage.Refunded);
+        _removeLive(orderId);
+        _notify(
+            st.condition,
+            abi.encodeCall(IClearlineCondition.onReleaseClosed, (sid, orderId, false, st.remaining))
+        );
+    }
+
+    function _onStandingCancel(uint256 chainId, bytes32 sid) internal {
+        StandingTrack storage st = _standings[sid];
+        if (st.originChainId != chainId || st.owner == address(0)) return;
+        if (!st.cancelled) {
+            st.cancelled = true;
+            st.refundTotal += st.remaining;
+            st.remaining = 0;
+            emit StandingCancelled(sid, st.refundTotal);
+            _notify(st.condition, abi.encodeCall(IClearlineCondition.onDisarmed, (sid)));
+        }
+        // A repeated request re-sends the refund, in case the first callback was lost.
+        _sendStandingRefund(sid, st);
+    }
+
+    function _sendStandingRefund(bytes32 sid, StandingTrack storage st) internal {
+        if (st.refundAcked >= st.refundTotal) return;
+        _callback(
+            st.originChainId,
+            abi.encodeCall(IClearlineSpoke.refundStanding, (address(0), sid, st.refundTotal)),
+            GAS_REFUND
+        );
+    }
+
+    /// @dev Tell a condition contract what happened. Capped gas, nothing copied back, and a
+    ///      revert ignored: a condition cannot stop the hub. It cannot release from in here either.
+    function _notify(address condition, bytes memory call_) internal {
+        _notifying = true;
+        uint256 gasCap = CONDITION_GAS;
+        assembly ("memory-safe") {
+            pop(call(gasCap, condition, 0, add(call_, 0x20), mload(call_), 0, 0))
+        }
+        _notifying = false;
+    }
+
+    /// @notice What a standing order can still release, and whether it can release at all yet.
+    function standing(bytes32 standingId)
+        external
+        view
+        returns (
+            address owner,
+            address condition,
+            uint256 remaining,
+            bool cancelled,
+            uint64 armedAt,
+            uint32 releases
+        )
+    {
+        StandingTrack storage st = _standings[standingId];
+        return (st.owner, st.condition, st.remaining, st.cancelled, st.armedAt, st.releases);
     }
 
     // =====================================================================================
@@ -518,7 +723,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
             else if (stale) return _retry(key, t);
         } else if (s == Stage.Queued) {
             if (pastDeadline) _advance(key, t, Stage.Expiring);
-            else if (nowTs >= t.lastActionAt + NUDGE_FACTOR * retryAfter) _nudge(t);
+            else if (nowTs >= t.lastActionAt + NUDGE_FACTOR * retryAfter) _nudge(key, t);
         } else if (s == Stage.Refunding) {
             if (!pastDeadline) return false; // parked until the origin will accept the refund
             if (t.attempts == 0) _advance(key, t, Stage.Refunding);
@@ -581,10 +786,22 @@ contract ClearlineHub is AbstractReactive, Ownable {
     }
 
     /// @dev Re-send deliver for a queued order without touching its attempt count.
-    function _nudge(Track storage t) internal {
+    function _nudge(bytes32 orderId, Track storage t) internal {
         t.lastActionAt = uint64(block.timestamp);
         OrderLib.Order memory o = t.order;
-        _callback(o.dstChainId, abi.encodeCall(IClearlineSpoke.deliver, (address(0), o)), GAS_DELIVER);
+        _callback(o.dstChainId, _deliverCall(orderId, o), GAS_DELIVER);
+    }
+
+    /// @dev `deliver`, or `deliverWithData` for a part of a standing order that carries payout data.
+    function _deliverCall(bytes32 orderId, OrderLib.Order memory o) internal view returns (bytes memory) {
+        bytes32 sid = standingOf[orderId];
+        if (sid != bytes32(0)) {
+            bytes memory data = _standings[sid].payoutData;
+            if (data.length != 0) {
+                return abi.encodeCall(IClearlineSpoke.deliverWithData, (address(0), o, data));
+            }
+        }
+        return abi.encodeCall(IClearlineSpoke.deliver, (address(0), o));
     }
 
     function _retry(bytes32 orderId, Track storage t) internal returns (bool removed) {
@@ -613,13 +830,16 @@ contract ClearlineHub is AbstractReactive, Ownable {
 
         OrderLib.Order memory o = t.order;
         if (next == Stage.Delivering) {
-            _callback(o.dstChainId, abi.encodeCall(IClearlineSpoke.deliver, (address(0), o)), GAS_DELIVER);
+            _callback(o.dstChainId, _deliverCall(orderId, o), GAS_DELIVER);
         } else if (next == Stage.Expiring) {
             _callback(o.dstChainId, abi.encodeCall(IClearlineSpoke.expire, (address(0), o)), GAS_EXPIRE);
         } else if (next == Stage.Settling) {
+            bytes32 sid = standingOf[orderId];
             _callback(
                 o.originChainId,
-                abi.encodeCall(IClearlineSpoke.settle, (address(0), orderId, t.filler)),
+                sid == bytes32(0)
+                    ? abi.encodeCall(IClearlineSpoke.settle, (address(0), orderId, t.filler))
+                    : abi.encodeCall(IClearlineSpoke.settleRelease, (address(0), sid, orderId, o.amount)),
                 GAS_SETTLE
             );
         } else if (next == Stage.Refunding) {

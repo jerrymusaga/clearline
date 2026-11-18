@@ -8,6 +8,7 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {AbstractCallback} from "@reactive/src/base/AbstractCallback.sol";
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
+import {IClearlineRecipient} from "./interfaces/IClearlineRecipient.sol";
 import {IClearlineSpoke} from "./interfaces/IClearlineSpoke.sol";
 import {OrderLib} from "./libraries/OrderLib.sol";
 
@@ -72,6 +73,15 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         uint256 requestId; // LP payouts only
     }
 
+    /// @notice Money escrowed here for a standing order, until its parts settle or it is refunded.
+    struct StandingEscrow {
+        address owner;
+        uint40 announcedAt;
+        bool cancelRequested;
+        uint128 held; //     still here: neither settled into liquidity nor refunded
+        uint128 refunded; // returned to the owner so far
+    }
+
     /// @notice An EIP-2612 signature approving this spoke to pull the order amount.
     struct Permit {
         uint256 deadline;
@@ -87,6 +97,10 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     /// @notice Minimum time between two announcements of the same order or deposit. Every event of
     ///         this contract costs the hub a reaction, so repeating one is not free for the protocol.
     uint40 public constant ANNOUNCE_COOLDOWN = 60 seconds;
+    /// @notice Gas a recipient's onClearlinePayout may use. It cannot make the payout fail.
+    uint256 public constant PAYOUT_CALL_GAS = 300_000;
+    /// @notice Longest condition or payout data a standing order may carry.
+    uint256 public constant MAX_DATA_LENGTH = 512;
 
     IERC20 public immutable token;
 
@@ -116,6 +130,11 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     mapping(uint256 dstChainId => RouteFee) public routeFees;
     /// @notice For orders a solver paid here: who they asked to be repaid on the origin.
     mapping(bytes32 orderId => address) public fillerOf;
+    mapping(bytes32 standingId => StandingEscrow) public standingEscrows;
+    /// @notice Released parts of standing orders whose escrow has moved into liquidity.
+    mapping(bytes32 orderId => bool) public releaseSettled;
+    /// @notice Payout data of queued payouts that carry it, handed to the recipient when paid.
+    mapping(bytes32 key => bytes) internal _payoutData;
 
     Payout[] internal _queue;
     uint256 public queueHead;
@@ -135,6 +154,10 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     error DeadlinePassed(bytes32 orderId);
     error AnnouncedRecently(uint256 availableAt);
     error UnknownDeposit(uint256 depositId);
+    error UnknownStanding(bytes32 standingId);
+    error NotOwner();
+    error DataTooLong();
+    error NotFillable(bytes32 orderId);
 
     constructor(IERC20 token_, IPayable callbackProxy_, address hub_, uint16 feeBps_, address owner_)
         payable
@@ -253,6 +276,8 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     function fill(OrderLib.Order calldata order, address repayTo) external nonReentrant {
         if (repayTo == address(0)) revert ZeroAddress();
         bytes32 key = _inboundKey(order);
+        // A part released from a standing order may carry payout data only the pool can deliver.
+        if (order.nonce & OrderLib.RELEASE_BIT != 0) revert NotFillable(key);
         PayoutStatus status = payoutStatus[key];
         if (status != PayoutStatus.None && status != PayoutStatus.Queued) revert AlreadyResolved(key);
         if (block.timestamp > order.fillDeadline) revert DeadlinePassed(key);
@@ -263,6 +288,82 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         token.safeTransferFrom(msg.sender, order.recipient, order.amountOut);
         emit Delivered(key, order.recipient, order.amountOut, repayTo);
         if (status == PayoutStatus.Queued) _drain(MAX_INLINE_DRAIN); // whatever waited behind it
+    }
+
+    // =====================================================================================
+    //                                  Standing orders
+    // =====================================================================================
+
+    /// @notice Escrow `amount` here until `condition`, a contract on Reactive Network, releases
+    ///         it to `recipient` on `dstChainId`, in one part or several. The pool on the
+    ///         destination pays each part in the same Reactive transaction that releases it, at
+    ///         this route's fee as of now. Cancel to get back whatever was never released.
+    /// @param conditionData Read by the condition, for example which loan to protect.
+    /// @param payoutData Handed to `recipient` with each payout (IClearlineRecipient); empty for
+    ///        a plain transfer.
+    function openStanding(
+        uint256 dstChainId,
+        address recipient,
+        uint256 amount,
+        address condition,
+        bytes calldata conditionData,
+        bytes calldata payoutData
+    ) external nonReentrant returns (bytes32 standingId) {
+        if (paused) revert Paused();
+        if (dstChainId == block.chainid || !isRoute[dstChainId]) revert UnsupportedRoute(dstChainId);
+        if (recipient == address(0) || condition == address(0)) revert ZeroAddress();
+        if (amount < minAmount) revert AmountTooSmall(amount, minAmount);
+        if (conditionData.length > MAX_DATA_LENGTH || payoutData.length > MAX_DATA_LENGTH) {
+            revert DataTooLong();
+        }
+
+        token.safeTransferFrom(msg.sender, address(this), amount);
+        OrderLib.Standing memory s = OrderLib.Standing({
+            originChainId: block.chainid,
+            originSpoke: address(this),
+            dstChainId: dstChainId,
+            nonce: ++nonce,
+            owner: msg.sender,
+            recipient: recipient,
+            amount: amount,
+            feeBps: feeFor(dstChainId),
+            condition: condition,
+            conditionData: conditionData,
+            payoutData: payoutData
+        });
+        standingId = OrderLib.id(s);
+        standingEscrows[standingId] = StandingEscrow({
+            owner: msg.sender,
+            announcedAt: uint40(block.timestamp),
+            cancelRequested: false,
+            held: uint128(amount),
+            refunded: 0
+        });
+        escrowed += amount;
+        emit StandingOpened(standingId, s);
+    }
+
+    /// @notice Owner: stop further releases and get back what was not released. Parts already
+    ///         released are still paid, or refunded too if the destination cannot pay them.
+    ///         Calling it again, after the cooldown, repeats the request in case the hub missed it.
+    function cancelStanding(bytes32 standingId) external {
+        StandingEscrow storage e = standingEscrows[standingId];
+        if (msg.sender != e.owner || e.owner == address(0)) revert NotOwner();
+        if (e.cancelRequested) _cooldown(e.announcedAt);
+        e.cancelRequested = true;
+        e.announcedAt = uint40(block.timestamp);
+        emit StandingCancelRequested(standingId);
+    }
+
+    /// @notice Anyone: emit StandingOpened again for a standing order the hub may have missed.
+    /// @param standing The standing order exactly as first emitted.
+    function announceStanding(OrderLib.Standing calldata standing) external {
+        bytes32 standingId = OrderLib.id(standing);
+        StandingEscrow storage e = standingEscrows[standingId];
+        if (e.held == 0) revert UnknownStanding(standingId);
+        _cooldown(e.announcedAt);
+        e.announcedAt = uint40(block.timestamp);
+        emit StandingOpened(standingId, standing);
     }
 
     /// @notice Withdraw a refund that could not be pushed to you.
@@ -355,6 +456,19 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
 
     /// @inheritdoc IClearlineSpoke
     function deliver(address rvm, OrderLib.Order calldata order) external onlyHub(rvm) nonReentrant {
+        _deliver(order, "");
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function deliverWithData(address rvm, OrderLib.Order calldata order, bytes calldata data)
+        external
+        onlyHub(rvm)
+        nonReentrant
+    {
+        _deliver(order, data);
+    }
+
+    function _deliver(OrderLib.Order calldata order, bytes memory data) internal {
         bytes32 key = _inboundKey(order);
         PayoutStatus status = payoutStatus[key];
         if (status != PayoutStatus.None) {
@@ -373,9 +487,10 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         }
         _skipStale();
         if (queueHead == _queue.length && liquidity >= order.amountOut) {
-            _payOrder(key, order.recipient, order.amountOut);
+            _payOrder(key, order.recipient, order.amountOut, data);
         } else {
             _enqueue(key, order.recipient, order.amountOut, order.fillDeadline, false, 0);
+            if (data.length != 0) _payoutData[key] = data;
             emit Queued(key, order.amountOut);
         }
     }
@@ -393,6 +508,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         emit Expired(key);
         if (status == PayoutStatus.Queued) {
             queuedTotal -= order.amountOut; // its queue entry is skipped lazily
+            delete _payoutData[key];
             _drain(MAX_INLINE_DRAIN); // whatever waited behind it may be payable now
         }
     }
@@ -424,6 +540,50 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             }
             emit Settled(orderId, e.amount);
         }
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function settleRelease(address rvm, bytes32 standingId, bytes32 orderId, uint256 amount)
+        external
+        onlyHub(rvm)
+        nonReentrant
+    {
+        if (releaseSettled[orderId]) {
+            emit Settled(orderId, amount);
+            return;
+        }
+        StandingEscrow storage e = standingEscrows[standingId];
+        if (e.held < amount) {
+            emit SettleRejected(orderId); // as for an order: nothing here to settle against
+            return;
+        }
+        releaseSettled[orderId] = true;
+        e.held -= uint128(amount);
+        escrowed -= amount;
+        liquidity += amount;
+        emit Settled(orderId, amount);
+        _drain(MAX_INLINE_DRAIN);
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function refundStanding(address rvm, bytes32 standingId, uint256 total)
+        external
+        onlyHub(rvm)
+        nonReentrant
+    {
+        StandingEscrow storage e = standingEscrows[standingId];
+        uint256 due = total > e.refunded ? total - e.refunded : 0;
+        if (due > e.held) due = e.held;
+        if (due > 0) {
+            e.refunded += uint128(due);
+            e.held -= uint128(due);
+            escrowed -= due;
+            if (!token.trySafeTransfer(e.owner, due)) {
+                unclaimed[e.owner] += due;
+                unclaimedTotal += due;
+            }
+        }
+        emit StandingRefunded(standingId, e.owner, due, e.refunded);
     }
 
     /// @inheritdoc IClearlineSpoke
@@ -593,7 +753,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         }
     }
 
-    function _payOrder(bytes32 key, address to, uint256 amount) internal {
+    function _payOrder(bytes32 key, address to, uint256 amount, bytes memory data) internal {
         payoutStatus[key] = PayoutStatus.Paid;
         liquidity -= amount;
         if (!token.trySafeTransfer(to, amount)) {
@@ -604,6 +764,20 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             return;
         }
         emit Delivered(key, to, amount, address(0));
+        if (data.length != 0) _callRecipient(key, to, amount, data);
+    }
+
+    /// @dev Hand the recipient the payout data, in the payout's own transaction. Capped gas, no
+    ///      copy of whatever it returns, and its revert only shows in PayoutCalled: a recipient
+    ///      cannot undo or block a payout, nor make this call cost more than the cap.
+    function _callRecipient(bytes32 key, address to, uint256 amount, bytes memory data) internal {
+        bytes memory call_ = abi.encodeCall(IClearlineRecipient.onClearlinePayout, (key, amount, data));
+        uint256 gasCap = PAYOUT_CALL_GAS;
+        bool ok;
+        assembly ("memory-safe") {
+            ok := call(gasCap, to, 0, add(call_, 0x20), mload(call_), 0, 0)
+        }
+        emit PayoutCalled(key, to, ok);
     }
 
     function _payLp(bytes32 key, address lp, uint256 requestId, uint256 amount) internal {
@@ -656,6 +830,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
                 queuedTotal -= p.amount;
                 payoutStatus[p.key] = PayoutStatus.Expired;
                 emit Expired(p.key);
+                delete _payoutData[p.key];
                 delete _queue[head];
                 ++head;
                 continue;
@@ -664,8 +839,13 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             delete _queue[head];
             ++head;
             queuedTotal -= p.amount;
-            if (p.isLp) _payLp(p.key, p.to, p.requestId, p.amount);
-            else _payOrder(p.key, p.to, p.amount);
+            if (p.isLp) {
+                _payLp(p.key, p.to, p.requestId, p.amount);
+            } else {
+                bytes memory data = _payoutData[p.key];
+                if (data.length != 0) delete _payoutData[p.key];
+                _payOrder(p.key, p.to, p.amount, data);
+            }
         }
         queueHead = head;
     }

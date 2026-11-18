@@ -63,7 +63,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _putHubInDebt();
         (bytes32 id, OrderLib.Order memory order) = _openOrder(BASE, alice, bob, 100e6, 60);
         _pump();
-        vm.warp(block.timestamp + 2 minutes);
+        vm.warp(vm.getBlockTimestamp() + 2 minutes);
         _coverHubDebt();
 
         _announce(order);
@@ -122,7 +122,9 @@ contract ClearlineRecoveryTest is ReactiveSim {
 
         vm.chainId(BASE);
         vm.expectRevert(
-            abi.encodeWithSelector(ClearlineSpoke.AnnouncedRecently.selector, block.timestamp + cooldown)
+            abi.encodeWithSelector(
+                ClearlineSpoke.AnnouncedRecently.selector, vm.getBlockTimestamp() + cooldown
+            )
         );
         spokeBase.announce(order);
 
@@ -151,7 +153,9 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _putHubInDebt();
         _announce(order);
         vm.expectRevert(
-            abi.encodeWithSelector(ClearlineSpoke.AnnouncedRecently.selector, block.timestamp + cooldown)
+            abi.encodeWithSelector(
+                ClearlineSpoke.AnnouncedRecently.selector, vm.getBlockTimestamp() + cooldown
+            )
         );
         spokeBase.announce(order);
 
@@ -161,7 +165,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _pump();
         assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
         vm.chainId(BASE);
-        vm.warp(block.timestamp + cooldown);
+        vm.warp(vm.getBlockTimestamp() + cooldown);
         vm.expectRevert(
             abi.encodeWithSelector(
                 ClearlineSpoke.InvalidResolution.selector, id, ClearlineSpoke.EscrowStatus.Settled

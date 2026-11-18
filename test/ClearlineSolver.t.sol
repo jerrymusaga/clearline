@@ -32,13 +32,13 @@ contract ClearlineSolverTest is ReactiveSim {
         assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Delayed), "over the instant budget");
 
         _fill(solver, order, treasury);
-        uint256 filledAt = block.timestamp;
+        uint256 filledAt = vm.getBlockTimestamp();
         assertEq(usdcUni.balanceOf(bob), order.amountOut, "recipient paid without waiting for finality");
 
         _relayLogs(); // destination block -> Lasna: the hub sees the fill
         _relayCallbacks(); // Lasna -> origin block: the escrow is released
         assertEq(usdcBase.balanceOf(treasury), 1500e6, "repaid the escrow, fee included");
-        assertEq(block.timestamp - filledAt, 2 * hopDelay);
+        assertEq(vm.getBlockTimestamp() - filledAt, 2 * hopDelay);
 
         _pump();
         assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
@@ -102,7 +102,7 @@ contract ClearlineSolverTest is ReactiveSim {
         _seed(1000e6, 50e6);
         (bytes32 id, OrderLib.Order memory order) = _openOrder(BASE, alice, bob, 100e6, 60);
         _pump();
-        vm.warp(block.timestamp + 61);
+        vm.warp(vm.getBlockTimestamp() + 61);
 
         vm.chainId(UNI);
         usdcUni.mint(solver, order.amountOut);
@@ -133,7 +133,7 @@ contract ClearlineSolverTest is ReactiveSim {
             recipient: bob,
             amount: 1500e6,
             amountOut: _amountOut(1500e6),
-            fillDeadline: uint64(block.timestamp) + 600
+            fillDeadline: uint64(vm.getBlockTimestamp()) + 600
         });
         bytes32 id = _reportOrder(order); // the hub was shown a deposit that is not on the origin
         _fill(solver, order, solver);
@@ -174,7 +174,7 @@ contract ClearlineSolverTest is ReactiveSim {
             recipient: bob,
             amount: 100e6,
             amountOut: _amountOut(100e6),
-            fillDeadline: uint64(block.timestamp) + 600
+            fillDeadline: uint64(vm.getBlockTimestamp()) + 600
         });
         _fill(solver, fake, solver);
         _pump();

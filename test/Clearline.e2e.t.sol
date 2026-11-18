@@ -35,7 +35,7 @@ contract ClearlineE2ETest is ReactiveSim {
 
     function test_instantDelivery_baseToUnichain() public {
         _seed(10_000e6, 10_000e6);
-        uint256 openedAt = block.timestamp;
+        uint256 openedAt = vm.getBlockTimestamp();
         bytes32 id = _open(BASE, alice, bob, 100e6, 300);
         _pump();
 
@@ -188,7 +188,7 @@ contract ClearlineE2ETest is ReactiveSim {
         _seed(1000e6, 0);
         bytes32 id = _open(BASE, alice, bob, 100e6, 60);
         _pump();
-        vm.warp(block.timestamp + 120); // deadline passed, hub has not ticked yet
+        vm.warp(vm.getBlockTimestamp() + 120); // deadline passed, hub has not ticked yet
         _deposit(UNI, lp2, 500e6); // drain finds the stale head and expires it
         assertEq(uint8(_payout(UNI, id)), uint8(ClearlineSpoke.PayoutStatus.Expired));
         assertEq(usdcUni.balanceOf(bob), 0);
@@ -326,7 +326,7 @@ contract ClearlineE2ETest is ReactiveSim {
             recipient: carol,
             amount: 500e6,
             amountOut: 500e6,
-            fillDeadline: uint64(block.timestamp + 600)
+            fillDeadline: uint64(vm.getBlockTimestamp() + 600)
         });
 
         vm.chainId(UNI);
@@ -370,7 +370,7 @@ contract ClearlineE2ETest is ReactiveSim {
             recipient: carol,
             amount: 500e6,
             amountOut: 500e6,
-            fillDeadline: uint64(block.timestamp + 600)
+            fillDeadline: uint64(vm.getBlockTimestamp() + 600)
         });
         bytes32 id = OrderLib.id(o);
         IReactive.LogRecord memory rec;
@@ -397,7 +397,7 @@ contract ClearlineE2ETest is ReactiveSim {
             recipient: carol,
             amount: 1e6,
             amountOut: 500e6, // inflated
-            fillDeadline: uint64(block.timestamp + 600)
+            fillDeadline: uint64(vm.getBlockTimestamp() + 600)
         });
         IReactive.LogRecord memory rec;
         rec.chainId = BASE;
@@ -437,7 +437,7 @@ contract ClearlineE2ETest is ReactiveSim {
         for (uint256 i; i < 10; ++i) {
             _open(i % 2 == 0 ? BASE : UNI, alice, bob, 1000e6, 600);
             _pump();
-            vm.warp(block.timestamp + 100); // let the instant budget refill
+            vm.warp(vm.getBlockTimestamp() + 100); // let the instant budget refill
         }
         uint256 fees = 10 * (1000e6 - _amountOut(1000e6));
         assertEq(hub.totalAssets(), 20_000e6 + fees);
@@ -456,7 +456,7 @@ contract ClearlineE2ETest is ReactiveSim {
         for (uint256 i; i < 4; ++i) {
             _open(BASE, alice, bob, 1000e6, 600);
             _pump();
-            vm.warp(block.timestamp + 100);
+            vm.warp(vm.getBlockTimestamp() + 100);
         }
         uint256 assetsBefore = hub.totalAssets();
         assertGt(assetsBefore, 20_000e6, "fees accrued");
@@ -676,11 +676,12 @@ contract ClearlineE2ETest is ReactiveSim {
         vm.chainId(BASE);
         usdcBase.mint(dave, 100e6);
         ClearlineSpoke.Permit memory permit =
-            _signPermit(daveKey, address(spokeBase), 100e6, block.timestamp + 600);
+            _signPermit(daveKey, address(spokeBase), 100e6, vm.getBlockTimestamp() + 600);
 
         assertEq(usdcBase.allowance(dave, address(spokeBase)), 0);
         vm.prank(dave);
-        bytes32 id = spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, 0, permit);
+        bytes32 id =
+            spokeBase.openWithPermit(UNI, bob, 100e6, uint64(vm.getBlockTimestamp()) + 300, 0, permit);
         _pump();
 
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6));
@@ -693,7 +694,7 @@ contract ClearlineE2ETest is ReactiveSim {
         (address dave, uint256 daveKey) = makeAddrAndKey("dave");
         vm.chainId(BASE);
         usdcBase.mint(dave, 100e6);
-        uint256 deadline = block.timestamp + 600;
+        uint256 deadline = vm.getBlockTimestamp() + 600;
         ClearlineSpoke.Permit memory permit = _signPermit(daveKey, address(spokeBase), 100e6, deadline);
 
         // Someone copies the signature out of the mempool and submits it themselves.
@@ -701,7 +702,8 @@ contract ClearlineE2ETest is ReactiveSim {
         usdcBase.permit(dave, address(spokeBase), 100e6, deadline, permit.v, permit.r, permit.s);
 
         vm.prank(dave);
-        bytes32 id = spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, 0, permit);
+        bytes32 id =
+            spokeBase.openWithPermit(UNI, bob, 100e6, uint64(vm.getBlockTimestamp()) + 300, 0, permit);
         _pump();
         assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
     }
@@ -713,11 +715,11 @@ contract ClearlineE2ETest is ReactiveSim {
         vm.chainId(BASE);
         usdcBase.mint(dave, 100e6);
         ClearlineSpoke.Permit memory permit =
-            _signPermit(otherKey, address(spokeBase), 100e6, block.timestamp + 600);
+            _signPermit(otherKey, address(spokeBase), 100e6, vm.getBlockTimestamp() + 600);
 
         vm.prank(dave);
         vm.expectRevert();
-        spokeBase.openWithPermit(UNI, bob, 100e6, uint64(block.timestamp) + 300, 0, permit);
+        spokeBase.openWithPermit(UNI, bob, 100e6, uint64(vm.getBlockTimestamp()) + 300, 0, permit);
     }
 
     // =====================================================================================
@@ -737,7 +739,7 @@ contract ClearlineE2ETest is ReactiveSim {
                 recipient: bob,
                 amount: amount,
                 amountOut: _amountOut(amount),
-                fillDeadline: uint64(block.timestamp) + 1 days
+                fillDeadline: uint64(vm.getBlockTimestamp()) + 1 days
             })
         );
     }
@@ -790,7 +792,7 @@ contract ClearlineE2ETest is ReactiveSim {
     function test_retrySettle_recoversADepositThatWasIncludedAgain() public {
         _seed(1000e6, 1000e6);
         // The hub is shown a deposit, pays it, and the origin has no such escrow.
-        uint64 deadline = uint64(block.timestamp) + 1 days;
+        uint64 deadline = uint64(vm.getBlockTimestamp()) + 1 days;
         OrderLib.Order memory order = OrderLib.Order({
             originChainId: BASE,
             originSpoke: address(spokeBase),
