@@ -2,41 +2,41 @@
 version: 1
 slug: "web-src-app-page-tsx"
 primary_target: "web/src/app/page.tsx"
-related_targets: ["web/src/app/send/page.tsx","web/src/app/results/page.tsx","web/src/app/pool/page.tsx"]
+related_targets: ["web/src/app/send/page.tsx","web/src/app/results/page.tsx","web/src/app/pool/page.tsx","web/src/app/build/page.tsx"]
 ---
 
 # Clearline web: landing page and app screens
 
 ## Scope and mode
 
-The landing page (`/`) is Persuade. Send, Results and Pool are Operate and inherit this world through type, palette, density and one signature move, the timed lane.
+The landing page (`/`) is Persuade. Send, Rescue, Proof (`/results`) and Pool are Operate; Build is Read. They inherit this world through type, palette, density and one signature move, the timed lane. Rescue has its own surface brief.
 
 ## Audience, job, action
 
-A first-time visitor with a wallet, usually a hackathon judge or a developer, mostly without test funds. Within a minute they should understand that USDC reaches the other chain in about two seconds with one contract in between, believe it because they watched a real transfer, and be able to send their own from the same screen.
+A first-time visitor with a wallet, usually a hackathon judge or a developer, mostly without test funds. Within a minute they should understand that USDC reaches the other chain in about two seconds with one contract in between, and that the same two seconds can repay a loan on one chain with money on the other; believe it because they watched real testnet events; and act: Send, or Protect a loan.
 
 ## Proof and content
 
-Recorded testnet transfers with their three transactions each (30 timed, 7 flows), read from `web/src/data/recorded.json`, and live route state read from the chains. Circle's published 8 to 20 s is shown as their published figure with its source, never as our measurement. No users, testimonials or audits exist and none are implied.
+Recorded v4 testnet transfers and rescues with every transaction, read from `web/src/data/recorded.json`, and live state read from the chains. Circle's ~8 s to attest is their published figure with its source, never our measurement. The price handle is a what-if and says so. No users, testimonials or audits exist and none are implied.
 
 ## Constraints
 
-Watching needs no wallet. Plain words; a term appears only if the contracts use it. Yellow is never used for small text on blue. Works with motion turned off and on a phone; desktop first, because the demo video is recorded there.
+Watching needs no wallet. Plain words; a term appears only if the contracts use it. Yellow only for measured time, the finish line and the main action. No dates or clock times on screen. Works with motion off and on a phone; desktop first, because the demo video is recorded there.
 
 ## Unresolved
 
-The app's domain. Whether a page for solvers ships in the first version.
+The app's domain beyond clearline-transfer.vercel.app.
 
 ## Direction contract
 
-THESIS: A transfer is a race against the clock that the visitor watches. Time is drawn to scale across the page, and Clearline's lane finishes in about two seconds while the lane for the published 8 to 20 s keeps running. It refuses the dark page with a centred From/To card over a row of stat tiles.
+THESIS: Money crossing between two chains, drawn as a race seen from above: the outside lanes are Base Sepolia and Unichain Sepolia, the infield between them is Reactive Network, and the payment's path crosses at true time scale to land at two seconds. It refuses the bridge template, a centred From/To card over stat tiles.
 
-OWN-WORLD: Track blue (#1769C2) covers every landing section. White lane paint, 4 px lines, rules it into full-width lanes with stencilled number plates. Timing yellow (#FFD21F) appears only as measured time (clock, finish line, time marks) and as the Send action. Results sit on white sheets in ink (#0B1220) with heavy table rules. Bars are flat and square-ended, ranges are hatched, nothing is rounded, shadowed or blurred. Big Shoulders, with its stencil cut for plates, is the track's voice for plates, lane labels and times; Parkinsans is the reading voice.
+OWN-WORLD: Photo Finish as DESIGN.md records it: track blue ground, white 4 px lane paint, a track-shade infield band for Reactive, stencilled plates, a shared time ruler, timing yellow only for measured time, the finish line and the main action; white results sheets in ink; nothing rounded, shadowed or blurred.
 
-STORY: The visitor understands that USDC goes from one chain to the other in about two seconds with one contract in between. They believe it because lane 1 replays a real recorded transfer at real speed and every mark opens its transaction. They enter an amount in lane 3 and send, and watch their own lane run.
+STORY: The visitor understands USDC moves between chains in about two seconds with one contract in between, and that the same two seconds can repay a loan from another chain. They believe it because both heats replay real testnet events, every mark opening its transaction. They Send, or go to Protect a loan.
 
-FIRST VIEWPORT: Wordmark, three links and the route status on the blue at the top. Headline top left at display size; the running clock top right in yellow with the transfer's id under it. Below, a time ruler from 0 to 20 s over three full-width lanes: lane 1 the replay with its bar and time; lane 2 the published range, solid to 8 s and hatched to 20 s; lane 3 the working send row with amount, direction, the receive line and a yellow Send. A yellow finish line crosses lanes 1 and 2 at the measured time. The white results sheet begins at the foot of the viewport.
+FIRST VIEWPORT: Header with wordmark, Send, Rescue, Proof, Build and the route lamp over a 4 px rule. Headline top left at display size with one line of lede; clock top right in yellow with the replay's caption and the heat switch (1 Send, 2 Rescue, Hold). A 0 to 10 s ruler over three full-width lanes, Base Sepolia, the Reactive infield, Unichain Sepolia; the path from the origin mark through the infield to the payout, a yellow finish line at the measured time with its time mark. Below, the send row: amount, direction, receive line, Protect a loan (outline) and a yellow Send. The proof sheet starts at the foot.
 
-FORM: Photo Finish (race timing: lanes, time ruler, results sheet), first on the grounded list and the user's choice from the pick card; seed:0d2e3b74c9ddd282. Signature interaction: the judge's hairline, a vertical cursor that follows the pointer across the lanes and reads the time under it, with every mark opening its transaction. Motion grammar: clock-true and linear; bars grow one second per second, the clock ticks in tenths, nothing eases or bounces, and the finish line flashes once when a transfer lands.
+FORM: Two chains, two lanes; my rank 7 of 7, dealt to lead and locked by the user; seed:d0b1c645473954cb. Signature interaction: heats alternate like held subpages with a visible Hold; on the Rescue heat a price handle on the Base lane lets the visitor drag ETH down and watch health, the line and the release answer, labelled a what-if. Motion: clock-true and linear, the path drawn at one second per second, the finish line flashing once.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
