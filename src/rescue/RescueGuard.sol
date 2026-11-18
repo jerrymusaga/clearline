@@ -58,10 +58,17 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     /// @notice After a release is refused or returned unpaid, wait this long before trying again
     ///         (a top-up of the plan lifts it).
     uint64 public constant PAUSE = 2 minutes;
+    /// @notice The guard follows every price update only while some loan is within this share of
+    ///         its line (health under the line times 1.10). Further away it stops listening to
+    ///         the price and checks back on `sampleTopic`'s cron, because every update it hears
+    ///         costs a reaction and the feed can update dozens of times an hour.
+    uint256 public constant WATCH_MARGIN_BPS = 1000;
 
     address public immutable hub;
     uint256 public immutable loanChainId;
     uint256 public immutable cronTopic;
+    /// @notice The slow cron that wakes a resting guard to look at the price again.
+    uint256 public immutable sampleTopic;
 
     // ------------------------------------------------------------------ configuration
     address public morpho;
@@ -88,6 +95,8 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     uint256 public rotation;
     bool public checkPending;
     bool public cronActive;
+    /// @notice True while subscribed to every price update; false while resting on the slow cron.
+    bool public watching;
 
     event Watching(address morpho, bytes32 marketId, address feed, address receiver);
     event FeedChanged(address feed);
@@ -105,6 +114,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     event RescueClosed(address indexed borrower, bytes32 indexed orderId, bool paid);
     event RescueRefused(address indexed borrower, uint256 amount);
     event CronSubscribed(bool active);
+    event WatchingChanged(bool watching);
 
     error AlreadyConfigured();
     error NotHub();
@@ -112,13 +122,17 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     uint8 internal constant IGNORED_SHAPE = 1;
     uint8 internal constant IGNORED_FULL = 2;
 
-    constructor(address hub_, uint256 loanChainId_, uint256 cronTopic_, uint128 maxRescue_)
-        payable
-        Ownable(msg.sender)
-    {
+    constructor(
+        address hub_,
+        uint256 loanChainId_,
+        uint256 cronTopic_,
+        uint256 sampleTopic_,
+        uint128 maxRescue_
+    ) payable Ownable(msg.sender) {
         hub = hub_;
         loanChainId = loanChainId_;
         cronTopic = cronTopic_;
+        sampleTopic = sampleTopic_;
         maxRescue = maxRescue_;
     }
 
@@ -149,38 +163,34 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         SYSTEM.subscribe(
             loanChainId, c.morpho, REACTIVE_IGNORE, uint256(c.marketId), REACTIVE_IGNORE, REACTIVE_IGNORE
         );
-        _subscribeFeed(c.feed);
+        feed = c.feed;
+        _watch();
         emit Watching(c.morpho, c.marketId, c.feed, c.receiver);
     }
 
     /// @notice Chainlink replaces the aggregator behind a feed from time to time; follow it.
     function setFeed(address feed_) external onlyOwner {
-        SYSTEM.unsubscribe(
-            loanChainId,
-            feed,
-            uint256(IChainlinkAggregator.AnswerUpdated.selector),
-            REACTIVE_IGNORE,
-            REACTIVE_IGNORE,
-            REACTIVE_IGNORE
-        );
-        _subscribeFeed(feed_);
+        if (watching) {
+            _feedSubscription(false);
+            feed = feed_;
+            _feedSubscription(true);
+        } else {
+            feed = feed_;
+        }
+        emit FeedChanged(feed_);
     }
 
     function setMaxRescue(uint128 maxRescue_) external onlyOwner {
         maxRescue = maxRescue_;
     }
 
-    function _subscribeFeed(address feed_) internal {
-        feed = feed_;
-        SYSTEM.subscribe(
-            loanChainId,
-            feed_,
-            uint256(IChainlinkAggregator.AnswerUpdated.selector),
-            REACTIVE_IGNORE,
-            REACTIVE_IGNORE,
-            REACTIVE_IGNORE
-        );
-        emit FeedChanged(feed_);
+    function _feedSubscription(bool on) internal {
+        uint256 topic = uint256(IChainlinkAggregator.AnswerUpdated.selector);
+        if (on) {
+            SYSTEM.subscribe(loanChainId, feed, topic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        } else {
+            SYSTEM.unsubscribe(loanChainId, feed, topic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        }
     }
 
     // =====================================================================================
@@ -224,6 +234,8 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         borrowerOf[standingId] = borrower;
         delete pausedUntil[borrower];
         emit PlanArmed(borrower, standingId, s.amount, triggerBps, targetBps);
+        // A new plan may sit close to its line: listen to the price from now on.
+        _watch();
         // No check here: Clearline accepts no release from inside this call, and the escrow is
         // not final yet. The next price update or loan event checks it.
     }
@@ -258,14 +270,19 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         address from = log.contractAddress;
         bytes32 topic0 = bytes32(log.topic0);
         if (from == CRON_SOURCE) {
-            if (log.chainId == block.chainid && log.topic0 == cronTopic) _checkAll();
+            if (log.chainId != block.chainid) return;
+            if (log.topic0 == cronTopic) _checkAll();
+            else if (log.topic0 == sampleTopic) _watch(); // resting: listen to the next price again
         } else if (log.chainId == loanChainId && from == feed) {
             if (topic0 == IChainlinkAggregator.AnswerUpdated.selector) {
                 answer = int256(log.topic1);
                 _checkAll();
+                if (!_anyNear()) _rest();
             }
         } else if (log.chainId == loanChainId && from == morpho && bytes32(log.topic1) == marketId) {
             _onMorpho(topic0, log);
+            // A loan event can bring a loan near its line while the guard rests.
+            if (!watching && _anyNear()) _watch();
         }
     }
 
@@ -403,6 +420,46 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             block.chainid, CRON_SOURCE, cronTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
         );
         emit CronSubscribed(false);
+    }
+
+    /// @dev Listen to every price update; stop the slow cron.
+    function _watch() internal {
+        if (watching) return;
+        watching = true;
+        _feedSubscription(true);
+        SYSTEM.unsubscribe(
+            block.chainid, CRON_SOURCE, sampleTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
+        );
+        emit WatchingChanged(true);
+    }
+
+    /// @dev Every loan is far from its line: stop paying for each price update and check back
+    ///      on the slow cron.
+    function _rest() internal {
+        if (!watching) return;
+        watching = false;
+        _feedSubscription(false);
+        SYSTEM.subscribe(
+            block.chainid, CRON_SOURCE, sampleTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE
+        );
+        emit WatchingChanged(false);
+    }
+
+    /// @dev True while anything needs the guard to follow every price: a loan within
+    ///      WATCH_MARGIN_BPS of its line, a rescue in flight or waiting, or no price known yet.
+    function _anyNear() internal view returns (bool) {
+        if (checkPending || answer <= 0) return true;
+        for (uint256 i; i < borrowers.length; ++i) {
+            address borrower = borrowers[i];
+            Plan storage p = plans[borrower];
+            if (!p.active || p.remaining == 0) continue;
+            if (rescues[borrower].orderId != bytes32(0)) return true;
+            (uint256 health, uint256 debt,) = _health(loans[borrower]);
+            if (debt != 0 && health * 10_000 < uint256(p.triggerBps) * (10_000 + WATCH_MARGIN_BPS)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     function _addr(uint256 topic) internal pure returns (address) {

@@ -11,16 +11,6 @@ contract MockSystemContract {
     uint256 internal constant REACTIVE_IGNORE =
         0xa65f96fc951c35ead38878e0f0b7a3c744a6f5ccc1476b313353ce31712313ad;
 
-    struct Sub {
-        address subscriber;
-        uint256 chainId;
-        address contractAddr;
-        uint256 topic0;
-        uint256 topic1;
-        uint256 topic2;
-        uint256 topic3;
-    }
-
     struct Request {
         address sender;
         uint256 chainId;
@@ -29,7 +19,6 @@ contract MockSystemContract {
         bytes payload;
     }
 
-    Sub[] internal _subs;
     uint256 public totalRequests;
     /// @notice Fees a contract owes. The real network delivers nothing to a contract while this is
     ///         non-zero; the test relayer (ReactiveSim) applies the same rule to the hub.
@@ -58,6 +47,23 @@ contract MockSystemContract {
         debt[who] += amount;
     }
 
+    /// @dev Subscriptions are stored as one hash each, so subscribing costs about what it costs on
+    ///      the real network (one storage write) instead of a seven-field struct.
+    mapping(bytes32 key => bool) internal _active;
+    mapping(address subscriber => uint256) internal _count;
+
+    function _key(
+        address subscriber,
+        uint256 chainId,
+        address contractAddr,
+        uint256 t0,
+        uint256 t1,
+        uint256 t2,
+        uint256 t3
+    ) internal pure returns (bytes32) {
+        return keccak256(abi.encode(subscriber, chainId, contractAddr, t0, t1, t2, t3));
+    }
+
     function subscribe(uint256 chainId, address contractAddr, uint256 t0, uint256 t1, uint256 t2, uint256 t3)
         external
     {
@@ -66,7 +72,10 @@ contract MockSystemContract {
             chainId == 0 && contractAddr == address(0) && t0 == REACTIVE_IGNORE && t1 == REACTIVE_IGNORE
                 && t2 == REACTIVE_IGNORE && t3 == REACTIVE_IGNORE
         ) revert EmptySubscription();
-        _subs.push(Sub(msg.sender, chainId, contractAddr, t0, t1, t2, t3));
+        bytes32 key = _key(msg.sender, chainId, contractAddr, t0, t1, t2, t3);
+        if (_active[key]) return;
+        _active[key] = true;
+        _count[msg.sender]++;
     }
 
     function unsubscribe(
@@ -77,16 +86,10 @@ contract MockSystemContract {
         uint256 t2,
         uint256 t3
     ) external {
-        for (uint256 i = _subs.length; i > 0; --i) {
-            Sub storage s = _subs[i - 1];
-            if (
-                s.subscriber == msg.sender && s.chainId == chainId && s.contractAddr == contractAddr
-                    && s.topic0 == t0 && s.topic1 == t1 && s.topic2 == t2 && s.topic3 == t3
-            ) {
-                _subs[i - 1] = _subs[_subs.length - 1];
-                _subs.pop();
-            }
-        }
+        bytes32 key = _key(msg.sender, chainId, contractAddr, t0, t1, t2, t3);
+        if (!_active[key]) return;
+        _active[key] = false;
+        _count[msg.sender]--;
     }
 
     function requestCallbackV_1_0(ISystemContract.CallbackConfiguration_V_1_0 memory config) external {
@@ -103,23 +106,29 @@ contract MockSystemContract {
 
     // ------------------------------------------------------------------ test helpers
 
-    function subscriptionCount(address subscriber) external view returns (uint256 n) {
-        for (uint256 i; i < _subs.length; ++i) {
-            if (_subs[i].subscriber == subscriber) n++;
-        }
+    function subscriptionCount(address subscriber) external view returns (uint256) {
+        return _count[subscriber];
     }
 
+    /// @notice Whether any subscription of `subscriber` matches `log`: each criterion is either the
+    ///         log's own value or the wildcard (chain 0, address 0, REACTIVE_IGNORE).
     function matches(address subscriber, IReactive.LogRecord memory log) external view returns (bool) {
-        for (uint256 i; i < _subs.length; ++i) {
-            Sub storage s = _subs[i];
-            if (s.subscriber != subscriber) continue;
-            if (s.chainId != 0 && s.chainId != log.chainId) continue;
-            if (s.contractAddr != address(0) && s.contractAddr != log.contractAddress) continue;
-            if (s.topic0 != REACTIVE_IGNORE && s.topic0 != log.topic0) continue;
-            if (s.topic1 != REACTIVE_IGNORE && s.topic1 != log.topic1) continue;
-            if (s.topic2 != REACTIVE_IGNORE && s.topic2 != log.topic2) continue;
-            if (s.topic3 != REACTIVE_IGNORE && s.topic3 != log.topic3) continue;
-            return true;
+        uint256[4] memory topics = [log.topic0, log.topic1, log.topic2, log.topic3];
+        for (uint256 m; m < 64; ++m) {
+            uint256[4] memory t;
+            for (uint256 i; i < 4; ++i) {
+                t[i] = (m >> (2 + i)) & 1 == 1 ? REACTIVE_IGNORE : topics[i];
+            }
+            bytes32 key = _key(
+                subscriber,
+                m & 1 == 1 ? 0 : log.chainId,
+                (m >> 1) & 1 == 1 ? address(0) : log.contractAddress,
+                t[0],
+                t[1],
+                t[2],
+                t[3]
+            );
+            if (_active[key]) return true;
         }
         return false;
     }

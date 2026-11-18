@@ -20,6 +20,7 @@ import {ReactiveSim} from "./utils/ReactiveSim.sol";
 contract RescueTest is ReactiveSim {
     uint256 internal constant CRON1 = 0xf02d6ea5c22a71cffe930a4523fcb4f129be6c804db50e4202fb4e0b07ccb514;
     uint256 internal constant CRON10 = 0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687;
+    uint256 internal constant CRON1000 = 0xe20b31294d84c3661ddc8f423abb9c70310d0cf172aa2714ead78029b325e3f4;
     uint256 internal constant LLTV = 0.86e18;
     /// @dev 10^(36 + 6 - 18 - 8): Chainlink's 8-decimal ETH/USD to Morpho's price for USDC per WETH.
     uint256 internal constant PRICE_SCALE = 1e16;
@@ -64,7 +65,7 @@ contract RescueTest is ReactiveSim {
 
         // Lasna: the guard, a condition contract for Clearline's standing orders.
         vm.chainId(LASNA);
-        guard = new RescueGuard{value: 10 ether}(address(hub), BASE, CRON1, 1_000e6);
+        guard = new RescueGuard{value: 10 ether}(address(hub), BASE, CRON1, CRON1000, 1_000e6);
         guard.configure(
             RescueGuard.Config({
                 morpho: address(morpho),
@@ -445,6 +446,73 @@ contract RescueTest is ReactiveSim {
         assertLt(maxReactGas, 900_000);
         console.log("worst react() gas during the crash:", maxReactGas);
         _settled();
+    }
+
+    // =====================================================================================
+    //                               Watching only when it matters
+    // =====================================================================================
+
+    function test_RestsWhenEveryLoanIsFarFromItsLine() public {
+        _borrow(borrower, 1e18, 1_000e6); // 1.548, far above 1.20 x 1.10
+        _protect(borrower, 500e6);
+        _price(1790);
+        _pump();
+        assertFalse(guard.watching(), "stopped listening to every price");
+        uint256 before = otherReactions;
+        _price(1780);
+        _price(1770);
+        _pump();
+        assertEq(otherReactions, before, "price updates while resting cost the guard nothing");
+    }
+
+    function test_TheSlowCronWakesItAndADropIsThenRescued() public {
+        _borrow(borrower, 1e18, 1_100e6); // 1.407: far
+        _protect(borrower, 500e6);
+        _price(1795);
+        _pump();
+        assertFalse(guard.watching());
+        _price(1500); // unheard while resting
+        _pump();
+        assertEq(morpho.debtOf(params, borrower), 1_100e6);
+        _tickAll(1, CRON1000); // the slow cron: listen again
+        assertTrue(guard.watching());
+        _price(1499); // the next update is heard: 1.172, under the line
+        _pump();
+        assertGe(_health(borrower), TARGET);
+    }
+
+    function test_KeepsListeningWhileALoanIsNearItsLine() public {
+        _borrow(borrower, 1e18, 1_220e6); // 1.269: within 10% of the 1.20 line
+        _protect(borrower, 500e6);
+        _price(1801);
+        _pump();
+        assertTrue(guard.watching());
+        _price(1700); // 1.198: heard at once
+        _pump();
+        assertGe(_health(borrower), TARGET);
+    }
+
+    function test_ABorrowNearTheLineWakesItAtOnce() public {
+        _borrow(borrower, 1e18, 1_000e6);
+        _protect(borrower, 500e6);
+        _price(1795);
+        _pump();
+        assertFalse(guard.watching());
+        vm.chainId(BASE);
+        vm.prank(borrower);
+        morpho.borrow(params, 290e6, 0, borrower, borrower); // 1.197: under the line
+        _pump();
+        assertTrue(guard.watching());
+        assertGe(_health(borrower), TARGET, "rescued on the borrow itself");
+    }
+
+    function test_ANewPlanWakesIt() public {
+        _price(1795);
+        _pump();
+        assertFalse(guard.watching(), "nothing to protect yet");
+        _borrow(borrower, 1e18, 1_220e6);
+        _protect(borrower, 500e6);
+        assertTrue(guard.watching());
     }
 
     function _drainBase() internal {

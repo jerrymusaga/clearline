@@ -48,14 +48,18 @@ library BaseSepolia {
 /// @notice Step 1, on Reactive Lasna: deploy and fund the guard (a Clearline condition contract).
 ///   HUB=0x.. forge script script/DeployRescue.s.sol:DeployRescueGuard --rpc-url $LASNA_RPC --broadcast
 contract DeployRescueGuard is Script {
-    uint256 internal constant CRON1_TOPIC = 0xf02d6ea5c22a71cffe930a4523fcb4f129be6c804db50e4202fb4e0b07ccb514;
+    uint256 internal constant CRON1_TOPIC =
+        0xf02d6ea5c22a71cffe930a4523fcb4f129be6c804db50e4202fb4e0b07ccb514;
+    /// About every 17 minutes at Lasna's ~1 s blocks: how often a resting guard looks at the price.
+    uint256 internal constant CRON1000_TOPIC =
+        0xe20b31294d84c3661ddc8f423abb9c70310d0cf172aa2714ead78029b325e3f4;
 
     function run() external returns (RescueGuard guard) {
         address hub = vm.envAddress("HUB");
         uint256 funding = vm.envOr("GUARD_FUNDING", uint256(3 ether)); // lREACT
         uint128 maxRescue = uint128(vm.envOr("MAX_RESCUE", uint256(50e6))); // 50 USDC per rescue
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
-        guard = new RescueGuard{value: funding}(hub, 84_532, CRON1_TOPIC, maxRescue);
+        guard = new RescueGuard{value: funding}(hub, 84_532, CRON1_TOPIC, CRON1000_TOPIC, maxRescue);
         vm.stopBroadcast();
         console.log("RescueGuard", address(guard));
         vm.writeJson(vm.serializeAddress("guard", "guard", address(guard)), "deployments/rescue-lasna.json");
@@ -69,10 +73,20 @@ contract DeployRescueBase is Script {
     function run() external returns (RescueReceiver receiver) {
         address spoke = vm.envAddress("BASE_SPOKE");
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
-        address oracle = IMorphoOracleFactory(BaseSepolia.ORACLE_FACTORY).createMorphoChainlinkOracleV2(
-            address(0), 1, BaseSepolia.ETH_USD_PROXY, address(0), 18, address(0), 1, address(0), address(0), 6,
-            keccak256(abi.encode("clearline.rescue", spoke))
-        );
+        address oracle = IMorphoOracleFactory(BaseSepolia.ORACLE_FACTORY)
+            .createMorphoChainlinkOracleV2(
+                address(0),
+                1,
+                BaseSepolia.ETH_USD_PROXY,
+                address(0),
+                18,
+                address(0),
+                1,
+                address(0),
+                address(0),
+                6,
+                keccak256(abi.encode("clearline.rescue", spoke))
+            );
         MarketParams memory params = MarketParams({
             loanToken: BaseSepolia.USDC,
             collateralToken: BaseSepolia.WETH,
