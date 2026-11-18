@@ -1,0 +1,30 @@
+{
+  "note": "First rescue on testnet, triggered by borrowing past the line (a real Morpho Borrow event). Times are block timestamps.",
+  "loan": {
+    "chain": "Base Sepolia (84532)",
+    "morpho": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+    "marketId": "0xce9fe69b98d05d294abda668efac5346edbdfe32b9dcabb255aadb83aff04abd",
+    "borrower": "0xaA7B6944272a98F29Bd00337A0602080522212B6",
+    "collateralWeth": "0.012",
+    "triggerBps": 13000,
+    "targetBps": 14500
+  },
+  "reserve": {
+    "chain": "Unichain Sepolia (1301)",
+    "standingId": "0x73c71f03c1f0f6e2519299ff97da0c277674215c80ca2f985931d4780219046f",
+    "openTx": "0xff46c8df72fbb5f21369b0b577efb712417b2bef878f1471508a1d594b0d80f8",
+    "amount": "10.000000",
+    "armedTx": { "chain": "lasna", "tx": "0x5435bcaf3a116f0a5d12b1c33b93e40fc3dd18c81be88c4fb3a1830ddccecf76" }
+  },
+  "rescues": [
+    {
+      "trigger": { "chain": "base", "tx": "0x24146e209da702c00a0c4fab3a3cc709d565f62059483f1f39731978493eeb42", "block": 60287335, "time": 1794979335, "what": "Morpho Borrow of 1 USDC: health 1.384 to 1.288, under the 1.30 line" },
+      "release": { "chain": "lasna", "tx": "0x74670e9ff5b6ef9b8c9d458b75f42e81f0bd76ffd746db1149ed0f4f25c749c0", "what": "RescueGuard reacts to the Borrow and calls ClearlineHub.release in the same transaction" },
+      "payout": { "chain": "base", "tx": "0xc42ba7dc8508f159bf3422646450b10348d0d08da5ada703fa0c8544d46d2a96", "block": 60287341, "time": 1794979337, "what": "Clearline pays RescueReceiver, which repays 1.617392 USDC of the Morpho loan in the same transaction" },
+      "closed": { "chain": "lasna", "tx": "0xe1f34af83d43484d5c3d35f8519fbd93dc54f3e506f588992968b120160694d7", "what": "the hub sees the payout and tells the guard" },
+      "settled": { "chain": "uni", "tx": "0xe4299587a8cace449c69b7ba0be673d1deeb8bab784f215977a0413ee6615f03", "what": "the released part settles into Unichain's pool" },
+      "seconds": 2,
+      "repaidUsdc": "1.617392"
+    }
+  ]
+}
