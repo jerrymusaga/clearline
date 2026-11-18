@@ -27,6 +27,12 @@ docs/PLAN.md
 .vscode/
 .idea/
 .claude/
+.codeiumignore
+
+# launch material (X profile images, banners, drafts) and research notes: not part of the product
+brand/
+research_notes/
+reports/
 
 # one-off local tooling
 script/local/
@@ -35,4 +41,7 @@ script/local/
 .impeccable/mocks/
 .impeccable/review/
 .impeccable/build/
+.impeccable/questions/
 .impeccable/hook.cache.json
+.impeccable/hook.pending.json
+.impeccable/config.local.json

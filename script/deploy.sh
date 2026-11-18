@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; source .env; set +a
+# Public RPCs drop connections now and then; point at another without editing .env.
+BASE_SEPOLIA_RPC=${BASE_RPC_OVERRIDE:-$BASE_SEPOLIA_RPC}
+UNICHAIN_SEPOLIA_RPC=${UNI_RPC_OVERRIDE:-$UNICHAIN_SEPOLIA_RPC}
 
 export PRIVATE_KEY
 FORGE_FLAGS=(--broadcast ${FORGE_EXTRA_FLAGS:-})
