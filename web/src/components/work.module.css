@@ -313,6 +313,16 @@
   vertical-align: baseline;
 }
 
+/* A row's own header reads as the row's first cell, in weight: the heavy rule is for column heads. */
+.table th[scope="row"] {
+  padding: 0.625rem 1rem 0.625rem 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: inherit;
+  font-weight: 600;
+  white-space: normal;
+  vertical-align: baseline;
+}
+
 .table a {
   color: var(--track);
   font-weight: 600;

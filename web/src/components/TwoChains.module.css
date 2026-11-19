@@ -1,0 +1,374 @@
+.hero {
+  padding-top: clamp(0.75rem, 1.6vh, 2.5rem);
+}
+
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 1.5rem 3rem;
+  padding-bottom: clamp(1rem, 2.2vh, 2.25rem);
+}
+
+.lead h1 {
+  font-size: var(--step-4);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  max-width: 19ch;
+}
+
+.lede {
+  margin-top: 0.875rem;
+  max-width: 58ch;
+  font-size: var(--step-1);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.reading {
+  text-align: right;
+}
+
+.caption {
+  max-width: 40ch;
+  margin-left: auto;
+  padding-top: 0.75rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.caption ul {
+  justify-content: flex-end;
+}
+
+/* The heat switch: which recorded run the track replays, and a hold to stay on it. */
+.heats {
+  display: inline-flex;
+  margin-top: 0.875rem;
+  border: 3px solid var(--paint);
+}
+
+.heats button {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.4rem 0.95rem 0.2rem;
+  background: transparent;
+  color: var(--paint);
+  transition: background-color var(--quick), color var(--quick);
+}
+
+.heats button + button {
+  border-left: 3px solid var(--paint);
+}
+
+.heats button[aria-pressed="true"] {
+  background: var(--paint);
+  color: var(--track);
+}
+
+.heats button:hover:not([aria-pressed="true"]) {
+  background: var(--track-deep);
+}
+
+/* The timed area holds the ruler, the three lanes and the path drawn over them. */
+.area {
+  position: relative;
+}
+
+/* Reactive Network: the infield between the two chains. */
+.infield {
+  background: var(--track-deep);
+}
+
+.ghost {
+  background: transparent;
+  border: 3px solid var(--paint);
+  color: var(--paint);
+  font-family: var(--font-track);
+  font-size: 1.5rem;
+}
+
+/* An event on a chain: a paint tick at its second, with what happened beside it. */
+.tick {
+  position: absolute;
+  left: calc(100% * var(--at, 0) / var(--span));
+  top: 18%;
+  bottom: 18%;
+  width: 4px;
+  background: var(--paint);
+}
+
+.tick::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 0.875rem;
+  top: -0.125rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* On the Rescue heat the path is a V from the Base lane's middle down to the infield and back,
+   so no stroke runs above the Base lane's middle or below the infield's: the event's label sits
+   above the repayment's bar, and the release's label below its tick. */
+.tick[data-place="above"]::after {
+  top: -1.125rem;
+}
+
+.tick[data-place="below"]::after {
+  top: calc(100% - 0.25rem);
+}
+
+/* The what-if on the Base lane: health runs up the lane against its line, on the lane's clock. */
+.health {
+  position: absolute;
+  inset: 0.375rem 0;
+}
+
+.hline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  translate: 0 -50%;
+  background: rgb(255 255 255 / 0.6);
+}
+
+.hline::after {
+  content: attr(data-label);
+  position: absolute;
+  right: 0;
+  top: 0.3rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hseg {
+  position: absolute;
+  height: 4px;
+  translate: 0 -50%;
+  background: var(--paint);
+}
+
+.hseg::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.45rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hseg[data-right]::after {
+  left: auto;
+  right: 0;
+}
+
+/* Health under the line is labelled below its run, clear of the line's rule above it. */
+.hseg[data-below]::after {
+  bottom: auto;
+  top: 0.45rem;
+}
+
+/* At the measured second the repayment lifts the loan: drawn as the finish line, in timing yellow. */
+.hjump {
+  position: absolute;
+  width: 6px;
+  translate: -50% 0;
+  background: var(--time);
+}
+
+.hmark {
+  position: absolute;
+  translate: 1rem -50%;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.hmark b {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.625rem;
+  line-height: 1;
+  color: var(--time);
+}
+
+.hmark span {
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--paint);
+}
+
+/* The what-if above the line: no rescue would start, so the release waits and no path is drawn. */
+.tick[data-quiet]::after {
+  opacity: 0.8;
+}
+
+.path[data-quiet] {
+  visibility: hidden;
+}
+
+/* The path a payment takes, drawn over the lanes; it grows one second per second. */
+.path {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.path polyline {
+  fill: none;
+  stroke: var(--paint);
+  stroke-width: 4;
+  stroke-linejoin: miter;
+  stroke-linecap: square;
+}
+
+.laneKey {
+  display: none;
+}
+
+.held {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  border: 3px solid var(--paint);
+  padding: 0.35rem 0.75rem 0.2rem;
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* "Protect a loan" beside Send, at its height: the other way in, an outlined control on the track. */
+.protect {
+  display: inline-flex;
+  align-items: center;
+  height: 3.5rem;
+  padding-inline: 1rem;
+  border: 3px solid var(--paint);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color var(--quick), color var(--quick);
+}
+
+.protect:hover {
+  background: var(--paint);
+  color: var(--track);
+}
+
+/* The what-if row on the Rescue heat. */
+.whatif {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.875rem 1.5rem;
+  width: 100%;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 700;
+}
+
+.slider output {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.75rem;
+  min-width: 5.5ch;
+}
+
+.slider input {
+  appearance: none;
+  width: clamp(10rem, 18vw, 16rem);
+  height: 4px;
+  background: var(--paint);
+  cursor: pointer;
+}
+
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  background: var(--paint);
+  border: 3px solid var(--track-deep);
+}
+
+.slider input::-moz-range-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0;
+  background: var(--paint);
+  border: 3px solid var(--track-deep);
+}
+
+.readout {
+  flex: 1 1 22rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.whatifNote {
+  font-weight: 500;
+  font-size: var(--step--1);
+}
+
+.protectMain {
+  background: var(--time);
+  color: var(--ink);
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  height: 3.5rem;
+  padding: 0.3rem 1.25rem 0;
+  display: inline-flex;
+  align-items: center;
+  transition: background-color var(--quick);
+}
+
+.protectMain:hover {
+  background: var(--paint);
+}
+
+@media (max-width: 60rem) {
+  /* Once each lane's caption sits above its course, a path drawn between lanes would cut
+     through the captions: the marks, the bar and the finish line carry the run alone. */
+  .path {
+    display: none;
+  }
+
+  .lead {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .reading {
+    text-align: left;
+  }
+
+  .caption {
+    margin-left: 0;
+  }
+
+  .caption ul {
+    justify-content: flex-start;
+  }
+}

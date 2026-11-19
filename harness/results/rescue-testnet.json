@@ -15,7 +15,8 @@
       "guard": "0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321",
       "followed": "every update within 10% of a line, Cron1000 within 25%, else Cron10000",
       "end": null,
-      "reserves": "1 lREACT deposited on the system contract (0x4aec389c8929d35d2438775e30ee549e95164f9115aec4c4f7bedf735e2d715b)"
+      "reserves": "1 lREACT deposited on the system contract (0x4aec389c8929d35d2438775e30ee549e95164f9115aec4c4f7bedf735e2d715b)",
+      "measured": "Resting far from every line, it reacted to nothing between looks; its first ~3-hour look woke on the Cron10000 tick (Lasna block 8690024) and rested again on the next ETH/USD update (block 8690069): two reactions, 0.0339 lREACT from its reserves."
     }
   ],
   "loan": {
@@ -56,7 +57,7 @@
         "tx": "0x24146e209da702c00a0c4fab3a3cc709d565f62059483f1f39731978493eeb42",
         "block": 60287335,
         "time": 1794979335,
-        "what": "Morpho Borrow of 1 USDC: health 1.384 to 1.288, under the 1.30 line"
+        "what": "a Morpho borrow of 1 USDC took the loan's health from 1.384 to 1.288, under its 1.30 line"
       },
       "release": {
         "chain": "lasna",
@@ -82,7 +83,10 @@
       },
       "seconds": 2,
       "repaidUsdc": "1.617392",
-      "guard": "0x72E3FC00fC682D4ce652523A9582De70A01f6EEc"
+      "guard": "0x72E3FC00fC682D4ce652523A9582De70A01f6EEc",
+      "healthBefore": 1.3837,
+      "healthAfter": 1.2883,
+      "healthRestored": 1.45
     }
   ]
 }

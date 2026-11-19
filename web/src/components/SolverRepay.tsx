@@ -50,7 +50,7 @@ export function SolverRepay() {
               <span className={track.finish} />
               <span className={track.mark}>
                 <b>{ours} s</b>
-                <span style={{ color: "var(--paint)" }}>too short to draw at this scale</span>
+                <span className={styles.scale}>too short to draw at this scale</span>
               </span>
             </div>
           </Lane>

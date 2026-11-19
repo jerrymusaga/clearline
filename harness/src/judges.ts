@@ -37,9 +37,11 @@ const repoUrl = process.env.REPO_URL ?? "https://github.com/jerrymusaga/clearlin
 const appUrl = process.env.APP_URL ?? "https://clearline-transfer.vercel.app";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 96;
-/** Highest react() gas in the suite (`forge test --mt GasCap -vv`), against Reactive's 900k cap. */
-const WORST_REACT_GAS = "536k";
+const TEST_COUNT = 140;
+/** Highest react() gas in the suite, against Reactive's 900k cap: the Rescue guard during a crash
+ *  that puts 16 loans under their lines at once (`forge test --mt Crash -vv`); the hub's own worst
+ *  is 407k (`--mt GasCap`). */
+const WORST_REACT_GAS = "521k";
 const ANNOUNCEMENT = "https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/";
 
 // ------------------------------------------------------------------------------ evidence
@@ -66,6 +68,16 @@ const requotes: Requote[] = existsSync(requotesFile) ? JSON.parse(readFileSync(r
 const botFile = resolve(resultsDir, `bot-${network}.csv`);
 const botRows: Row[] = existsSync(botFile) ? parseCsv(botFile) : [];
 const latency: Summary | undefined = latencyRows.length ? summarize(latencyRows) : undefined;
+
+/** Rescue: its contracts and every recorded rescue (results/rescue-<net>.json). */
+const rescueLasna = dep("rescue-lasna.json");
+const rescueBase = dep("rescue-84532.json");
+const rescueResultsFile = resolve(resultsDir, `rescue-${network}.json`);
+type RescueStep = { chain: "base" | "uni" | "lasna"; tx: string; what: string; block?: number; time?: number };
+type RescueRecord = { trigger: RescueStep; release: RescueStep; payout: RescueStep; closed?: RescueStep; settled?: RescueStep; seconds: number; repaidUsdc: string; guard: string };
+const rescueResults: { rescues: RescueRecord[]; guards?: { guard: string; followed: string; end: string | null; measured?: string }[]; loan?: { triggerBps: number; targetBps: number } } | undefined =
+  existsSync(rescueResultsFile) ? JSON.parse(readFileSync(rescueResultsFile, "utf8")) : undefined;
+const firstRescue = rescueResults?.rescues?.[0];
 const bot: Summary | undefined = botRows.length ? summarize(botRows) : undefined;
 
 function botAddress(): string | undefined {
@@ -130,10 +142,20 @@ const fmtS = (ms: number) => (Number.isFinite(ms) ? `${(ms / 1000).toFixed(2)} s
 const p = (s: Summary | undefined, metric: string, q: "p50" | "p95" | "p99" | "max") =>
   s?.byDirection.all?.[metric]?.[q] ?? NaN;
 
+/** A flow's transactions in the order each caused the next, timed from its first transaction on
+ *  Base or Unichain. Lasna's clock runs up to a second apart from theirs (a reaction can carry an
+ *  earlier timestamp than the event it answered), so its steps are ordered a second later, an L2
+ *  event first on a tie, and listed without seconds. The web app's data uses the same rule. */
 function timelineTable(entries: Entry[]): string {
   if (!entries.length) return "";
-  const t0 = entries[0].ts;
-  const rows = entries.map((e) => `| +${e.ts - t0} s | ${CHAIN_NAME[e.chain]} | ${e.label} | ${txLink(e.chain, e.tx)} |`);
+  const l2 = entries.filter((e) => e.chain !== "lasna");
+  const t0 = Math.min(...(l2.length ? l2 : entries).map((e) => e.ts));
+  const key = (e: Entry) => e.ts + (e.chain === "lasna" ? 1 : 0);
+  const ordered = entries
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => key(a.e) - key(b.e) || Number(a.e.chain === "lasna") - Number(b.e.chain === "lasna") || a.i - b.i)
+    .map(({ e }) => e);
+  const rows = ordered.map((e) => `| ${e.chain === "lasna" ? "" : `+${e.ts - t0} s`} | ${CHAIN_NAME[e.chain]} | ${e.label} | ${txLink(e.chain, e.tx)} |`);
   return ["| time | chain | step | tx |", "|---|---|---|---|", ...rows].join("\n");
 }
 
@@ -181,6 +203,14 @@ function requotesSection(): string {
 }
 
 /** What the recorded recovery run shows about timing, from its own block timestamps. */
+/** A flow this deployment could not record, with where an earlier one did. */
+function skippedFlow(x: PathResult): string {
+  if (x.id === "missed") {
+    return `### A missed order, announced again\n\n_Not recorded on this deployment: the hub now keeps reserves on Reactive's system contract, so the run could not put it into debt. The previous deployment recorded the whole flow: [harness/results/deployed-v3/paths-testnet.json](${repoUrl}/blob/main/harness/results/deployed-v3/paths-testnet.json)._`;
+  }
+  return `### ${x.title || x.id}\n\n_Not recorded on this deployment: ${x.skipped}._`;
+}
+
 function missedTiming(x: PathResult): string {
   const cover = x.entries.find((e) => e.label.startsWith("coverDebt"));
   const again = x.entries.find((e) => e.label.startsWith("OrderOpened again"));
@@ -219,6 +249,9 @@ function judgesMd(settings: Awaited<ReturnType<typeof hubSettings>>): string {
     `| ${TOKEN_LABEL} | Unichain Sepolia | ${addrLink("uni", uniDep?.token)} |`,
     `| Reactive callback proxy | Base Sepolia | ${addrLink("base", baseDep?.callbackProxy)} |`,
     `| Reactive callback proxy | Unichain Sepolia | ${addrLink("uni", uniDep?.callbackProxy)} |`,
+    ...(rescueLasna?.guard ? [`| RescueGuard (reactive, a standing-order condition) | Reactive Lasna (5318007) | ${addrLink("lasna", rescueLasna.guard)} |`] : []),
+    ...(rescueBase?.receiver ? [`| RescueReceiver (repays the Morpho loan inside the payout) | Base Sepolia | ${addrLink("base", rescueBase.receiver)} |`] : []),
+    ...(rescueBase?.oracle ? [`| Morpho Blue WETH/USDC market (86% LLTV), oracle from Morpho's factory on Chainlink ETH/USD | Base Sepolia | market \`${rescueBase.marketId}\`, oracle ${addrLink("base", rescueBase.oracle)} |`] : []),
   ].join("\n");
 
   return `# For judges: verify Clearline in two minutes
@@ -237,29 +270,33 @@ ${deployed ? contracts : contracts + "\n\n" + PENDING("./script/deploy.sh")}
 
 ${instant ? `${instant.proves}\n\n${timelineTable(instant.entries)}` : PENDING("npm run paths -- --network testnet")}
 
-What to look for: the Lasna transaction is the hub's \`react()\` call; open it to see the log it reacted to. The destination payout is sent by Reactive's callback proxy, not by us. Times are block timestamps relative to the first step. The chains' clocks are not synchronized, so a Lasna step can be listed a second before the L2 event that caused it.
+What to look for: the Lasna transaction is the hub's \`react()\` call; open it to see the log it reacted to. The destination payout is sent by Reactive's callback proxy, not by us. Times are block timestamps from the first transaction on Base or Unichain. The chains' clocks are not synchronized and a Lasna reaction can carry a timestamp a second earlier than the event it answered, so Lasna steps are listed in the order they were caused, without seconds.
 
-## 3. Every flow, on-chain
+## 3. A loan repaid from another chain
 
-${others.length ? others.map((x) => `### ${x.title}\n\n${x.skipped ? `_Not recorded: ${x.skipped}._` : `${x.proves}${x.id === "missed" ? missedTiming(x) : ""}\n\n${timelineTable(x.entries)}`}`).join("\n\n") : PENDING("npm run paths -- --network testnet")}
+${rescueSection()}
 
-## 4. Latency
+## 4. Every flow, on-chain
+
+${others.length ? others.map((x) => (x.skipped ? skippedFlow(x) : `### ${x.title}\n\n${x.proves}${x.id === "missed" ? missedTiming(x) : ""}\n\n${timelineTable(x.entries)}`)).join("\n\n") : PENDING("npm run paths -- --network testnet")}
+
+## 5. Latency
 
 How it is measured: [docs/LATENCY.md](docs/LATENCY.md). Raw rows, with all three transaction hashes per order, are in \`harness/results/\`.
 
 ${latencyTable(latency)}
 
-## 5. Fees that followed inventory
+## 6. Fees that followed inventory
 
 ${requotesSection()}
 
-## 6. Settings that bound risk
+## 7. Settings that bound risk
 
 ${settings ? `- Instant budget into each chain: **${settings.cap} USDC**, refilling at **${settings.refill} USDC/s**. Orders above what is left wait **${settings.finality} s** before payout.
 - Worst case if an origin deposit were reorganized away after an instant payout, over a 60 s window: ${settings.cap} + ${settings.refill} × 60 = **${(settings.cap + settings.refill * 60).toFixed(2)} USDC**.` : "_Read live from the hub after deploy._"}
 - Trust model, owner powers and known limits: [docs/SECURITY.md](docs/SECURITY.md).
 
-## 7. Reproduce
+## 8. Reproduce
 
 \`\`\`bash
 ./script/setup.sh && forge test           # ${TEST_COUNT} tests: e2e, unit, fuzz, invariants (also in CI)
@@ -267,7 +304,36 @@ cd harness && npm install
 npm run localnet                          # three local chains + relayer stand-in, no faucets
 npm run latency -- --network testnet --count 20 --amount 0.5
 \`\`\`
-${bot ? `\n## 8. Live traffic\n\n${botSection(bot, addr)}\n` : ""}`;
+${bot ? `\n## 9. Live traffic\n\n${botSection(bot, addr)}\n` : ""}`;
+}
+
+/** The first rescue, step by step, and how the guard watches. */
+function rescueSection(): string {
+  if (!firstRescue) return PENDING("a rescue on testnet (harness/results/rescue-testnet.json)");
+  const r = firstRescue;
+  const line = rescueResults?.loan ? `${(rescueResults.loan.triggerBps / 10_000).toFixed(2)}` : "its";
+  const target = rescueResults?.loan ? `${(rescueResults.loan.targetBps / 10_000).toFixed(2)}` : "its target";
+  const rows: [string, RescueStep | undefined][] = [
+    ["The event: a borrow on Morpho Blue puts the loan under its line", r.trigger],
+    ["One Lasna transaction: the guard's `react()` sees it and calls `ClearlineHub.release`, which requests the payout", r.release],
+    ["Callback: Base's pool pays RescueReceiver, which repays the loan in the same transaction", r.payout],
+    ["Lasna: the hub sees the payout and tells the guard", r.closed],
+    ["Callback: the released part settles into Unichain's pool from the reserve", r.settled],
+  ];
+  const guards = (rescueResults?.guards ?? [])
+    .map((g) => `- ${addrLink("lasna", g.guard)}: ${g.followed}. ${g.end ? `${g.end[0].toUpperCase()}${g.end.slice(1)}.` : "Current."}${g.measured ? ` ${g.measured}` : ""}`)
+    .join("\n");
+  return `A standing order holds USDC on one chain until a condition contract on Reactive Network releases it to another. Rescue is the first condition: \`RescueGuard\` keeps its own copy of a Morpho Blue market from its events and of Chainlink's ETH/USD, computes each protected loan's health the way Morpho does, and when a loan falls under its owner's line, releases what brings it back to the target. The release and the payout share one Reactive transaction.
+
+The first rescue on testnet: ${r.trigger.what}. **${r.seconds} s later** by Base block timestamps, the loan was repaid ${r.repaidUsdc} USDC from its owner's reserve on Unichain Sepolia and stood at ${target} (line ${line}).
+
+| step | chain | transaction |
+|---|---|---|
+${rows.filter(([, e]) => e).map(([label, e]) => `| ${label} | ${CHAIN_NAME[e!.chain]} | ${fullTx(e!.chain, e!.tx)} |`).join("\n")}
+
+How the guard watches, and what it costs: every update it hears is a reaction it pays for (0.0145 lREACT each, measured), and Base Sepolia's ETH/USD updated 195 times in 13.5 hours. So the guard follows every update only while some loan is within 10% of its line, looks at the price about every 18 minutes (Cron1000) within 25%, and about every 3 hours (Cron10000) further away. A borrow or a collateral withdrawal wakes it at once. The guards so far:
+
+${guards}`;
 }
 
 /** The four users of a route and what the loop's speed is worth to each. */
@@ -284,6 +350,8 @@ function whoSection(span: string | undefined): string {
     "| A liquidity provider | Deposits on either chain and earns the fee | The fee for draining a chain rises in the same reaction that sees it run low, so the pool is not emptied at a stale price |",
     `| A solver | Pays orders the pool holds back, from its own funds | ${solver}. On Across a solver waits ${acrossWait}. Money waiting to be repaid is money that cannot fill the next order |`,
     "| An app or wallet on a newer chain | Sends its users through one contract | A route needs liquidity and nothing else: no solver network to recruit, no relayer to run |",
+    `| A borrower on Morpho Blue | Opens a standing order on another chain naming Rescue | Repaid from that chain ${firstRescue ? `${firstRescue.seconds} s` : "seconds"} after the event that broke the loan's line, in the recorded rescue; liquidation at an 86% LLTV costs about 4.38% of the debt repaid |`,
+    "| A developer | Writes a condition contract on Reactive Network | Releases money held on one chain to another, paid in the same Reactive transaction the condition decides in |",
   ].join("\n");
 }
 
@@ -300,12 +368,28 @@ function trackSection(): string {
     ? ` LP withdrawals take the same path: one requested on ${CHAIN_NAME[requested.chain]} (${txLink(requested.chain, requested.tx)}) was approved by the hub and paid ${lpPaid.ts - requested.ts} s later (${txLink(lpPaid.chain, lpPaid.tx)}).`
     : " LP withdrawals take the same path.";
   const priced = fees.length
-    ? ` On testnet it requoted ${fees.length} times as liquidity left and returned, between ${Math.min(...fees)} and ${Math.max(...fees)} bps ([JUDGES.md, section 5](${repoUrl}/blob/main/JUDGES.md#5-fees-that-followed-inventory)).`
+    ? ` On testnet it requoted ${fees.length} times as liquidity left and returned, between ${Math.min(...fees)} and ${Math.max(...fees)} bps ([JUDGES.md, section 6](${repoUrl}/blob/main/JUDGES.md#6-fees-that-followed-inventory)).`
     : "";
   return `The track is for DeFi where reaction time matters, with every loop running from an event, through Reactive, to a callback. Its [announcement](${ANNOUNCEMENT}) names four kinds of entry. Clearline is two of them.
 
 - **"Withdrawal queues that settle the moment they can."** A payout the destination cannot cover waits in a first-in first-out queue and is paid by the transaction that brings liquidity back, whether that is an LP deposit or the settlement of an order going the other way.${queue}${lp}
 - **"Vaults that rebalance as conditions shift."** The two vaults are one pool, and the hub is the only contract that sees both. It reprices a route in the same reaction that sees its destination's inventory change: dearer into a chain that is running low, cheaper out of it.${priced} The vaults do not move funds between chains themselves; the fee is what brings flow back.`;
+}
+
+/** The first rescue's transactions, for the submission's proof section. */
+function rescueProofTable(): string {
+  const r = firstRescue!;
+  const rows: [string, RescueStep | undefined][] = [
+    ["Origin event: a Morpho \`Borrow\` breaks the loan's line", r.trigger],
+    ["Reactive transaction: the guard reacts and the hub releases, in one", r.release],
+    ["Callback: the loan is repaid", r.payout],
+    ["Callback: the reserve settles on Unichain", r.settled],
+  ];
+  return [
+    "| step | chain | transaction |",
+    "|---|---|---|",
+    ...rows.filter(([, e]) => e).map(([label, e]) => `| ${label} | ${CHAIN_NAME[e!.chain]} | ${fullTx(e!.chain, e!.tx)} |`),
+  ].join("\n");
 }
 
 /** The transactions the submission form asks for: one loop from origin event to callback, in full. */
@@ -398,6 +482,10 @@ A route is **two vaults and one reactive contract**. A user deposits on chain A.
 
 Launching a route needs only liquidity: no solver network, relayer or attester. \`script/deploy.sh\` deploys one from two token addresses.
 
+**Standing orders** turn the route into something other contracts can use. A standing order is USDC escrowed on one chain that names a condition contract on Reactive Network, the only contract that can release it. When the condition holds, it calls \`release\` on the hub from inside its own \`react()\`, and the destination pays in that same Reactive transaction, optionally calling the recipient with data.
+
+**Rescue** is the first condition: it protects a Morpho Blue loan on Base Sepolia with USDC its owner keeps on Unichain Sepolia. When the loan's health falls under the owner's line, the guard releases what brings it back to the target, and the receiver on Base repays the loan inside the payout. It is the track's stop-loss idea applied to a loan, across chains.
+
 ## Who uses it
 
 ${whoSection(span)}
@@ -439,6 +527,10 @@ One order, from the origin event to the callback and back:
 
 ${proofSection()}
 
+One rescue, from the event that broke a loan's line to its repayment on the other chain:
+
+${firstRescue ? rescueProofTable() : PENDING("a rescue on testnet")}
+
 ${contracts}
 
 ${otherFlows}${traffic}
@@ -451,7 +543,7 @@ ${otherFlows}${traffic}
 
 ## Limits
 
-Testnet only, unaudited. One token per route. The payout queue is strictly first-in first-out. The vaults do not move inventory between chains themselves: fees steer flow, and a route with only one-way demand ends with its liquidity on one chain. Each order costs the hub about 0.1 lREACT in reactions and callbacks, paid by the operator and not yet covered by the fee, so orders below 0.1 USDC are refused. The hub has to stay funded: Reactive Network delivers nothing to a contract in debt, and an order or LP deposit made while the hub is in that state waits in the origin vault until the hub is paid up and someone announces it again. Full list: [SECURITY.md](${repoUrl}/blob/main/docs/SECURITY.md#known-limitations).
+Testnet only, unaudited. One token per route. Rescue watches one Morpho market, up to 16 loans per guard and 50 USDC per rescue; between the guard's looks a price fall is only seen at the next one (see JUDGES.md, section 3), and the guard pays for its reactions from operator-funded lREACT. The payout queue is strictly first-in first-out. The vaults do not move inventory between chains themselves: fees steer flow, and a route with only one-way demand ends with its liquidity on one chain. Each order costs the hub about 0.1 lREACT in reactions and callbacks, paid by the operator and not yet covered by the fee, so orders below 0.1 USDC are refused. The hub has to stay funded: Reactive Network delivers nothing to a contract in debt, and an order or LP deposit made while the hub is in that state waits in the origin vault until the hub is paid up and someone announces it again. Full list: [SECURITY.md](${repoUrl}/blob/main/docs/SECURITY.md#known-limitations).
 `;
 }
 

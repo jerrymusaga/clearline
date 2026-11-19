@@ -69,3 +69,17 @@ export const Alert = (p: Props) => (
     <path d="M10 3l8 14H2L10 3zM10 8v4M10 14.5v.5" />
   </Icon>
 );
+
+/** Step a value down. */
+export const Minus = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5 10h10" />
+  </Icon>
+);
+
+/** Step a value up. */
+export const Plus = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5 10h10M10 5v10" />
+  </Icon>
+);

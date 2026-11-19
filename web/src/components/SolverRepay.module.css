@@ -102,3 +102,19 @@
     gap: 0;
   }
 }
+
+/* The note beside Clearline's 2 s, in paint: on a phone it wraps under its own short measure
+   instead of running off the course. */
+.scale {
+  color: var(--paint);
+}
+
+@media (max-width: 40rem) {
+  .scale {
+    display: inline-block;
+    max-width: 8.5rem;
+    white-space: normal;
+    font-size: 1.125rem;
+    line-height: 1.05;
+  }
+}

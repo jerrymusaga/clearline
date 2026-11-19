@@ -77,10 +77,65 @@ export const erc20Abi = parseAbi([
 ]);
 
 /** Reactive's system contract. */
-export const systemAbi = parseAbi(["function debt(address account) view returns (uint256)"]);
+export const systemAbi = parseAbi([
+  "function debt(address account) view returns (uint256)",
+  "function reserves(address account) view returns (uint256)",
+]);
 
 /** Hub stages, in the order of ClearlineHub.Stage. */
 export const STAGES = [
   "None", "Delayed", "Delivering", "Queued", "Expiring", "Settling", "Refunding", "Settled", "Refunded", "Stuck", "WrittenOff",
 ] as const;
 export type Stage = (typeof STAGES)[number];
+
+// ------------------------------------------------------------------ Rescue
+
+/** Morpho Blue: the market tuple is (loanToken, collateralToken, oracle, irm, lltv). */
+export const morphoAbi = parseAbi([
+  "function position(bytes32 id, address user) view returns (uint256 supplyShares, uint128 borrowShares, uint128 collateral)",
+  "function market(bytes32 id) view returns (uint128 totalSupplyAssets, uint128 totalSupplyShares, uint128 totalBorrowAssets, uint128 totalBorrowShares, uint128 lastUpdate, uint128 fee)",
+  "function supplyCollateral((address,address,address,address,uint256) marketParams, uint256 assets, address onBehalf, bytes data)",
+  "function borrow((address,address,address,address,uint256) marketParams, uint256 assets, uint256 shares, address onBehalf, address receiver) returns (uint256, uint256)",
+]);
+
+/** Morpho's oracle: collateral priced in the loan token, scaled by 1e36. */
+export const oracleAbi = parseAbi(["function price() view returns (uint256)"]);
+
+export const chainlinkAbi = parseAbi([
+  "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+]);
+
+export const wethAbi = parseAbi([
+  "function deposit() payable",
+  "function approve(address, uint256) returns (bool)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function balanceOf(address) view returns (uint256)",
+]);
+
+export const standingAbi = parseAbi([
+  "function openStanding(uint256 dstChainId, address recipient, uint256 amount, address condition, bytes conditionData, bytes payoutData) returns (bytes32)",
+  "function cancelStanding(bytes32 standingId)",
+  "function standingEscrows(bytes32) view returns (address owner, uint40 announcedAt, bool cancelRequested, uint128 held, uint128 refunded)",
+  "event StandingOpened(bytes32 indexed standingId, (uint256 originChainId, address originSpoke, uint256 dstChainId, uint256 nonce, address owner, address recipient, uint256 amount, uint16 feeBps, address condition, bytes conditionData, bytes payoutData) standing)",
+]);
+
+export const hubStandingAbi = parseAbi([
+  "function standing(bytes32 standingId) view returns (address owner, address condition, uint256 remaining, bool cancelled, uint64 armedAt, uint32 releases)",
+  "function finalityDelay() view returns (uint64)",
+]);
+
+export const guardAbi = parseAbi([
+  "function plans(address) view returns (bytes32 standingId, uint128 remaining, uint32 triggerBps, uint32 targetBps, uint16 feeBps, bool active, bool listed)",
+  "function rescues(address) view returns (bytes32 orderId, uint64 startedAt)",
+  "function answer() view returns (int256)",
+  "function watching() view returns (bool)",
+  "function restTopic() view returns (uint256)",
+  "function farSampleTopic() view returns (uint256)",
+  "function maxRescue() view returns (uint128)",
+  "event RescueStarted(address indexed borrower, bytes32 indexed orderId, uint256 amount, uint256 healthBps, uint256 debt)",
+]);
+
+/** RescueReceiver on the loan's chain: it repays the loan inside the payout's transaction. */
+export const receiverAbi = parseAbi([
+  "event RescueApplied(address indexed borrower, bytes32 indexed orderId, uint256 repaid, uint256 returned)",
+]);

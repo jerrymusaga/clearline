@@ -58,7 +58,7 @@ The name Clearline is fixed. The visual identity is Photo Finish (DESIGN.md). Wr
 
 - Deployed, source-verified (Sourcify) v4 contracts: addresses in `deployments/` (hub, vaults, resolvers, `rescue-lasna.json`, `rescue-84532.json`).
 - The first rescue on testnet, with every transaction: `harness/results/rescue-testnet.json` (a loan on Base repaid 1.617392 USDC from Unichain 2 s after the borrow that broke its line).
-- v3's 32 timed transfers (1 to 3 s, median 2 s) and seven recorded flows, archived in `harness/results/deployed-v3/`; v4's timed transfers are being recorded.
+- v4's 54 timed transfers (1 to 3 s after the origin block, median 2 s) and six recorded flows (paid at once, held for finality, filled by a solver, queued then paid, expired and refunded, liquidity in and out) in `harness/results/`. v3's 32 timed transfers and seven flows, including a missed order announced again, are archived in `harness/results/deployed-v3/`.
 - Published comparison figures with sources: Circle publishes about 8 s to attest a CCTP Fast Transfer from Base or Unichain; an Across solver is repaid 30 to 61 minutes after a fill, read from Across's HubPool on mainnet (`harness/src/across.ts`).
 - There are no users, testimonials, audits, press or mainnet deployment, and none may be implied. The only traffic so far is our own test traffic.
 

@@ -1,0 +1,451 @@
+/* Rescue: a blue band carries the headline, our loan read live and the step track; white
+   sheets carry the plan in 3 px ink units, its preview in a ruled box, and the rescues. */
+
+.band {
+  padding-bottom: 0;
+}
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem);
+  gap: 1.75rem clamp(2rem, 5vw, 4.5rem);
+  align-items: start;
+}
+
+.head h1 {
+  max-width: 15ch;
+}
+
+/* ------------------------------------------------------------------ our loan, live */
+
+.ours {
+  border: 3px solid var(--paint);
+  padding: 1rem 1.25rem 1.125rem;
+}
+
+.oursHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2rem;
+  font-size: 1.375rem;
+}
+
+/* A rescue that landed while the page was open: a paint plate, held until it is seen. */
+.tag {
+  border: 0;
+  background: var(--paint);
+  color: var(--track);
+  padding: 0.3rem 0.625rem 0.25rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+  animation: lit 420ms steps(2, jump-none) 1;
+}
+
+.health {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  margin-top: 0.625rem;
+}
+
+.health span {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: clamp(4.25rem, 7vw, 5.75rem);
+  line-height: 0.82;
+}
+
+.health small {
+  font-weight: 700;
+}
+
+.oursFacts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+  padding-top: 0.875rem;
+  border-top: 2px solid rgb(255 255 255 / 0.5);
+  font-size: var(--step--1);
+}
+
+.oursFacts dt {
+  font-weight: 700;
+}
+
+.oursFacts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 500;
+}
+
+.oursFacts a {
+  font-weight: 700;
+}
+
+/* Measured seconds on the track: timing yellow in the track voice. */
+.timeTrack {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.625rem;
+  line-height: 0.9;
+  color: var(--time);
+}
+
+/* The guard's lamp: filled while it follows every price, half while it rests, hollow when it cannot act. */
+.lamp {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--paint);
+  background: var(--paint);
+}
+
+.lamp[data-status="low"] {
+  background: linear-gradient(to top, var(--paint) 50%, transparent 50%);
+}
+
+.lamp[data-status="closed"] {
+  background: transparent;
+}
+
+/* ------------------------------------------------------------------ the step track */
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: clamp(1.75rem, 4vh, 2.5rem);
+  border-top: var(--line) solid var(--paint);
+  list-style: none;
+  padding: 0;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 0 1rem;
+  font-size: 1.375rem;
+}
+
+.steps li + li {
+  padding-left: 1rem;
+  border-left: 2px solid rgb(255 255 255 / 0.5);
+}
+
+.plate {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.375rem;
+  height: 2.375rem;
+  border: 3px solid var(--paint);
+  font-family: var(--font-stencil);
+  font-weight: 800;
+  font-size: 1.5rem;
+  padding-top: 0.125rem;
+}
+
+.steps li[data-done] .plate {
+  background: var(--paint);
+  color: var(--track);
+}
+
+/* The next step to take is underlined in paint, like the current page in the header. */
+.steps li[aria-current="step"] > span:nth-child(2) {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.3em;
+}
+
+/* ------------------------------------------------------------------ the plan */
+
+.units {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.unit {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  border: 3px solid var(--ink);
+  padding: 0.75rem 0.875rem 0.875rem;
+}
+
+.join {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  color: var(--ink);
+}
+
+.value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+}
+
+.value input {
+  width: auto;
+  min-width: 2ch;
+  max-width: 100%;
+  border: 0;
+  border-bottom: 3px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  padding: 0;
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 2.75rem;
+  line-height: 1;
+}
+
+.value input:focus {
+  outline: none;
+  border-bottom-color: var(--track);
+}
+
+.value input:disabled {
+  color: var(--ink-soft);
+}
+
+.value span {
+  font-weight: 700;
+}
+
+.fixed {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 2.75rem;
+  line-height: 1;
+}
+
+.fixed small {
+  font-family: var(--font-reading);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.caption {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.nudge {
+  display: flex;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+
+.nudge button {
+  display: grid;
+  place-items: center;
+  width: 2.625rem;
+  height: 2.25rem;
+  border: 3px solid var(--ink);
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: background-color var(--quick), color var(--quick);
+}
+
+.nudge button:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paint);
+}
+
+.nudge button:disabled {
+  border-color: var(--rule);
+  color: var(--ink-soft);
+}
+
+.sentence {
+  margin-top: 1.25rem;
+  max-width: 60ch;
+  font-size: var(--step-1);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.sentence + p {
+  margin-top: 0.75rem;
+}
+
+.loan {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  max-width: 62ch;
+}
+
+/* ------------------------------------------------------------------ the preview */
+
+.preview {
+  display: grid;
+  gap: 0.875rem;
+  border: 3px solid var(--ink);
+  padding: 1.25rem 1.375rem 1.375rem;
+}
+
+.preview h3 {
+  font-size: 1.5rem;
+}
+
+.price {
+  margin-top: -0.625rem;
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.readout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  border-top: 3px solid var(--ink);
+}
+
+.readout dt,
+.readout dd {
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.readout dt {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.readout dd {
+  padding-left: 1rem;
+  text-align: right;
+  font-weight: 700;
+}
+
+.readout .big {
+  font-family: var(--font-track);
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.readout .full {
+  grid-column: 1 / -1;
+  padding-left: 0;
+  text-align: left;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+/* Measured seconds on a sheet: an ink time mark on a yellow plate, where yellow text would vanish. */
+.time {
+  display: inline-block;
+  margin-right: 0.375rem;
+  background: var(--time);
+  color: var(--ink);
+  padding: 0.2rem 0.45rem 0.05rem;
+  font-family: var(--font-track);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.after {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  font-weight: 500;
+}
+
+.connect,
+.state {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+}
+
+.status {
+  border: 3px solid var(--ink);
+  padding: 0.625rem 0.875rem;
+  font-weight: 700;
+}
+
+.status[data-kind="warn"] {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.status[data-kind="live"] {
+  border-color: var(--track);
+  color: var(--track);
+}
+
+/* ------------------------------------------------------------------ rescues */
+
+.secs {
+  font-family: var(--font-track);
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+/* A rescue that landed while the page was open: one stepped flash, then tinted until seen. */
+.lit td {
+  background: var(--track-pale);
+  animation: lit 420ms steps(2, jump-none) 1;
+}
+
+@keyframes lit {
+  from {
+    background: var(--time);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tag,
+  .lit td {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------ narrow */
+
+@media (max-width: 60rem) {
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .steps li:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .steps li:nth-child(n + 3) {
+    border-top: 2px solid rgb(255 255 255 / 0.5);
+  }
+
+  .units {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .join {
+    rotate: 90deg;
+  }
+}

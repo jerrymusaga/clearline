@@ -14,8 +14,9 @@ export const FLOW_TEXT: Record<string, { name: string; shows: string }> = {
 
 export const FLOW_ORDER = ["instant", "delayed", "solver", "drained", "expired", "missed", "lp"];
 
-/** Seconds from a flow's first step to its last. */
-export const flowSeconds = (f: Flow): number => Math.max(...f.steps.map((s) => s.t));
+/** Seconds from a flow's first transaction on Base or Unichain to its last. Lasna's steps are not
+ *  timed: its clock runs up to a second apart from the L2s'. */
+export const flowSeconds = (f: Flow): number => Math.max(0, ...f.steps.filter((s) => s.chain !== "lasna").map((s) => s.t));
 
 /** Short link labels for a step, from the recorder's longer descriptions. */
 export function stepLabel(label: string): string {

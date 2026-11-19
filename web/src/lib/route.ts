@@ -62,7 +62,7 @@ async function readHub() {
   const hub = <T,>(functionName: string, args: readonly unknown[] = []) =>
     lasnaClient.readContract({ address: HUB, abi: hubAbi, functionName, args } as never) as Promise<T>;
   const id = (key: LegKey) => BigInt(LEGS[key].chain.id);
-  const [finalityDelay, budgetBase, budgetUni, haltedBase, haltedUni, freeBase, freeUni, totalAssets, totalShares, balance, debt] =
+  const [finalityDelay, budgetBase, budgetUni, haltedBase, haltedUni, freeBase, freeUni, totalAssets, totalShares, balance, debt, reserves] =
     await Promise.all([
       hub<bigint>("finalityDelay"),
       hub<bigint>("budgetLevel", [id("base")]),
@@ -75,6 +75,8 @@ async function readHub() {
       hub<bigint>("totalShares"),
       lasnaClient.getBalance({ address: HUB }),
       lasnaClient.readContract({ address: SYSTEM, abi: systemAbi, functionName: "debt", args: [HUB] }).catch(() => 0n),
+      // Prepaid on Reactive's system contract, which charges these before the hub's own balance.
+      lasnaClient.readContract({ address: SYSTEM, abi: systemAbi, functionName: "reserves", args: [HUB] }).catch(() => 0n),
     ]);
   return {
     finalityDelay: Number(finalityDelay),
@@ -85,6 +87,7 @@ async function readHub() {
     totalShares,
     balance,
     debt,
+    reserves,
   };
 }
 
@@ -107,7 +110,7 @@ export async function readRouteState(): Promise<RouteState> {
     };
   };
 
-  const funded = Number(hub.balance / COST_PER_TRANSFER);
+  const funded = Number((hub.balance + hub.reserves) / COST_PER_TRANSFER);
   let status: RouteState["status"] = "open";
   let reason = "The hub is funded and reacting.";
   if (hub.debt > 0n) {

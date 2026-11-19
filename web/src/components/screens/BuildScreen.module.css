@@ -1,0 +1,93 @@
+/* Build: a Read surface. One column at a reading measure, the real signatures in the code face,
+   white sheets in ink like every working screen. */
+
+/* The column is wide enough for the signatures; prose inside it keeps a reading measure. */
+.read {
+  max-width: 64rem;
+  margin-inline: 0;
+}
+
+.limits {
+  border-top: 3px solid var(--ink);
+  max-width: 48rem;
+}
+
+.read > p {
+  max-width: 70ch;
+  margin-top: 0.75rem;
+}
+
+.read > p a {
+  color: var(--track);
+  font-weight: 700;
+}
+
+.how {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.75rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+/* Each step opens with an ink plate: the order of these four is the order they happen in. */
+.how li {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  counter-increment: step;
+}
+
+.how li::before {
+  content: counter(step);
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--ink);
+  color: var(--paint);
+  font-family: var(--font-stencil);
+  font-weight: 800;
+  font-size: 1.5rem;
+  padding-top: 0.125rem;
+}
+
+.how h3 {
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.how p {
+  max-width: 68ch;
+}
+
+.sub {
+  margin-top: 2.25rem;
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.sub + p {
+  margin-top: 0.5rem;
+  max-width: 70ch;
+}
+
+.code {
+  margin-top: 0.875rem;
+  max-width: 100%;
+  overflow-x: auto;
+  border-top: 3px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+  background: var(--track-pale);
+  padding: 1rem 1.125rem;
+  font-family: var(--font-code);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  tab-size: 4;
+}
+
+.code + .sub {
+  margin-top: 2.25rem;
+}

@@ -1,4 +1,5 @@
 import { HUB, LEGS, REPO, addressUrl } from "@/lib/config";
+import { rescue } from "@/lib/recorded";
 import styles from "./Footer.module.css";
 
 const CONTRACTS = [
@@ -7,6 +8,8 @@ const CONTRACTS = [
   { role: "Vault", chain: LEGS.uni.name, key: "uni" as const, address: LEGS.uni.spoke },
   { role: "Resolver (ERC-7683)", chain: LEGS.base.name, key: "base" as const, address: LEGS.base.resolver },
   { role: "Resolver (ERC-7683)", chain: LEGS.uni.name, key: "uni" as const, address: LEGS.uni.resolver },
+  { role: "Rescue guard", chain: "Reactive Lasna", key: "lasna" as const, address: rescue?.guard },
+  { role: "Rescue receiver", chain: LEGS.base.name, key: "base" as const, address: rescue?.receiver },
 ].filter((c) => c.address);
 
 export function Footer() {

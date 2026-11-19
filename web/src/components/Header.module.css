@@ -81,15 +81,22 @@
   color: var(--track);
 }
 
+/* On a phone: the wordmark and the route lamp share the first row, the four links the second. */
 @media (max-width: 44rem) {
   .bar {
     flex-wrap: wrap;
-    row-gap: 0.5rem;
+    row-gap: 0.375rem;
   }
 
   .side {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .nav {
     order: 3;
     width: 100%;
+    margin-left: 0;
     justify-content: space-between;
   }
 }

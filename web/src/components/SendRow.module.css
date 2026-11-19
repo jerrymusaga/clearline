@@ -4,9 +4,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 0.875rem;
+  gap: 0.625rem 0.875rem;
   width: 100%;
-  padding-block: 1rem;
+  padding-block: 0.5rem;
 }
 
 .box {
@@ -55,15 +55,20 @@
   color: var(--track);
 }
 
+/* The controls keep one line (amount, direction, swap, the lane's other action, Send) and what the
+   visitor will receive reads beneath them; on a phone it returns between the fields and Send. */
 .outcome {
-  flex: 1 1 13rem;
+  order: 1;
+  flex: 1 1 100%;
   min-width: 0;
   font-weight: 700;
   line-height: 1.3;
 }
 
+/* The detail follows the sentence on its line; a phone wraps it under. */
 .outcome small {
-  display: block;
+  display: inline;
+  margin-left: 0.5rem;
   font-size: var(--step--1);
   font-weight: 600;
 }
@@ -107,6 +112,7 @@
 }
 
 .problem {
+  order: 2;
   flex-basis: 100%;
   display: flex;
   gap: 0.75rem;
@@ -194,6 +200,10 @@
 
   .swap {
     flex: 0 0 3.5rem;
+  }
+
+  .outcome {
+    order: 0;
   }
 
   .amount input {

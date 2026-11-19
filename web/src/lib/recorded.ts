@@ -23,8 +23,8 @@ export type Flow = { id: string; title: string; orderId?: string; amount?: numbe
 
 export const timed = data.timed as TimedTransfer[];
 export const flows = data.flows as Flow[];
-export const stats = data.stats as { count: number; fastest: number; median: number; slowest: number; date: string };
-export const requotes = data.requotes as { count: number; minBps: number; maxBps: number };
+export const stats = data.stats as unknown as { count: number; fastest: number; median: number; slowest: number; date: string };
+export const requotes = data.requotes as unknown as { count: number; minBps: number; maxBps: number };
 
 /** Across's solver repayment, measured on Ethereum mainnet (harness/src/across.ts). */
 export const across = data.across as {
@@ -35,6 +35,34 @@ export const across = data.across as {
   intervalSeconds: number;
   repaidAfterSeconds: { earliest: number; latest: number };
 } | null;
+
+/** One recorded rescue: the event that put the loan under its line, the guard's reaction and
+ *  Clearline's release (one Lasna transaction), and the payout that repaid the loan. */
+export type RecordedRescue = {
+  seconds: number;
+  repaid: number;
+  trigger: { tx: string; what: string };
+  release: string;
+  payout: string;
+  settled: string | null;
+  /** Health before the event, after it, and once repaid; null when not recorded. */
+  health: { before: number; after: number; restored: number } | null;
+};
+
+export type RescueData = {
+  guard: `0x${string}`;
+  receiver: `0x${string}`;
+  morpho: `0x${string}`;
+  marketId: `0x${string}`;
+  market: { loanToken: `0x${string}`; collateralToken: `0x${string}`; oracle: `0x${string}`; irm: `0x${string}`; lltv: string };
+  feed: `0x${string}`;
+  aggregator: `0x${string}`;
+  demo: { borrower: `0x${string}`; standingId: `0x${string}`; reserve: number; triggerBps: number; targetBps: number } | null;
+  rescues: RecordedRescue[];
+};
+
+/** Rescue's contracts, our demo plan and every recorded rescue; null before Rescue is deployed. */
+export const rescue = ((data as { rescue?: unknown }).rescue ?? null) as RescueData | null;
 
 export const flow = (id: string): Flow | undefined => flows.find((f) => f.id === id);
 

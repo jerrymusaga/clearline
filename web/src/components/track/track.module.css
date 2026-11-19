@@ -327,9 +327,10 @@
   gap: 2px;
 }
 
+/* Each square is at most 0.375rem, and smaller when the tallest column would not fit the lane. */
 .stack i {
   width: 1rem;
-  height: 0.375rem;
+  height: min(0.375rem, calc((var(--lane) - 5.25rem) / var(--stack-max, 1) - 2px));
   background: var(--paint);
 }
 

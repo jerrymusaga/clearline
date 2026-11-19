@@ -66,13 +66,23 @@ const pathsFile = optional(resolve(results, `paths-${network}.json`));
 const flows = (pathsFile?.hub === hub ? pathsFile.paths : [])
   .filter((p) => p.entries?.length)
   .map((p) => {
-    const t0 = Math.min(...p.entries.map((e) => e.ts));
+    // Seconds count from the first transaction on Base or Unichain. Lasna's clock runs up to a
+    // second apart from theirs (a reaction can carry an earlier timestamp than the event it
+    // reacted to), so its steps are ordered a second later, an L2 event first on a tie: each step
+    // then follows what caused it. The app shows no seconds for Lasna steps.
+    const l2 = p.entries.filter((e) => e.chain !== "lasna");
+    const t0 = Math.min(...(l2.length ? l2 : p.entries).map((e) => e.ts));
+    const key = (e) => e.ts + (e.chain === "lasna" ? 1 : 0);
+    const ordered = p.entries
+      .map((e, i) => ({ e, i }))
+      .sort((a, b) => key(a.e) - key(b.e) || Number(a.e.chain === "lasna") - Number(b.e.chain === "lasna") || a.i - b.i)
+      .map(({ e }) => e);
     return {
       id: p.id,
       title: p.title,
       orderId: p.orderId,
       amount: p.amount,
-      steps: p.entries.map((e) => ({ chain: e.chain, label: e.label, tx: e.tx, t: e.ts - t0 })),
+      steps: ordered.map((e) => ({ chain: e.chain, label: e.label, tx: e.tx, t: Math.max(0, e.ts - t0) })),
     };
   });
 
@@ -93,6 +103,50 @@ const requotesFile = optional(resolve(results, `requotes-${network}.json`));
 const fees = (requotesFile?.hub === hub ? requotesFile.requotes : []).map((r) => r.feeBps);
 const requotes = { count: fees.length, minBps: fees.length ? Math.min(...fees) : null, maxBps: fees.length ? Math.max(...fees) : null };
 
+// Rescue: its contracts (deployments/rescue-*.json), our demo plan and every recorded rescue
+// (harness/results/rescue-<network>.json). LLTV stays a string: it does not fit a JS number exactly.
+const rescueLasna = optional(resolve(root, "deployments", `${prefix}rescue-lasna.json`));
+const rescueBase = optional(resolve(root, "deployments", `${prefix}rescue-84532.json`));
+const rescueFile = optional(resolve(results, `rescue-${network}.json`));
+const rescue =
+  rescueLasna && rescueBase
+    ? {
+        guard: rescueLasna.guard,
+        receiver: rescueBase.receiver,
+        morpho: rescueBase.morpho,
+        marketId: rescueBase.marketId,
+        market: {
+          loanToken: leg(84532).usdc,
+          collateralToken: rescueBase.weth,
+          oracle: rescueBase.oracle,
+          irm: rescueBase.irm,
+          lltv: BigInt(rescueBase.lltv).toString(),
+        },
+        feed: rescueBase.feed,
+        aggregator: rescueBase.aggregator,
+        demo: rescueFile
+          ? {
+              borrower: rescueFile.loan.borrower,
+              standingId: rescueFile.reserve.standingId,
+              reserve: Number(rescueFile.reserve.amount),
+              triggerBps: rescueFile.loan.triggerBps,
+              targetBps: rescueFile.loan.targetBps,
+            }
+          : null,
+        rescues: (rescueFile?.rescues ?? []).map((r) => ({
+          seconds: r.seconds,
+          repaid: Number(r.repaidUsdc),
+          trigger: { tx: r.trigger.tx, what: r.trigger.what },
+          release: r.release.tx,
+          payout: r.payout.tx,
+          settled: r.settled?.tx ?? null,
+          // The loan's health just before the event, just after it, and once repaid, read from
+          // Morpho and its oracle at those blocks.
+          health: r.healthBefore !== undefined ? { before: r.healthBefore, after: r.healthAfter, restored: r.healthRestored } : null,
+        })),
+      }
+    : null;
+
 // No generation time: the file must come out identical from the same evidence, so CI can check it is current.
 const out = {
   network,
@@ -102,6 +156,7 @@ const out = {
   flows,
   requotes,
   across,
+  rescue,
 };
 
 if (local) {

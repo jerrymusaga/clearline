@@ -1,7 +1,7 @@
 .sheet {
   background: var(--sheet);
   color: var(--ink);
-  padding-block: clamp(1.5rem, 3.4vh, 2.5rem) clamp(2.5rem, 6vh, 4.5rem);
+  padding-block: clamp(1rem, 2vh, 2.5rem) clamp(2.5rem, 6vh, 4.5rem);
 }
 
 .head {
@@ -64,6 +64,24 @@
   line-height: 1;
 }
 
+/* How a transfer read live was paid, when it was not at once: in the reading voice, under its time. */
+.how {
+  display: block;
+  margin-top: 0.25rem;
+  font-family: var(--font-reading);
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* Where the rows below come from, in body size: read live from the chains, or the timed run. */
+.lead {
+  max-width: 78ch;
+  padding-bottom: 1rem;
+  font-weight: 500;
+}
+
 .table a {
   color: var(--track);
   font-weight: 600;
@@ -108,6 +126,11 @@
 
   .table .time {
     flex: 0 0 2.75rem;
+  }
+
+  /* On a phone the route line says how a transfer was paid, so every row keeps one layout. */
+  .how {
+    display: none;
   }
 
   .table td.route {

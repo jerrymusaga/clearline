@@ -11,8 +11,9 @@ import { Alert, ArrowRight, External, Swap } from "./Icons";
 import styles from "./SendRow.module.css";
 import track from "./track/track.module.css";
 
-/** The send form as one row in a lane. While a transfer is in flight, the lane shows that instead. */
-export function SendRow({ id }: { id: string }) {
+/** The send form as one row in a lane. While a transfer is in flight, the lane shows that instead.
+ *  `aside` sits beside Send, at its height: the other action the lane offers. */
+export function SendRow({ id, aside }: { id: string; aside?: React.ReactNode }) {
   const form = useSendForm();
   const { session } = form;
 
@@ -53,6 +54,7 @@ export function SendRow({ id }: { id: string }) {
         {form.quote && !form.quote.blocked && form.feeBps !== undefined ? ` after a ${bpsPercent(form.feeBps)} fee.` : null}
         {form.detail ? <small>{form.detail}</small> : null}
       </p>
+      {aside}
       <button type="submit" className={styles.send} disabled={!form.canSend} data-busy={form.busy}>
         {form.button}
       </button>

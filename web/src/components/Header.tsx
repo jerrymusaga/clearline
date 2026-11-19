@@ -9,8 +9,9 @@ import styles from "./Header.module.css";
 
 const LINKS = [
   { href: "/send", label: "Send" },
-  { href: "/results", label: "Results" },
-  { href: "/pool", label: "Pool" },
+  { href: "/rescue", label: "Rescue" },
+  { href: "/results", label: "Proof" },
+  { href: "/build", label: "Build" },
 ];
 
 const STATUS_TEXT = { open: "Route open", low: "Route open, hub funds low", closed: "Route paused", loading: "Reading the route" };

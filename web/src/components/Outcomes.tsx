@@ -8,6 +8,8 @@ export function Outcomes() {
   const shown = FLOW_ORDER.filter((id) => id !== "instant" && id !== "lp")
     .map((id) => flows.find((f) => f.id === id))
     .filter((f) => f !== undefined);
+  // Nothing recorded on this deployment yet: leave the section out rather than show an empty sheet.
+  if (shown.length === 0) return null;
 
   return (
     <>

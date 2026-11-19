@@ -1,0 +1,41 @@
+{
+  "hub": "0x92dB46167E544B2ae10e3666F0ec459070430aC7",
+  "requotes": [
+    {
+      "tx": "0x21e2c13be90a33f4428982f16964222f91781b9aae8c2fc548efbfd084ec9fd2",
+      "block": 8687394,
+      "ts": 1795042548,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 1,
+      "dstRatio": 19908
+    },
+    {
+      "tx": "0x21e2c13be90a33f4428982f16964222f91781b9aae8c2fc548efbfd084ec9fd2",
+      "block": 8687394,
+      "ts": 1795042548,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 40,
+      "dstRatio": 91
+    },
+    {
+      "tx": "0xde723e133214e553096cff23c5ada5dfe7063e4c270c0dea458549b7ad55536e",
+      "block": 8687475,
+      "ts": 1795042634,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 5,
+      "dstRatio": 9694
+    },
+    {
+      "tx": "0xde723e133214e553096cff23c5ada5dfe7063e4c270c0dea458549b7ad55536e",
+      "block": 8687475,
+      "ts": 1795042634,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 5,
+      "dstRatio": 10305
+    }
+  ]
+}
