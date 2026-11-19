@@ -260,7 +260,7 @@ function judgesMd(settings: Awaited<ReturnType<typeof hubSettings>>): string {
 ${network === "local" ? "\n> **Local devnet preview.** These are not testnet transactions.\n" : ""}
 **What Clearline is:** USDC between Base Sepolia and Unichain Sepolia with nothing off-chain in between. A reactive contract on Reactive Network watches both chains and pays from pooled liquidity on the destination in the next Reactive block. Track: **Every Second Counts**.
 
-**Try it live:** [${appUrl.replace("https://", "")}](${appUrl}). Send from your own wallet (test USDC from [Circle's faucet](https://faucet.circle.com)), or open [Results](${appUrl}/results#verify) and press the button that checks every timed transfer against the three chains from your browser.
+**Try it live:** [${appUrl.replace("https://", "")}](${appUrl}). Send from your own wallet (test USDC from [Circle's faucet](https://faucet.circle.com)), protect a loan on [Rescue](${appUrl}/rescue), or open [Proof](${appUrl}/results#verify): the latest transfers are read live from the chains there, and a button checks every timed transfer against the three chains from your browser.
 
 ## 1. The contracts
 
