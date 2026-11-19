@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-17T00:00:00Z",
+  "generatedAt": "2026-11-19T00:00:00Z",
   "title": "Design System: Clearline",
   "extensions": {
     "colorMeta": {
@@ -126,15 +126,19 @@
       },
       "track-voice": {
         "displayName": "Track voice",
-        "purpose": "Lane names, sheet titles, Send label, table times; uppercase."
+        "purpose": "Lane names, sheet titles, Send and Protect labels, heat buttons, table times; uppercase."
       },
       "plate": {
         "displayName": "Plate",
-        "purpose": "Stencilled lane numerals only."
+        "purpose": "Stencilled numerals on lane plates, step-track plates and ink plates only."
       },
       "code": {
         "displayName": "Code",
         "purpose": "Addresses and transaction hashes."
+      },
+      "plan-value": {
+        "displayName": "Plan value",
+        "purpose": "The number inside a plan unit on Rescue, typed or stepped."
       }
     },
     "shadows": [],
@@ -142,17 +146,17 @@
       {
         "name": "quick",
         "value": "160ms cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Background and colour changes on controls and nav underline."
+        "purpose": "Background and colour changes on controls and the nav underline."
       },
       {
         "name": "bar-growth",
         "value": "linear, 1 s of course per 1 s of wall time",
-        "purpose": "Bars and the clock are driven by elapsed time, not eased."
+        "purpose": "Bars, paths and the clock follow elapsed time, not easing."
       },
       {
         "name": "land",
         "value": "420ms steps(2, jump-none) 1",
-        "purpose": "The finish line flashes wide once when a transfer lands."
+        "purpose": "One stepped flash when a transfer lands (finish line) or a rescue lands (its row and the new-rescue tag flash yellow once)."
       }
     ],
     "breakpoints": [
@@ -179,7 +183,7 @@
       "name": "Send Button (track)",
       "kind": "button",
       "refersTo": "button-send",
-      "description": "The one action on the track. Yellow because Send is the only action allowed to carry timing yellow.",
+      "description": "The main action on the track. Yellow because only Send and Protect, the two main actions, may carry timing yellow. Protect on the track uses the same button at 1.5rem.",
       "html": "<button class=\"ds-send\">Send</button>",
       "css": ".ds-send { height: 3.5rem; min-width: 8.5rem; padding: 0.3rem 1.75rem 0; border: 3px solid #ffd21f; border-radius: 0; background: #ffd21f; color: #0b1220; font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 1.875rem; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), border-color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-send:hover { background: #ffffff; border-color: #ffffff; } .ds-send:active { translate: 0 2px; } .ds-send:focus-visible { outline: 3px solid #ffd21f; outline-offset: 3px; } .ds-send:disabled { background: transparent; border-color: #ffffff; color: #ffffff; cursor: not-allowed; }"
     },
@@ -187,7 +191,7 @@
       "name": "Send Button (sheet)",
       "kind": "button",
       "refersTo": "button-send-sheet",
-      "description": "Full-width Send on the Send screen's white sheet.",
+      "description": "Full-width Send or Protect on a white sheet: yellow with an ink border, inverting to ink on hover.",
       "html": "<button class=\"ds-send-sheet\">Send</button>",
       "css": ".ds-send-sheet { height: 3.75rem; width: 100%; border: 3px solid #0b1220; border-radius: 0; background: #ffd21f; color: #0b1220; font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 2rem; letter-spacing: 0.05em; text-transform: uppercase; padding-top: 0.25rem; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-send-sheet:hover { background: #0b1220; color: #ffd21f; } .ds-send-sheet:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; }"
     },
@@ -195,7 +199,7 @@
       "name": "Secondary Button (sheet)",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Every other action on a white sheet.",
+      "description": "Every other action on a white sheet, such as Connect, Cancel and Open a test loan.",
       "html": "<button class=\"ds-secondary\">Withdraw all</button>",
       "css": ".ds-secondary { border: 3px solid #0b1220; border-radius: 0; background: #ffffff; color: #0b1220; padding: 0.625rem 1.125rem; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; font-weight: 700; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-secondary:hover { background: #0b1220; color: #ffffff; } .ds-secondary:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; }"
     },
@@ -203,7 +207,7 @@
       "name": "Outline Button (track)",
       "kind": "button",
       "refersTo": "button-track-outline",
-      "description": "Non-Send actions on the blue track, such as swap and Send another.",
+      "description": "Other actions on the blue track, such as swap, Send another and Protect a loan.",
       "html": "<div style=\"background:#1769c2;padding:1rem\"><button class=\"ds-outline\">Send another</button></div>",
       "css": ".ds-outline { border: 3px solid #ffffff; border-radius: 0; background: transparent; color: #ffffff; padding: 0.5rem 1rem; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; font-weight: 700; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-outline:hover { background: #ffffff; color: #1769c2; } .ds-outline:focus-visible { outline: 3px solid #ffd21f; outline-offset: 3px; }"
     },
@@ -218,8 +222,8 @@
     {
       "name": "Navigation",
       "kind": "nav",
-      "description": "Wordmark, three links and the route lamp on the track, closed by a 4 px paint rule.",
-      "html": "<header class=\"ds-nav\"><a class=\"ds-mark\" href=\"#\">Clearline</a><nav><a href=\"#\">Send</a><a href=\"#\">Results</a><a href=\"#\">Pool</a></nav><span class=\"ds-status\"><i class=\"ds-lamp\"></i>Route open</span></header>",
+      "description": "Wordmark, four links (Send, Rescue, Proof, Build) with the current page underlined in white, the route lamp and the wallet control, closed by a 4 px white rule.",
+      "html": "<header class=\"ds-nav\"><a class=\"ds-mark\" href=\"#\">Clearline</a><nav><a href=\"#\" aria-current=\"page\">Send</a><a href=\"#\">Rescue</a><a href=\"#\">Proof</a><a href=\"#\">Build</a></nav><span class=\"ds-status\"><i class=\"ds-lamp\"></i>Route open</span></header>",
       "css": ".ds-nav { display: flex; align-items: center; gap: 2rem; padding: 0.875rem 1.5rem; background: #1769c2; color: #ffffff; border-bottom: 4px solid #ffffff; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; } .ds-mark { font-family: 'Big Shoulders', 'DIN Condensed', sans-serif; font-weight: 800; font-size: 1.875rem; letter-spacing: 0.04em; text-transform: uppercase; color: inherit; text-decoration: none; } .ds-nav nav { display: flex; gap: 2rem; margin-left: auto; font-weight: 600; } .ds-nav nav a { color: inherit; text-decoration: none; padding-block: 0.375rem; border-bottom: 3px solid transparent; transition: border-color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-nav nav a:hover { border-bottom-color: #ffffff; } .ds-nav a:focus-visible { outline: 3px solid #ffd21f; outline-offset: 3px; } .ds-status { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; } .ds-lamp { width: 0.75rem; height: 0.75rem; border: 2px solid #ffffff; background: #ffffff; }"
     },
     {
@@ -236,39 +240,83 @@
       "description": "White sheet in ink: 3 px ink head rule, 1 px row rules, times in the track voice, hashes as blue links.",
       "html": "<div class=\"ds-sheet\"><table class=\"ds-table\"><thead><tr><th>Time</th><th>From</th><th>USDC</th><th>Paid</th></tr></thead><tbody><tr><td class=\"ds-time\">2 s</td><td>Base Sepolia</td><td>0.50</td><td><a href=\"#\">0x6798…c389</a></td></tr><tr><td class=\"ds-time\">1 s</td><td>Unichain Sepolia</td><td>0.50</td><td><a href=\"#\">0x3589…c838</a></td></tr></tbody></table></div>",
       "css": ".ds-sheet { background: #ffffff; color: #0b1220; padding: 1.5rem; font-family: 'Parkinsans', 'Avenir Next', sans-serif; font-variant-numeric: tabular-nums; } .ds-table { width: 100%; border-collapse: collapse; } .ds-table th { text-align: left; font-size: 0.875rem; font-weight: 700; padding: 0 1rem 0.5rem 0; border-bottom: 3px solid #0b1220; } .ds-table td { padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid #c6d6ea; vertical-align: baseline; } .ds-table tbody tr:hover td { background: #e9f1fb; } .ds-time { font-family: 'Big Shoulders', 'DIN Condensed', sans-serif; font-weight: 800; font-size: 1.75rem; line-height: 1; } .ds-table a { color: #1769c2; font-weight: 600; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.92em; } .ds-table a:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; }"
+    },
+    {
+      "name": "Protect a Loan (track outline)",
+      "kind": "button",
+      "refersTo": "button-track-outline",
+      "description": "The other way in from the home lane: an outlined control beside Send, at Send's 3.5rem height.",
+      "html": "<div class=\"ds-row\"><button class=\"ds-send\">Send</button><a class=\"ds-protect\" href=\"#\">Protect a loan</a></div>",
+      "css": ".ds-row { display: flex; gap: 0.875rem; align-items: center; padding: 1rem; background: #1769c2; } .ds-send { height: 3.5rem; padding: 0.3rem 1.75rem 0; border: 3px solid #ffd21f; border-radius: 0; background: #ffd21f; color: #0b1220; font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 1.875rem; letter-spacing: 0.05em; text-transform: uppercase; } .ds-protect { display: inline-flex; align-items: center; height: 3.5rem; padding-inline: 1rem; border: 3px solid #ffffff; color: #ffffff; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; font-size: 1.0625rem; font-weight: 700; text-decoration: none; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-protect:hover { background: #ffffff; color: #1769c2; } .ds-protect:focus-visible { outline: 3px solid #ffd21f; outline-offset: 3px; }"
+    },
+    {
+      "name": "Plan Strip",
+      "kind": "custom",
+      "refersTo": "plan-unit",
+      "description": "Rescue's plan: three 3 px ink units joined by drawn arrows, each with a label, a value in the track voice, step buttons and a caption.",
+      "html": "<div class=\"ds-units\"><div class=\"ds-unit\"><span class=\"ds-lbl\">Reserve</span><span class=\"ds-val\"><input value=\"20\" size=\"3\" aria-label=\"Reserve\"><b>USDC</b></span><span class=\"ds-cap\">held on Unichain Sepolia</span><span class=\"ds-nudge\"><button aria-label=\"Less\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\"><path d=\"M5 10h10\"/></svg></button><button aria-label=\"More\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\"><path d=\"M5 10h10M10 5v10\"/></svg></button></span></div><span class=\"ds-join\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\"><path d=\"M3 10h13M11 5l5 5-5 5\"/></svg></span><div class=\"ds-unit\"><span class=\"ds-lbl\">Act below</span><span class=\"ds-val\"><input value=\"1.10\" size=\"4\" aria-label=\"Act below\"></span><span class=\"ds-cap\">loan health</span><span class=\"ds-nudge\"><button aria-label=\"Less\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\"><path d=\"M5 10h10\"/></svg></button><button aria-label=\"More\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\"><path d=\"M5 10h10M10 5v10\"/></svg></button></span></div><span class=\"ds-join\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\"><path d=\"M3 10h13M11 5l5 5-5 5\"/></svg></span><div class=\"ds-unit\"><span class=\"ds-lbl\">Restore to</span><span class=\"ds-val\"><input value=\"1.25\" size=\"4\" aria-label=\"Restore to\"></span><span class=\"ds-cap\">loan health</span><span class=\"ds-nudge\"><button aria-label=\"Less\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\"><path d=\"M5 10h10\"/></svg></button><button aria-label=\"More\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"square\" stroke-linejoin=\"miter\"><path d=\"M5 10h10M10 5v10\"/></svg></button></span></div></div>",
+      "css": ".ds-units { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 0.5rem; background: #ffffff; color: #0b1220; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; padding: 1rem; } .ds-unit { display: grid; align-content: start; gap: 0.25rem; border: 3px solid #0b1220; padding: 0.75rem 0.875rem 0.875rem; } .ds-lbl { font-size: 0.875rem; font-weight: 700; } .ds-val { display: flex; align-items: baseline; gap: 0.375rem; } .ds-val input { border: 0; border-bottom: 3px solid #c6d6ea; background: transparent; color: #0b1220; padding: 0; font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 2.75rem; line-height: 1; } .ds-val input:focus { outline: none; border-bottom-color: #1769c2; } .ds-val b { font-weight: 700; } .ds-cap { color: #33466a; font-size: 0.875rem; font-weight: 500; } .ds-nudge { display: flex; gap: 0.375rem; margin-top: 0.5rem; } .ds-nudge button { display: grid; place-items: center; width: 2.625rem; height: 2.25rem; border: 3px solid #0b1220; border-radius: 0; background: #ffffff; color: #0b1220; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-nudge button:hover { background: #0b1220; color: #ffffff; } .ds-nudge button:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; } .ds-join { display: grid; place-items: center; align-self: center; color: #0b1220; }"
+    },
+    {
+      "name": "Preview Box with Protect",
+      "kind": "card",
+      "refersTo": "time-plate",
+      "description": "A ruled 3 px ink box: what a rescue would do at today's price, measured seconds as an ink time mark on a yellow plate, and the yellow Protect button.",
+      "html": "<div class=\"ds-prev\"><h3>At the current price</h3><dl><dt>Health now</dt><dd class=\"ds-big\">1.31</dd><dt>A rescue starts at</dt><dd>ETH $2,410</dd><dt>It would repay</dt><dd>4.80 USDC</dd><dt>Last rescue</dt><dd><span class=\"ds-tp\">2 s</span></dd></dl><button class=\"ds-primary\">Protect</button></div>",
+      "css": ".ds-prev { display: grid; gap: 0.875rem; border: 3px solid #0b1220; padding: 1.25rem 1.375rem 1.375rem; background: #ffffff; color: #0b1220; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; } .ds-prev h3 { margin: 0; font-size: 1.5rem; font-weight: 700; } .ds-prev dl { display: grid; grid-template-columns: 1fr auto; margin: 0; border-top: 3px solid #0b1220; } .ds-prev dt, .ds-prev dd { margin: 0; padding: 0.625rem 0; border-bottom: 1px solid #c6d6ea; } .ds-prev dt { color: #33466a; font-weight: 600; } .ds-prev dd { padding-left: 1rem; text-align: right; font-weight: 700; } .ds-big { font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-size: 2.25rem; font-weight: 800; line-height: 1; } .ds-tp { display: inline-block; background: #ffd21f; color: #0b1220; padding: 0.2rem 0.45rem 0.05rem; font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-size: 1.5rem; font-weight: 800; line-height: 1; } .ds-primary { height: 3.75rem; width: 100%; border: 3px solid #0b1220; border-radius: 0; background: #ffd21f; color: #0b1220; font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 2rem; letter-spacing: 0.05em; text-transform: uppercase; padding-top: 0.25rem; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16,1,0.3,1), color 160ms cubic-bezier(0.16,1,0.3,1); } .ds-primary:hover { background: #0b1220; color: #ffd21f; } .ds-primary:focus-visible { outline: 3px solid #1769c2; outline-offset: 3px; }"
+    },
+    {
+      "name": "Step Track and Guard Lamp",
+      "kind": "custom",
+      "description": "Rescue's blue band: four numbered steps with stencil plates (filled when done, the next step underlined), and the lamp that says what the guard is doing.",
+      "html": "<div class=\"ds-band\"><p class=\"ds-guard\"><span class=\"ds-lamp\"></span>Guard follows every price <span class=\"ds-lamp ds-half\"></span>Resting <span class=\"ds-lamp ds-off\"></span>Cannot act</p><ol class=\"ds-steps\"><li data-done><span class=\"ds-pl\">1</span><span>Connect</span></li><li data-done><span class=\"ds-pl\">2</span><span>Your loan</span></li><li aria-current=\"step\"><span class=\"ds-pl\">3</span><span>Your plan</span></li><li><span class=\"ds-pl\">4</span><span>Protected</span></li></ol></div>",
+      "css": ".ds-band { background: #1769c2; color: #ffffff; padding: 1rem 1.5rem; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; } .ds-guard { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 1rem; font-size: 0.875rem; font-weight: 600; } .ds-lamp { width: 0.75rem; height: 0.75rem; border: 2px solid #ffffff; background: #ffffff; box-sizing: border-box; } .ds-half { background: linear-gradient(to top, #ffffff 50%, transparent 50%); } .ds-off { background: transparent; } .ds-steps { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; list-style: none; border-top: 4px solid #ffffff; } .ds-steps li { display: flex; align-items: center; gap: 0.75rem; padding: 0.875rem 0 1rem; font-family: 'Big Shoulders', 'DIN Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 1.375rem; letter-spacing: 0.04em; text-transform: uppercase; } .ds-steps li + li { padding-left: 1rem; border-left: 2px solid rgb(255 255 255 / 0.5); } .ds-pl { display: grid; place-items: center; width: 2.375rem; height: 2.375rem; border: 3px solid #ffffff; font-family: 'Big Shoulders Stencil', 'Big Shoulders', 'DIN Condensed', sans-serif; font-size: 1.5rem; padding-top: 0.125rem; box-sizing: border-box; } .ds-steps li[data-done] .ds-pl { background: #ffffff; color: #1769c2; } .ds-steps li[aria-current='step'] > span:nth-child(2) { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.3em; }"
+    },
+    {
+      "name": "Numbered Ink Plates and Code Block",
+      "kind": "custom",
+      "refersTo": "ink-plate",
+      "description": "Build's reading sequence: each step opens with an ink square holding a white stencil numeral; code sits on track-pale under a 3 px ink rule.",
+      "html": "<div class=\"ds-read\"><ol class=\"ds-how\"><li><h3>Open a standing order</h3><p>Lock USDC on Unichain with the condition that releases it.</p></li><li><h3>Reactive watches</h3><p>The guard reads every price near the line.</p></li></ol><pre class=\"ds-code\">function open(uint256 reserve, uint256 actBelow, uint256 restoreTo) external;</pre></div>",
+      "css": ".ds-read { background: #ffffff; color: #0b1220; font-family: 'Parkinsans', 'Avenir Next', 'Segoe UI', sans-serif; padding: 1rem 1.5rem; max-width: 64rem; } .ds-how { display: grid; gap: 1.25rem; margin: 0; padding: 0; list-style: none; counter-reset: step; } .ds-how li { display: grid; grid-template-columns: 2.75rem 1fr; gap: 0.25rem 1rem; counter-increment: step; } .ds-how li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; background: #0b1220; color: #ffffff; font-family: 'Big Shoulders Stencil', 'Big Shoulders', 'DIN Condensed', sans-serif; font-weight: 800; font-size: 1.5rem; padding-top: 0.125rem; } .ds-how h3 { margin: 0; font-size: 1.25rem; font-weight: 700; } .ds-how p { margin: 0; max-width: 68ch; } .ds-code { margin: 1.5rem 0 0; overflow-x: auto; border-top: 3px solid #0b1220; border-bottom: 1px solid #c6d6ea; background: #e9f1fb; padding: 1rem 1.125rem; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 0.875rem; line-height: 1.55; }"
     }
   ],
   "narrative": {
     "northStar": "Photo Finish",
-    "overview": "Clearline is a running track seen from above. Track blue covers the page; white lane paint, four pixels wide, rules it into full-width lanes, each opened by a stencilled number plate. Time is drawn to scale: a ruler runs across the top of the lanes, one second is the same length in every lane, and bars grow one second per second. Results are posted on white sheets in ink, the way a meet posts its results board.\n\nThe system is flat and square. Nothing is rounded, shadowed or blurred. Bars are solid lane paint with square ends; a range that is published rather than measured is hatched paint, never an outlined box. Timing yellow is rare on purpose: it marks measured time and the Send action, so wherever it appears the eye knows it is looking at a real result or the one thing to do.\n\nEvery figure is real. Times, amounts and transaction marks come from recorded transfers or live chain reads, and each mark opens its transaction. The UI shows durations, never calendar dates or clock times.",
+    "overview": "Clearline is a running track seen from above. Track blue covers the page. White lane paint, four pixels wide, divides it into full-width lanes. Each lane opens with a stencilled number plate. Time is drawn to scale: a ruler runs across the top of the lanes, one second is the same length in every lane, and bars grow one second per second. Results go on white sheets in ink, the way a meet posts its results board.\n\nThe system is flat and square. Nothing is rounded, shadowed or blurred. Bars are solid lane paint with square ends. A range that someone else published, rather than one we measured, is hatched paint, never an outlined box. Timing yellow is rare on purpose. It marks measured time and the two main actions, Send and Protect. So wherever yellow appears, the eye knows it is looking at a real result or the one thing to do.\n\nEvery figure is real. Times, amounts and transaction marks come from recorded transfers and rescues or from live chain reads, and each mark opens its transaction. The UI shows durations, never calendar dates or clock times.",
     "keyCharacteristics": [
       "Track blue ground, white 4 px lane paint, white results sheets in ink.",
       "A shared time ruler: every lane measures the same course in seconds.",
-      "Timing yellow for measured time and Send only.",
+      "Timing yellow for measured time, Send and Protect only.",
       "Big Shoulders (and its stencil cut) is the track's voice; Parkinsans is the reading voice.",
       "Zero radius, zero shadow, zero blur; ranges are hatched.",
-      "Motion is clock-true and linear, with one stepped flash when a transfer lands."
+      "Motion follows the clock and is linear, with one stepped flash when a transfer or rescue lands."
     ],
     "rules": [
       {
         "name": "The Measured Yellow Rule",
-        "body": "Timing yellow is measured time and the Send action, nothing else. \"Announce again\", which sends a stuck transfer's order event a second time, counts as Send. Other primary actions (Deposit, Withdraw on Pool) are ink. The global focus ring, text selection and caret on the track also use yellow so they stay visible on blue; on white sheets they switch to track blue. Do not use it for navigation (the current page is underlined in white), emphasis, secondary actions or decoration.",
+        "body": "Yellow means two things only: a time we measured, or the page's main action. The main actions are Send and Protect. \"Announce again\", which sends a stuck transfer's order a second time, counts as Send. Other primary actions (Deposit, Withdraw on Pool) are ink. A figure we computed, such as a what-if amount or a preview, is never yellow; it is paint on the track and ink on a sheet. On the track, measured seconds are yellow text. On a white sheet, yellow text would vanish, so measured seconds are ink on a small yellow plate. The focus ring, text selection and caret on the track are also yellow so they show on blue; on white sheets they switch to track blue. Never use yellow for navigation (the current page is underlined in white), emphasis, secondary actions or decoration.",
         "section": "colors"
       },
       {
         "name": "The Ink On Paper Rule",
-        "body": "Status colours (warn, stop) live on white sheets as outlines and text, never as fills on the track.",
+        "body": "Status colours (warn, stop) live on white sheets as outlines and text. They are never fills, and never appear on the blue track.",
         "section": "colors"
       },
       {
         "name": "The Two Voices Rule",
-        "body": "Sentences are Parkinsans. Times, plates and lane names are Big Shoulders. Never set a sentence in Big Shoulders or a measured time in Parkinsans.",
+        "body": "Sentences are Parkinsans. Times, plates, lane names and plan values are Big Shoulders. Never set a sentence in Big Shoulders, and never set a measured time in Parkinsans. A short note under a time (such as how a transfer was paid) goes back to Parkinsans.",
         "section": "typography"
       },
       {
         "name": "The Seconds Rule",
-        "body": "Time is written as a duration with a spaced unit (\"2 s\", \"8 to 20 s\"). No calendar dates and no clock times appear anywhere in the UI.",
+        "body": "Write time as a duration with a spaced unit (\"2 s\", \"8 to 20 s\"). No calendar dates and no clock times appear anywhere in the UI.",
         "section": "typography"
+      },
+      {
+        "name": "The Clear Label Rule",
+        "body": "A label never sits under a stroke. If a line or path would run through a label, move the label above or below it. On the Rescue heat the event's label sits above the repayment bar and the release's label sits below its tick. On the health lane, health under the line is labelled below its run. Ranges carry their label above the hatching.",
+        "section": "layout"
       },
       {
         "name": "The Flat Track Rule",
@@ -277,24 +325,28 @@
       },
       {
         "name": "The Hatched Range Rule",
-        "body": "A range is hatched lane paint (-55deg stripes, 4 px paint at half strength, 13 px period), square-ended, with no outline; its label sits above the band so the hatching runs uncovered. Never draw a range as an outlined box.",
+        "body": "A range is hatched lane paint (-55deg stripes, 4 px paint at half strength, 13 px period), square-ended, with no outline. Its label sits above the band so the hatching runs uncovered. Never draw a range as an outlined box.",
         "section": "shapes"
       }
     ],
     "dos": [
-      "Do keep every time and amount on screen sourced from a recorded transfer or a live chain read, and let each mark open its transaction.",
+      "Do take every time and amount on screen from a recorded transfer or rescue, or a live chain read, and let each mark open its transaction.",
       "Do draw time to scale on the shared ruler, so one second is the same length in every lane.",
-      "Do use 4 px paint for lane lines on the track, 3 px ink for heavy rules and control borders on sheets, 1 px rule colour for table rows.",
+      "Do use 4 px paint for lane lines on the track, 3 px ink for heavy rules and control borders on sheets, 2 px half-strength paint for dividers in the blue band, and 1 px rule colour for table rows.",
+      "Do put measured seconds on a yellow plate in ink when they sit on a white sheet.",
+      "Do move a label above or below any line that would cross it.",
       "Do switch focus rings and selection to track blue on white sheets.",
-      "Do keep motion linear and clock-true: bars grow one second per second, the clock ticks in tenths.",
+      "Do keep motion linear and true to the clock: bars grow one second per second, the clock ticks in tenths, values change without easing.",
       "Do write plainly and specifically: say what happened, with the number."
     ],
     "donts": [
-      "Don't use timing yellow for anything except measured time and the Send action.",
+      "Don't use timing yellow for anything except measured time, Send and Protect.",
+      "Don't make a computed figure, such as a what-if amount or a preview value, yellow.",
+      "Don't set yellow text on a white sheet; use the yellow plate.",
       "Don't outline a range; hatch it.",
       "Don't round, shadow or blur anything.",
       "Don't show calendar dates or clock times; show durations in seconds.",
-      "Don't ease or bounce motion; the only accent is the finish line's single stepped flash.",
+      "Don't ease or bounce motion; the only accent is the single stepped flash when something lands.",
       "Don't set sentences in Big Shoulders or put status colours on the blue track."
     ]
   }

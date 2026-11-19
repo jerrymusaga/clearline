@@ -5,7 +5,7 @@
 :root {
   --track: #1769c2; /* the ground */
   --track-deep: #0f4e96; /* shade: the footer, pressed states */
-  --track-pale: #e9f1fb; /* the ground of working screens, tinted from the track */
+  --track-pale: #e9f1fb; /* a tint from the track: row hover, a new rescue's row, code blocks */
   --paint: #ffffff; /* lane lines, plates, text on the track */
   --time: #ffd21f; /* measured time, and the one action */
   --ink: #0b1220; /* text on sheets and on yellow */

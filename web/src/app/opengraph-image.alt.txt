@@ -1,1 +1,1 @@
-Clearline's home page: a real testnet transfer paid 2 seconds after its origin block, raced against the 8 seconds Circle publishes just to attest a CCTP Fast Transfer.
+Clearline's home page: a real testnet transfer from Base Sepolia to Unichain Sepolia, paid 2 seconds after its origin block, drawn on three lanes with Reactive Network between the two chains.
