@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.29;
 
+import {console} from "forge-std/Test.sol";
 import {ReactiveSim} from "./utils/ReactiveSim.sol";
 import {ClearlineHub} from "../src/ClearlineHub.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
@@ -163,6 +164,48 @@ contract ClearlineFeesTest is ReactiveSim {
     function test_withoutASchedule_nothingIsRequoted() public {
         ClearlineFeesOffTest off = new ClearlineFeesOffTest();
         off.run();
+    }
+
+    function test_lpWithdrawalPaysTheFeeOfATransferIntoThatChain() public {
+        _deposit(BASE, lp1, 3000e6);
+        _deposit(UNI, lp1, 1000e6);
+        _finalize();
+        // Unichain holds half its share (ratio 5000, tier 2); Base 1.5 times it (tier 0).
+        assertEq(hub.withdrawalFeeBps(UNI), 10);
+        assertEq(hub.withdrawalFeeBps(BASE), 1);
+
+        uint256 assetsBefore = hub.totalAssets();
+        _requestWithdrawal(UNI, lp1, 500e6);
+        _pump();
+        uint256 fee = (500e6 * 10) / 10_000;
+        assertEq(usdcUni.balanceOf(lp1), 500e6 - fee);
+        assertEq(hub.totalAssets(), assetsBefore - (500e6 - fee), "the fee stays in the pool");
+        assertEq(hub.previewRedeem(hub.sharesOf(lp1)), 3500e6 + fee);
+    }
+
+    function test_servingWaitingWithdrawalsStaysUnderTheGasCap() public {
+        _deposit(BASE, lp1, 3000e6);
+        _finalize();
+        for (uint256 i; i < 3; ++i) {
+            _requestWithdrawal(UNI, lp1, 100e6); // Unichain is empty: all three wait
+        }
+        _pump();
+        assertEq(hub.waitingCount(UNI), 3);
+        maxReactGas = 0;
+        _deposit(UNI, makeAddr("lp2"), 1000e6); // the reaction to it approves two
+        _pump();
+        assertEq(hub.waitingCount(UNI), 1);
+        _tick(1); // the sweep approves the third
+        assertEq(hub.waitingCount(UNI), 0);
+        // the later two pay the next tier (20 bps), plus a little from the earlier fees
+        assertApproxEqAbs(
+            usdcUni.balanceOf(lp1),
+            3 * 100e6 - (100e6 * 10 + 2 * 100e6 * 20) / 10_000,
+            0.02e6,
+            "all three paid"
+        );
+        assertLt(maxReactGas, 900_000);
+        console.log("max react() gas, two waiting withdrawals approved:", maxReactGas);
     }
 }
 

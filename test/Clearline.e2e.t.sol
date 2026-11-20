@@ -26,7 +26,7 @@ contract ClearlineE2ETest is ReactiveSim {
     function _seed(uint256 baseLiquidity, uint256 uniLiquidity) internal {
         if (baseLiquidity > 0) _deposit(BASE, lp1, baseLiquidity);
         if (uniLiquidity > 0) _deposit(UNI, lp1, uniLiquidity);
-        _pump();
+        _finalize();
     }
 
     // =====================================================================================
@@ -135,6 +135,7 @@ contract ClearlineE2ETest is ReactiveSim {
         _pump();
         assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
         assertEq(spokeUni.queuedTotal(), 0);
+        _finalize();
         _assertHubMatchesSpokes();
     }
 
@@ -461,32 +462,97 @@ contract ClearlineE2ETest is ReactiveSim {
         uint256 assetsBefore = hub.totalAssets();
         assertGt(assetsBefore, 20_000e6, "fees accrued");
         _deposit(UNI, lp2, 1000e6);
-        _pump();
+        _finalize();
         // Minted at the pre-deposit price, so lp2 cannot capture fees earned before joining.
         assertEq(hub.sharesOf(lp2), (1000e6 * 20_000e6) / assetsBefore);
         assertLt(hub.sharesOf(lp2), 1000e6);
         assertApproxEqAbs(hub.previewRedeem(hub.sharesOf(lp2)), 1000e6, 1);
     }
 
-    function test_withdrawalCannotTakeCommittedLiquidity() public {
+    function test_withdrawalWaitsForCommittedLiquidity_andIsPaidWhenLiquidityArrives() public {
         _seed(10_000e6, 1000e6);
         dropNextCallbacks = 1; // keep the order in flight so its payout stays committed
         _open(BASE, alice, bob, 900e6, 600);
         _pump();
         assertEq(hub.committed(UNI), _amountOut(900e6));
 
-        uint256 tooMuch = _requestWithdrawal(UNI, lp1, 500e6);
+        uint256 first = _requestWithdrawal(UNI, lp1, 500e6); // about 100 is free on Unichain
+        uint256 second = _requestWithdrawal(UNI, lp1, 50e6); // fits, but waits its turn
         _pump();
-        assertEq(
-            hub.lpRequestOf(hub.lpRequestKey(UNI, tooMuch)).lp,
-            address(0),
-            "rejected: only ~100.45 is free on Unichain"
-        );
+        assertTrue(hub.lpRequestOf(hub.lpRequestKey(UNI, first)).waiting);
+        assertTrue(hub.lpRequestOf(hub.lpRequestKey(UNI, second)).waiting);
+        assertEq(hub.waitingCount(UNI), 2);
+        assertEq(hub.sharesOf(lp1), 11_000e6 - 550e6);
         assertEq(usdcUni.balanceOf(lp1), 0);
 
-        _requestWithdrawal(UNI, lp1, 50e6);
+        _deposit(UNI, lp2, 500e6);
         _pump();
-        assertEq(usdcUni.balanceOf(lp1), 50e6);
+        assertEq(usdcUni.balanceOf(lp1), 550e6, "both paid, in order, once liquidity arrived");
+        assertEq(hub.waitingCount(UNI), 0);
+        assertEq(hub.committed(UNI), _amountOut(900e6), "the order's payout was never touched");
+    }
+
+    function test_waitingWithdrawalCanBeCancelled_andItsSharesComeBack() public {
+        _seed(10_000e6, 100e6);
+        uint256 id = _requestWithdrawal(UNI, lp1, 500e6);
+        _pump();
+        assertTrue(hub.lpRequestOf(hub.lpRequestKey(UNI, id)).waiting);
+
+        vm.prank(lp2);
+        vm.expectRevert(ClearlineSpoke.NotOwner.selector);
+        spokeUni.cancelWithdrawal(id);
+
+        vm.prank(lp1);
+        spokeUni.cancelWithdrawal(id);
+        _pump();
+        assertEq(hub.sharesOf(lp1), 10_100e6, "shares returned");
+        assertFalse(hub.lpRequestOf(hub.lpRequestKey(UNI, id)).open);
+
+        _deposit(UNI, lp2, 1000e6);
+        _finalize();
+        assertEq(usdcUni.balanceOf(lp1), 0, "a cancelled withdrawal is never paid");
+        _assertHubMatchesSpokes();
+    }
+
+    function test_depositBecomesSharesOnlyOnceItsChainConfirmsIt() public {
+        _deposit(BASE, lp1, 1000e6);
+        _pump();
+        assertEq(hub.sharesOf(lp1), 0, "no shares before confirmation");
+        assertEq(hub.inventory(BASE), 1000e6, "but the liquidity is usable on its own chain");
+        assertEq(hub.totalAssets(), 0);
+
+        _finalize();
+        assertEq(hub.sharesOf(lp1), 1000e6);
+        assertEq(hub.totalAssets(), 1000e6);
+        _assertHubMatchesSpokes();
+    }
+
+    function test_depositGoneByConfirmationNeverBecomesShares() public {
+        _seed(1000e6, 1000e6);
+        uint256 phantom = _reportPhantomDeposit(lp2, 500e6); // seen by the hub, not on Unichain
+        _pump();
+        assertEq(hub.inventory(UNI), 1500e6);
+        assertEq(hub.totalAssets(), 2000e6, "unconfirmed: not in the share price");
+
+        _finalize();
+        assertEq(hub.sharesOf(lp2), 0);
+        assertEq(hub.inventory(UNI), 1000e6, "taken back out");
+        assertFalse(hub.depositCredited(UNI, phantom), "can be announced again if it ever appears");
+        _assertHubMatchesSpokes();
+    }
+
+    function test_heldOrderWhoseDepositIsGoneIsDropped_notPaid() public {
+        _seed(10_000e6, 10_000e6);
+        bytes32 id = _reportPhantomOrderOver(1500e6); // over the 1000 USDC instant budget
+        _pump();
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Delayed));
+
+        _finalize();
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Dropped));
+        assertEq(usdcUni.balanceOf(bob), 0, "nothing paid for a deposit that is gone");
+        assertEq(hub.committed(UNI), 0);
+        assertEq(hub.totalAssets(), 20_000e6, "the pool lost nothing");
+        _assertHubMatchesSpokes();
     }
 
     /// @notice Regression for a liveness bug found by the invariant suite: an approved LP payout
@@ -744,10 +810,30 @@ contract ClearlineE2ETest is ReactiveSim {
         );
     }
 
+    /// @dev An order over the instant budget that Base never recorded.
+    function _reportPhantomOrderOver(uint256 amount) internal returns (bytes32) {
+        assertGt(_amountOut(amount), BUDGET_CAP);
+        return _reportPhantomOrder(amount);
+    }
+
+    /// @dev A LiquidityDeposited log for a deposit Unichain never recorded.
+    function _reportPhantomDeposit(address lp, uint256 amount) internal returns (uint256 depositId) {
+        depositId = 999;
+        IReactive.LogRecord memory rec;
+        rec.chainId = UNI;
+        rec.contractAddress = address(spokeUni);
+        rec.topic0 = uint256(IClearlineSpoke.LiquidityDeposited.selector);
+        rec.topic1 = uint256(uint160(lp));
+        rec.topic2 = depositId;
+        rec.opCode = 3;
+        rec.data = abi.encode(amount);
+        _react(rec);
+    }
+
     function test_reorgedDeposit_isWrittenOffAtOnce_andEveryLpSharesTheLoss() public {
         _deposit(BASE, lp1, 600e6);
         _deposit(UNI, lp2, 400e6);
-        _pump();
+        _finalize();
 
         bytes32 id = _reportPhantomOrder(100e6);
         _pump(); // paid on Unichain, settle rejected on Base, hub writes it off: no cron tick needed

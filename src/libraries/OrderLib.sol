@@ -2,10 +2,8 @@
 pragma solidity ^0.8.29;
 
 /// @title OrderLib
-/// @notice The cross-chain order shared by origin spokes, destination spokes and the hub, and
-///         the standing order that releases into them.
-/// @dev Every field is committed to by the order id, so the destination can check that the
-///      payload it receives from the hub is exactly the order the user opened on the origin.
+/// @notice The order and standing order shared by the spokes and the hub.
+/// @dev Ids commit to every field, so the destination can check the hub's payload.
 library OrderLib {
     struct Order {
         uint256 originChainId; // chain where the user escrowed `amount`
@@ -19,8 +17,7 @@ library OrderLib {
         uint64 fillDeadline; //   unix seconds; the destination never pays after this
     }
 
-    /// @notice Money escrowed on one chain now, to be paid on another chain later, in one or more
-    ///         parts, whenever `condition` (a contract on Reactive Network) releases it.
+    /// @notice Escrowed on one chain, paid on another in parts when `condition` releases it.
     struct Standing {
         uint256 originChainId; // chain where `amount` is escrowed
         address originSpoke;
@@ -35,9 +32,13 @@ library OrderLib {
         bytes payoutData; //      handed to the recipient with each payout; empty for a plain transfer
     }
 
-    /// @notice Orders released from a standing order carry this bit in their nonce. Solvers cannot
-    ///         fill them: their payout data must reach the recipient, and only the pool sends it.
+    /// @notice Set in the nonce of released parts; spokes refuse solver fills of them.
     uint256 internal constant RELEASE_BIT = 1 << 255;
+
+    /// @notice Kinds for `IClearlineSpoke.confirm`.
+    uint8 internal constant CONFIRM_ORDER = 1;
+    uint8 internal constant CONFIRM_STANDING = 2;
+    uint8 internal constant CONFIRM_DEPOSIT = 3;
 
     function id(Order memory order) internal pure returns (bytes32) {
         return keccak256(abi.encode(order));

@@ -229,6 +229,7 @@ contract ClearlineUnitTest is ReactiveSim {
         assertEq(uint8(_payout(UNI, ids[5])), uint8(ClearlineSpoke.PayoutStatus.Paid));
         assertEq(uint8(_payout(UNI, ids[6])), uint8(ClearlineSpoke.PayoutStatus.Paid));
         _pump();
+        _finalize();
         _assertHubMatchesSpokes();
     }
 }

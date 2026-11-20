@@ -22,7 +22,7 @@ contract ClearlineSolverTest is ReactiveSim {
     function _seed(uint256 baseLiquidity, uint256 uniLiquidity) internal {
         if (baseLiquidity > 0) _deposit(BASE, lp1, baseLiquidity);
         if (uniLiquidity > 0) _deposit(UNI, lp1, uniLiquidity);
-        _pump();
+        _finalize();
     }
 
     function test_solverFillsAnOrderHeldForFinality_andIsRepaidTwoHopsLater() public {
@@ -64,7 +64,7 @@ contract ClearlineSolverTest is ReactiveSim {
         assertEq(usdcBase.balanceOf(solver), 100e6);
 
         _deposit(UNI, lp1, 500e6); // liquidity returns; the stale queue entry must not pay again
-        _pump();
+        _finalize();
         assertEq(usdcUni.balanceOf(bob), order.amountOut, "paid exactly once");
         assertEq(spokeUni.queueLength(), 0);
         _assertSpokeSolvent(UNI);

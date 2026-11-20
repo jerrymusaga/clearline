@@ -7,29 +7,14 @@ import {ClearlineSpoke} from "../ClearlineSpoke.sol";
 import {OrderLib} from "../libraries/OrderLib.sol";
 
 /// @title ClearlineResolver
-/// @notice ERC-7683 resolver for Clearline orders whose destination is this chain. A solver
-///         calls `resolve` off-chain with an order's payload and gets back, in the ERC's common
-///         form, the one call that fills it, what that call spends, and the payment it earns.
-///
-///         The payload is the `data` field of the origin spoke's OrderOpened log, which is the
-///         ABI encoding of the order. No other feed or API is involved.
-///
-///         What a solver is being offered: pay `amountOut` to the recipient here, and receive
-///         the order's full `amount` (fee included) on the origin chain. The repayment is not
-///         batched and has no challenge window. The hub, a reactive contract on Reactive
-///         Network, sees the fill and has the origin spoke release the escrow, a few seconds
-///         later.
-///
-/// @dev Two things this contract cannot check from the destination chain are returned as named
-///      assumptions for the solver to validate:
-///
-///      - "clearline.origin-escrow": data is abi.encode(originSpoke as an ERC-7930 address,
-///        orderId). The origin spoke holds an open escrow for this order (`escrows(orderId)`
-///        has status Open) in a block the solver treats as final. If it does not, the fill
-///        still pays the recipient and is never repaid.
-///      - "reactive-network.settlement": data is abi.encode(hub as an ERC-7930 address).
-///        Repayment is triggered by that contract reacting to the fill, so it depends on
-///        Reactive Network relaying the event and delivering the callback.
+/// @notice ERC-7683 resolver for Clearline orders paid on this chain. `resolve` takes the data of
+///         the origin's OrderOpened log and returns the fill call, what it spends and the
+///         repayment: the order's full `amount` on the origin, a few seconds after the fill.
+/// @dev Named assumptions returned to the solver:
+///      - "clearline.origin-escrow": abi.encode(originSpoke as ERC-7930, orderId). The escrow must
+///        be open in a block the solver treats as final; otherwise the fill is never repaid.
+///      - "reactive-network.settlement": abi.encode(hub as ERC-7930). Repayment needs Reactive
+///        Network to relay the fill and deliver the callback.
 contract ClearlineResolver is IResolver {
     ClearlineSpoke public immutable SPOKE;
     address public immutable TOKEN;
@@ -112,8 +97,7 @@ contract ClearlineResolver is IResolver {
             IAttribute.TimingBounds,
             ("block.timestamp", "", abi.encodeCall(IFormula.Constant, (order.fillDeadline)))
         );
-        // The pool may pay the order first, or it may expire; either way the fill reverts and
-        // there is nothing left to do. An empty prefix matches every revert.
+        // the pool may pay it first, or it may expire; an empty prefix matches any revert
         attributes[2] = abi.encodeCall(IAttribute.RevertPolicy, ("abort", ""));
 
         resolved.steps = new bytes[](1);

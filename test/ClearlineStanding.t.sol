@@ -21,7 +21,7 @@ contract ClearlineStandingTest is ReactiveSim {
         _deploy();
         _deposit(BASE, lp, 10_000e6);
         _deposit(UNI, lp, 10_000e6);
-        _pump();
+        _finalize();
         vm.chainId(LASNA);
         cond = new MockCondition(IReleaser(address(hub)));
         vm.chainId(BASE);
@@ -69,8 +69,8 @@ contract ClearlineStandingTest is ReactiveSim {
         _collectCallbacks();
     }
 
-    function _armed(bytes32 id) internal {
-        vm.warp(vm.getBlockTimestamp() + FINALITY_DELAY); // the escrow is final
+    function _armed(bytes32) internal {
+        _finalize(); // the origin confirms the escrow
     }
 
     function _held(bytes32 id) internal view returns (uint256 held) {
@@ -78,7 +78,7 @@ contract ClearlineStandingTest is ReactiveSim {
     }
 
     function _remaining(bytes32 id) internal view returns (uint256 remaining) {
-        (,, remaining,,,) = hub.standing(id);
+        (,, remaining,,,,) = hub.standing(id);
     }
 
     function _settled() internal view {
@@ -281,6 +281,7 @@ contract ClearlineStandingTest is ReactiveSim {
         assertEq(uint8(_payout(BASE, orderId)), uint8(ClearlineSpoke.PayoutStatus.Paid));
         assertEq(rcpt.calls(), 1, "the data reached the recipient when it was paid");
         assertEq(rcpt.lastData(), PAYOUT_DATA);
+        _finalize();
         _settled();
     }
 

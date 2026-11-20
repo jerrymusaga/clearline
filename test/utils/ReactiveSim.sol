@@ -298,6 +298,15 @@ abstract contract ReactiveSim is Test {
         rec.txHash = ++txCounter;
     }
 
+    /// @notice Let `finalityDelay` pass and sweep until the origins have confirmed what was pending
+    ///         (deposits, standing orders, held orders).
+    function _finalize() internal {
+        _tick(FINALITY_DELAY);
+        for (uint256 i; i < 4; ++i) {
+            _tick(1);
+        }
+    }
+
     /// @notice Advance `seconds_` and deliver one cron tick, if the hub is subscribed to cron.
     function _tick(uint256 seconds_) internal {
         _pump(); // relay anything already emitted before time moves on
@@ -500,6 +509,7 @@ abstract contract ReactiveSim is Test {
         assertEq(hub.pendingCredit(), 0, "pending credit at rest");
         assertEq(hub.totalLpReserved(), 0, "reserved at rest");
         assertEq(hub.totalShortfall(), 0, "shortfall at rest");
+        assertEq(hub.totalPendingDeposits(), 0, "unconfirmed deposits at rest");
         assertEq(hub.totalAssets(), spokeBase.liquidity() + spokeUni.liquidity(), "total assets");
     }
 }

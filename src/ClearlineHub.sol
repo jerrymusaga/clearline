@@ -9,23 +9,13 @@ import {IClearlineSpoke} from "./interfaces/IClearlineSpoke.sol";
 import {OrderLib} from "./libraries/OrderLib.sol";
 
 /// @title ClearlineHub
-/// @notice The reactive contract on Reactive Network (Lasna testnet / mainnet). It is the only
-///         component between chains: it watches every registered spoke, and when a user opens an
-///         order on one chain it tells the spoke on the other chain to pay. No solver, relayer,
-///         attester or keeper is involved.
-///
-///         Per order it runs this state machine:
-///
-///            OrderOpened ─┬─ within instant budget ─► Delivering ─┬─ Delivered ─► Settling ─► Settled
-///                         └─ over budget ─► Delayed ──(finality)──┘└─ Queued ─┐
-///                                                                  past deadline ▼
-///                                                     Expiring ─ Expired ─► Refunding ─► Refunded
-///
-///         A cron subscription, active only while orders are in flight, retries any callback
-///         that has not been acknowledged, releases delayed orders and expires late ones.
-///
-///         It also keeps the LP share ledger: it is the one place that sees the pool's inventory
-///         on every chain at once, so it prices shares and approves withdrawals.
+/// @notice Reactive contract that drives every spoke: pays orders on their destination, settles or
+///         refunds them on their origin, keeps the LP share ledger and releases standing orders.
+/// @dev Order stages:
+///        within the instant budget  Delivering -> Settling -> Settled
+///        over it                    Delayed -> Confirming -> Delivering -> ...
+///        unpaid by the deadline     Expiring -> Refunding -> Refunded
+///      A cron runs while anything is in flight, to retry callbacks and move timed stages.
 contract ClearlineHub is AbstractReactive, Ownable {
     enum Stage {
         None,
@@ -38,7 +28,9 @@ contract ClearlineHub is AbstractReactive, Ownable {
         Settled,
         Refunded,
         Stuck,
-        WrittenOff
+        WrittenOff,
+        Confirming, // held order: asking the origin if its escrow still exists
+        Dropped // escrow gone when asked; nothing was paid
     }
 
     struct Track {
@@ -50,20 +42,33 @@ contract ClearlineHub is AbstractReactive, Ownable {
         uint64 openedAt;
         uint64 lastActionAt;
         uint64 releaseAt;
-        /// @dev Set when a solver paid the order on the destination: who is repaid its escrow.
-        address filler;
+        address filler; // set if a solver paid; repaid from the escrow
     }
 
     struct LpRequest {
         uint256 chainId;
         address lp;
         uint256 requestId;
-        uint256 amount;
+        uint256 shares; // taken from the LP's balance on request, burned on approval
+        uint256 amount; // set on approval
         uint64 lastActionAt;
         uint64 queuedAt;
         uint8 attempts;
         bool acked;
         bool cancelling;
+        bool open;
+        bool waiting; // in its chain's _waitingLp line
+    }
+
+    /// @notice An unconfirmed deposit: counted in inventory, not in totalAssets, no shares yet.
+    struct PendingDeposit {
+        uint256 chainId;
+        address lp;
+        uint256 depositId;
+        uint256 amount;
+        uint64 seenAt;
+        uint64 lastActionAt;
+        uint8 attempts;
         bool open;
     }
 
@@ -76,7 +81,10 @@ contract ClearlineHub is AbstractReactive, Ownable {
         address condition;
         uint16 feeBps;
         bool cancelled;
-        uint64 armedAt;
+        bool confirmed; // origin confirmed the escrow; required to release
+        uint8 attempts;
+        uint64 lastActionAt;
+        uint64 armedAt; // when the hub first saw it
         uint32 releases;
         uint128 remaining; //   may still be released
         uint128 refundTotal; // owed back to the owner since it was cancelled
@@ -97,35 +105,34 @@ contract ClearlineHub is AbstractReactive, Ownable {
     uint256 public constant CRON1_TOPIC = 0xf02d6ea5c22a71cffe930a4523fcb4f129be6c804db50e4202fb4e0b07ccb514;
     uint256 public constant CRON10_TOPIC = 0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687;
 
-    // Callbacks are billed on gas used, not on the limit, so limits are generous. Every callback
-    // except refund may drain up to MAX_INLINE_DRAIN queued payouts.
+    // Billed on gas used, not the limit; most callbacks may also drain queued payouts.
     uint64 public constant GAS_DELIVER = 800_000;
     uint64 public constant GAS_EXPIRE = 800_000;
     uint64 public constant GAS_SETTLE = 800_000;
     uint64 public constant GAS_REFUND = 300_000;
     uint64 public constant GAS_PAY_LP = 800_000;
     uint64 public constant GAS_SET_FEE = 200_000;
-    /// @notice A released part must be paid within this long, or it returns to its standing order.
+    uint64 public constant GAS_CONFIRM = 200_000;
+    /// @notice Waiting withdrawals checked per `_serveWaiting` call.
+    uint256 public constant MAX_LP_SCAN = 2;
+    /// @notice Deadline for a released part; unpaid, it returns to its standing order.
     uint64 public constant RELEASE_WINDOW = 5 minutes;
-    /// @notice Gas a condition contract may use when the hub tells it what happened.
+    /// @notice Gas cap on calls to a condition contract.
     uint256 public constant CONDITION_GAS = 250_000;
 
     /// @notice A chain holding exactly its even share of the pool's free liquidity has ratio 10_000.
     uint256 public constant BALANCED = 10_000;
-    /// @notice A route changes fee tier only once the ratio is this far past the boundary, so a
-    ///         pool sitting on a boundary does not pay for a callback on every order.
+    /// @notice Hysteresis on tier changes, so a pool on a boundary does not requote every order.
     uint256 public constant TIER_HYSTERESIS = 500;
     uint8 internal constant BASE_TIER = 1;
 
-    /// @notice Live items serviced per cron tick; keeps a tick far below the 900k reactive gas cap.
+    /// @notice Live items serviced per cron tick (gas bound).
     uint256 public constant MAX_SWEEP = 6;
     /// @notice Slack after an order's deadline before the hub asks the destination to expire it.
     uint64 public constant EXPIRY_GRACE = 5 seconds;
-    /// @notice Queued payouts are re-sent every NUDGE_FACTOR * retryAfter so the destination
-    ///         re-checks its queue. Nudges never count toward maxAttempts.
+    /// @notice Queued payouts are re-sent every NUDGE_FACTOR * retryAfter; nudges are not attempts.
     uint64 public constant NUDGE_FACTOR = 3;
-    /// @notice Users come first: an approved LP withdrawal can be overtaken by user payouts.
-    ///         If it is still queued after this long, it is cancelled and the shares returned.
+    /// @notice An approved LP payout still queued after this is cancelled and its shares returned.
     uint64 public constant LP_QUEUE_TIMEOUT = 10 minutes;
 
     // ---------------------------------------------------------------------- config
@@ -162,13 +169,11 @@ contract ClearlineHub is AbstractReactive, Ownable {
     uint256 public totalShares;
     /// @notice Free liquidity per chain as last reported by that chain's spoke.
     mapping(uint256 chainId => uint256) public inventory;
-    /// @notice What the hub has been told a chain paid out beyond what it knew that chain held. It
-    ///         happens when a payout is reported before the deposit or settlement that funded it,
-    ///         which is the order things arrive in after the hub has missed events. The next credit
-    ///         to the chain pays it off first, so the books end exact whatever the order.
+    /// @notice Payouts reported before the credit that funded them, as after missed events. The
+    ///         next credit to the chain repays it first.
     mapping(uint256 chainId => uint256) public inventoryShortfall;
     uint256 public totalShortfall;
-    /// @notice LP deposits already turned into shares. A spoke may announce a deposit again.
+    /// @notice Deposits already seen; a spoke may announce one again.
     mapping(uint256 chainId => mapping(uint256 depositId => bool)) public depositCredited;
     /// @notice amountOut owed by each chain to orders that are open but not yet paid or expired.
     mapping(uint256 chainId => uint256) public committed;
@@ -176,6 +181,10 @@ contract ClearlineHub is AbstractReactive, Ownable {
     mapping(uint256 chainId => uint256) public lpReserved;
     uint256 public totalInventory;
     uint256 public totalLpReserved;
+    mapping(bytes32 key => PendingDeposit) public pendingDeposits; // by depositKey()
+    uint256 public totalPendingDeposits; // excluded from totalAssets
+    mapping(uint256 chainId => bytes32[]) internal _waitingLp; // FIFO per chain
+    mapping(uint256 chainId => uint256) public waitingHead;
     /// @notice Escrow owed to the pool by origin spokes for orders already paid on the destination.
     uint256 public pendingCredit;
 
@@ -202,9 +211,29 @@ contract ClearlineHub is AbstractReactive, Ownable {
     event OrderStuck(bytes32 indexed orderId, Stage stage);
     event LogRejected(uint256 indexed chainId, bytes32 indexed orderId, uint8 reason);
     event SharesMinted(address indexed lp, uint256 indexed chainId, uint256 amount, uint256 shares);
-    event WithdrawalApproved(
-        address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint256 shares, uint256 amount
+    event DepositSeen(address indexed lp, uint256 indexed chainId, uint256 indexed depositId, uint256 amount);
+    event DepositDropped(
+        address indexed lp, uint256 indexed chainId, uint256 indexed depositId, uint256 amount
     );
+    event WithdrawalWaiting(
+        address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint256 shares
+    );
+    /// @param fee Kept by the pool.
+    event WithdrawalApproved(
+        address indexed lp,
+        uint256 indexed chainId,
+        uint256 indexed requestId,
+        uint256 shares,
+        uint256 amount,
+        uint256 fee
+    );
+    event WithdrawalCancelled(
+        address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint256 shares
+    );
+    /// @notice A confirmation ran out of retries; `kick` resumes it.
+    event ConfirmStuck(bytes32 indexed key);
+    event StandingConfirmed(bytes32 indexed standingId);
+    event StandingDropped(bytes32 indexed standingId);
     event WithdrawalRejected(
         address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint8 reason
     );
@@ -236,7 +265,6 @@ contract ClearlineHub is AbstractReactive, Ownable {
 
     uint8 internal constant REJECT_MALFORMED = 1;
     uint8 internal constant REJECT_SHARES = 2;
-    uint8 internal constant REJECT_LIQUIDITY = 3;
 
     constructor(uint64 finalityDelay_, uint64 retryAfter_, uint8 maxAttempts_, uint256 cronTopic_)
         payable
@@ -279,6 +307,18 @@ contract ClearlineHub is AbstractReactive, Ownable {
             _onLiquidityDeposited(chainId, _addr(log.topic1), log.topic2, abi.decode(log.data, (uint256)));
         } else if (topic0 == IClearlineSpoke.WithdrawalRequested.selector) {
             _onWithdrawalRequested(chainId, _addr(log.topic1), log.topic2, abi.decode(log.data, (uint256)));
+        } else if (topic0 == IClearlineSpoke.WithdrawalCancelRequested.selector) {
+            _onWithdrawalCancel(chainId, _addr(log.topic1), log.topic2);
+        } else if (topic0 == IClearlineSpoke.Confirmed.selector) {
+            (bool exists, address lp, uint256 amount) = abi.decode(log.data, (bool, address, uint256));
+            uint8 kind = uint8(log.topic2);
+            if (kind == OrderLib.CONFIRM_ORDER) {
+                _onOrderConfirmed(chainId, key, exists);
+            } else if (kind == OrderLib.CONFIRM_STANDING) {
+                _onStandingConfirmed(chainId, key, exists);
+            } else if (kind == OrderLib.CONFIRM_DEPOSIT) {
+                _onDepositConfirmed(chainId, uint256(key), exists, lp, amount);
+            }
         } else if (topic0 == IClearlineSpoke.LpPaid.selector) {
             _onLpPaid(chainId, log.topic2);
         } else if (topic0 == IClearlineSpoke.LpQueued.selector) {
@@ -312,7 +352,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
             return;
         }
         Track storage t = _tracks[orderId];
-        if (t.stage != Stage.None) return; // duplicate log
+        if (t.stage != Stage.None && t.stage != Stage.Dropped) return; // duplicate log
 
         t.order = order;
         t.openedAt = uint64(block.timestamp);
@@ -338,12 +378,12 @@ contract ClearlineHub is AbstractReactive, Ownable {
         Stage s = t.stage;
         if (t.order.dstChainId != chainId) return;
         (, address filler) = abi.decode(data, (uint256, address));
-        // A solver can fill an order the hub is still holding for finality; the pool cannot.
-        if (s == Stage.Delayed && filler == address(0)) return;
-        if (
-            s != Stage.Delayed && s != Stage.Delivering && s != Stage.Queued && s != Stage.Expiring
-                && s != Stage.Stuck
-        ) return;
+        // only a solver can fill a held order
+        bool held = s == Stage.Delayed || s == Stage.Confirming;
+        if (held && filler == address(0)) return;
+        if (!held && s != Stage.Delivering && s != Stage.Queued && s != Stage.Expiring && s != Stage.Stuck) {
+            return;
+        }
         if (s == Stage.Stuck && t.stuckFrom != Stage.Delivering && t.stuckFrom != Stage.Expiring) return;
         if (s == Stage.Stuck) _addLive(orderId);
 
@@ -352,8 +392,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
             _debitInventory(chainId, t.order.amountOut);
             pendingCredit += t.order.amount;
         } else {
-            // Paid with the solver's money: the pool's inventory did not move, and the escrow
-            // on the origin goes to the solver, not to the pool.
+            // the solver's money: inventory unchanged, the escrow repays the solver
             t.filler = filler;
         }
         _advance(orderId, t, Stage.Settling);
@@ -387,14 +426,13 @@ contract ClearlineHub is AbstractReactive, Ownable {
         if (sid != bytes32(0)) {
             _returnRelease(orderId, t, sid);
         } else if (_pastDeadline(t)) {
-            // The origin only refunds after the deadline on its own clock (an order can expire
-            // early, e.g. when the recipient cannot receive). Until then, park it; the sweeper
-            // sends the refund.
+            // expired early: the origin refunds only after the deadline, so the sweep sends it then
             _advance(orderId, t, Stage.Refunding);
         } else {
             _setStage(orderId, t, Stage.Refunding);
         }
         _reprice();
+        _serveWaiting(chainId); // the liquidity promised to it is free again
     }
 
     function _onSettled(uint256 chainId, bytes32 orderId) internal {
@@ -407,25 +445,22 @@ contract ClearlineHub is AbstractReactive, Ownable {
         ) return;
         if (t.filler == address(0)) {
             _creditInventory(chainId, t.order.amount);
-            // A written-off order already left pendingCredit; if its escrow turns up after all,
-            // the pool simply recovers it.
+            // a written-off order already left pendingCredit
             if (!writtenOff) pendingCredit -= t.order.amount;
         }
         _setStage(orderId, t, Stage.Settled);
         _removeLive(orderId);
         _reprice();
+        if (t.filler == address(0)) _serveWaiting(chainId); // the escrow joined this chain's pool
     }
 
-    /// @dev The origin holds no escrow for an order the destination already paid. The only way
-    ///      that happens is that the deposit this hub was shown no longer exists: the origin
-    ///      chain reorganized after the instant payout. Take the loss now, across all shares,
-    ///      and stop paying instantly for deposits from that chain until the owner has looked.
+    /// @dev A paid order's escrow is missing: its deposit was reorganized away. The loss is
+    ///      written off across all shares and instant payouts from that chain stop.
     function _onSettleRejected(uint256 chainId, bytes32 orderId) internal {
         Track storage t = _tracks[orderId];
         if (t.order.originChainId != chainId) return;
         if (t.stage != Stage.Settling && !(t.stage == Stage.Stuck && t.stuckFrom == Stage.Settling)) return;
-        // If a solver paid, the loss is theirs: the pool never counted this escrow.
-        uint256 amount = t.filler == address(0) ? t.order.amount : 0;
+        uint256 amount = t.filler == address(0) ? t.order.amount : 0; // a solver's loss is not the pool's
         pendingCredit -= amount;
         _setStage(orderId, t, Stage.WrittenOff);
         _removeLive(orderId);
@@ -434,6 +469,24 @@ contract ClearlineHub is AbstractReactive, Ownable {
             instantHalted[chainId] = true;
             emit InstantHalted(chainId, orderId);
         }
+    }
+
+    /// @dev A held order is paid only if its origin confirms the escrow.
+    function _onOrderConfirmed(uint256 chainId, bytes32 orderId, bool exists) internal {
+        Track storage t = _tracks[orderId];
+        if (t.order.originChainId != chainId) return;
+        bool stuck = t.stage == Stage.Stuck && t.stuckFrom == Stage.Confirming;
+        if (t.stage != Stage.Confirming && !stuck) return;
+        if (stuck) _addLive(orderId);
+        if (exists) {
+            _advance(orderId, t, Stage.Delivering);
+            return;
+        }
+        committed[t.order.dstChainId] -= t.order.amountOut;
+        _setStage(orderId, t, Stage.Dropped);
+        _removeLive(orderId);
+        _reprice();
+        _serveWaiting(t.order.dstChainId);
     }
 
     function _onRefunded(uint256 chainId, bytes32 orderId) internal {
@@ -450,12 +503,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
     //                                   Standing orders
     // =====================================================================================
     //
-    // Money escrowed on one chain now, paid on another the moment a condition holds. The
-    // condition is any contract on Reactive Network the owner names. It watches whatever it
-    // likes and calls `release` from its own react(); the part is paid by the destination's
-    // pool in the callback of that same transaction, so the payout is one Reactive loop from
-    // the event that triggered it. Each release becomes an ordinary order, and from there
-    // everything an order goes through applies: retries, the queue, expiry and settlement.
+    // Escrowed on one chain and released to the other, in parts, by the condition contract the
+    // owner named. Each release becomes an ordinary order.
 
     function _onStandingOpened(uint256 chainId, bytes32 standingId, bytes calldata data) internal {
         OrderLib.Standing memory s = abi.decode(data, (OrderLib.Standing));
@@ -480,20 +529,19 @@ contract ClearlineHub is AbstractReactive, Ownable {
         st.payoutData = s.payoutData;
         emit StandingArmed(standingId, s.condition, s.owner, s.amount);
         _notify(s.condition, abi.encodeCall(IClearlineCondition.onArmed, (standingId, s)));
+        _addLive(standingId); // the sweep confirms it after finalityDelay
+        _ensureCron();
     }
 
-    /// @notice For a standing order's condition contract: pay `amount` of it to its recipient on
-    ///         its destination now. Call it from your react(); the payout callback goes out in
-    ///         the same transaction. The escrow must be final (armed for `finalityDelay`), so a
-    ///         release needs no instant budget: nothing an origin reorg could take back is paid.
+    /// @notice Called by the standing order's condition from its react(): pay `amount` to the
+    ///         recipient. Reverts until the origin has confirmed the escrow.
     /// @return orderId The order this part travels as.
     function release(bytes32 standingId, uint256 amount) external returns (bytes32 orderId) {
         StandingTrack storage st = _standings[standingId];
         if (msg.sender != st.condition || msg.sender == address(0)) revert NotCondition();
-        if (
-            _notifying || st.cancelled || block.timestamp < st.armedAt + finalityDelay || amount == 0
-                || amount > st.remaining
-        ) revert NotReleasable();
+        if (_notifying || st.cancelled || !st.confirmed || amount == 0 || amount > st.remaining) {
+            revert NotReleasable();
+        }
 
         OrderLib.Order memory o = OrderLib.Order({
             originChainId: st.originChainId,
@@ -523,8 +571,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         _reprice();
     }
 
-    /// @dev A released part the destination did not pay. Nothing left the origin, so the amount
-    ///      returns to the standing order, or to its owner if it was cancelled meanwhile.
+    /// @dev An unpaid part returns to the standing order, or to the owner if it was cancelled.
     function _returnRelease(bytes32 orderId, Track storage t, bytes32 sid) internal {
         StandingTrack storage st = _standings[sid];
         if (st.cancelled) {
@@ -551,7 +598,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
             emit StandingCancelled(sid, st.refundTotal);
             _notify(st.condition, abi.encodeCall(IClearlineCondition.onDisarmed, (sid)));
         }
-        // A repeated request re-sends the refund, in case the first callback was lost.
+        // a repeated request re-sends a lost refund
         _sendStandingRefund(sid, st);
     }
 
@@ -564,8 +611,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         );
     }
 
-    /// @dev Tell a condition contract what happened. Capped gas, nothing copied back, and a
-    ///      revert ignored: a condition cannot stop the hub. It cannot release from in here either.
+    /// @dev Capped gas, revert ignored; `release` is refused during the call.
     function _notify(address condition, bytes memory call_) internal {
         _notifying = true;
         uint256 gasCap = CONDITION_GAS;
@@ -575,7 +621,23 @@ contract ClearlineHub is AbstractReactive, Ownable {
         _notifying = false;
     }
 
-    /// @notice What a standing order can still release, and whether it can release at all yet.
+    function _onStandingConfirmed(uint256 chainId, bytes32 sid, bool exists) internal {
+        StandingTrack storage st = _standings[sid];
+        if (st.originChainId != chainId || st.confirmed || st.cancelled) return;
+        _removeLive(sid);
+        if (exists) {
+            st.confirmed = true;
+            emit StandingConfirmed(sid);
+            return;
+        }
+        // owed back, in case the escrow is included again and the owner cancels
+        st.cancelled = true;
+        st.refundTotal += st.remaining;
+        st.remaining = 0;
+        emit StandingDropped(sid);
+        _notify(st.condition, abi.encodeCall(IClearlineCondition.onDisarmed, (sid)));
+    }
+
     function standing(bytes32 standingId)
         external
         view
@@ -585,11 +647,12 @@ contract ClearlineHub is AbstractReactive, Ownable {
             uint256 remaining,
             bool cancelled,
             uint64 armedAt,
-            uint32 releases
+            uint32 releases,
+            bool confirmed
         )
     {
         StandingTrack storage st = _standings[standingId];
-        return (st.owner, st.condition, st.remaining, st.cancelled, st.armedAt, st.releases);
+        return (st.owner, st.condition, st.remaining, st.cancelled, st.armedAt, st.releases, st.confirmed);
     }
 
     // =====================================================================================
@@ -599,10 +662,50 @@ contract ClearlineHub is AbstractReactive, Ownable {
     function _onLiquidityDeposited(uint256 chainId, address lp, uint256 depositId, uint256 amount) internal {
         if (depositCredited[chainId][depositId]) return; // announced again
         depositCredited[chainId][depositId] = true;
+        bytes32 key = depositKey(chainId, depositId);
+        pendingDeposits[key] = PendingDeposit({
+            chainId: chainId,
+            lp: lp,
+            depositId: depositId,
+            amount: amount,
+            seenAt: uint64(block.timestamp),
+            lastActionAt: 0,
+            attempts: 0,
+            open: true
+        });
+        // usable for payouts on its own chain now; shares only after confirmation
+        _creditInventory(chainId, amount);
+        totalPendingDeposits += amount;
+        _addLive(key);
+        _ensureCron();
+        emit DepositSeen(lp, chainId, depositId, amount);
+        _reprice();
+        _serveWaiting(chainId);
+    }
+
+    function _onDepositConfirmed(uint256 chainId, uint256 depositId, bool exists, address lp, uint256 amount)
+        internal
+    {
+        bytes32 key = depositKey(chainId, depositId);
+        PendingDeposit storage d = pendingDeposits[key];
+        if (!d.open) return;
+        d.open = false;
+        _removeLive(key);
+        if (!exists) {
+            totalPendingDeposits -= d.amount;
+            _debitInventory(chainId, d.amount);
+            depositCredited[chainId][depositId] = false; // can be announced again if it reappears
+            emit DepositDropped(d.lp, chainId, depositId, d.amount);
+            _reprice();
+            return;
+        }
+        // priced before it leaves totalPendingDeposits; the chain's lp and amount win
         uint256 shares = _toShares(amount);
+        totalPendingDeposits -= d.amount;
+        if (amount > d.amount) _creditInventory(chainId, amount - d.amount);
+        else if (amount < d.amount) _debitInventory(chainId, d.amount - amount);
         sharesOf[lp] += shares;
         totalShares += shares;
-        _creditInventory(chainId, amount);
         emit SharesMinted(lp, chainId, amount, shares);
         _reprice();
     }
@@ -614,34 +717,84 @@ contract ClearlineHub is AbstractReactive, Ownable {
             emit WithdrawalRejected(lp, chainId, requestId, REJECT_SHARES);
             return;
         }
-        uint256 amount = (shares * totalAssets()) / totalShares;
-        if (amount == 0 || amount > available(chainId)) {
-            emit WithdrawalRejected(lp, chainId, requestId, REJECT_LIQUIDITY);
+        sharesOf[lp] -= shares;
+        LpRequest storage r = lpRequests[key];
+        r.chainId = chainId;
+        r.lp = lp;
+        r.requestId = requestId;
+        r.shares = shares;
+        r.open = true;
+        r.waiting = true;
+        _serveWaiting(chainId);
+        if (waitingHead[chainId] == _waitingLp[chainId].length && _approveLp(key, r)) {
+            _reprice();
             return;
         }
-        sharesOf[lp] -= shares;
-        totalShares -= shares;
-        lpReserved[chainId] += amount;
+        _waitingLp[chainId].push(key);
+        emit WithdrawalWaiting(lp, chainId, requestId, shares);
+    }
+
+    /// @dev If `available` covers it: burns the shares, reserves the amount, sends `payLp`.
+    function _approveLp(bytes32 key, LpRequest storage r) internal returns (bool) {
+        (uint256 amount, uint256 fee) = _quoteWithdrawal(r.chainId, r.shares);
+        if (amount == 0 || amount > available(r.chainId)) return false;
+        totalShares -= r.shares;
+        r.amount = amount;
+        r.waiting = false;
+        r.attempts = 1;
+        r.lastActionAt = uint64(block.timestamp);
+        lpReserved[r.chainId] += amount;
         totalLpReserved += amount;
-        lpRequests[key] = LpRequest({
-            chainId: chainId,
-            lp: lp,
-            requestId: requestId,
-            amount: amount,
-            lastActionAt: uint64(block.timestamp),
-            queuedAt: 0,
-            attempts: 1,
-            acked: false,
-            cancelling: false,
-            open: true
-        });
         _addLive(key);
-        emit WithdrawalApproved(lp, chainId, requestId, shares, amount);
+        emit WithdrawalApproved(r.lp, r.chainId, r.requestId, r.shares, amount, fee);
         _callback(
-            chainId, abi.encodeCall(IClearlineSpoke.payLp, (address(0), lp, requestId, amount)), GAS_PAY_LP
+            r.chainId,
+            abi.encodeCall(IClearlineSpoke.payLp, (address(0), r.lp, r.requestId, amount)),
+            GAS_PAY_LP
         );
         _ensureCron();
-        _reprice();
+        return true;
+    }
+
+    /// @dev Approves waiting withdrawals in order until one does not fit. Called wherever
+    ///      `available(chainId)` can rise, and by the sweep.
+    function _serveWaiting(uint256 chainId) internal {
+        bytes32[] storage line = _waitingLp[chainId];
+        uint256 head = waitingHead[chainId];
+        uint256 end = line.length;
+        bool approved;
+        for (uint256 i; i < MAX_LP_SCAN && head < end; ++i) {
+            bytes32 key = line[head];
+            LpRequest storage r = lpRequests[key];
+            if (r.waiting) {
+                if (!_approveLp(key, r)) break;
+                approved = true;
+            }
+            ++head;
+        }
+        waitingHead[chainId] = head;
+        if (approved) _reprice();
+    }
+
+    function _onWithdrawalCancel(uint256 chainId, address lp, uint256 requestId) internal {
+        LpRequest storage r = lpRequests[lpRequestKey(chainId, requestId)];
+        if (!r.waiting || r.lp != lp) return; // approved already: it is paid as usual
+        r.waiting = false;
+        r.open = false;
+        sharesOf[lp] += r.shares;
+        emit WithdrawalCancelled(lp, chainId, requestId, r.shares);
+        _serveWaiting(chainId);
+    }
+
+    function _quoteWithdrawal(uint256 chainId, uint256 shares)
+        internal
+        view
+        returns (uint256 amount, uint256 fee)
+    {
+        if (totalShares == 0) return (0, 0);
+        uint256 gross = (shares * totalAssets()) / totalShares;
+        fee = (gross * withdrawalFeeBps(chainId)) / 10_000;
+        amount = gross - fee;
     }
 
     function _onLpPaid(uint256 chainId, uint256 requestId) internal {
@@ -668,8 +821,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         LpRequest storage r = lpRequests[key];
         if (!r.open) return;
         r.open = false;
-        // Price the re-issue while the amount is still excluded from totalAssets, otherwise the
-        // LP would buy back into a pool that already counts their own money.
+        // priced while the amount is still excluded from totalAssets
         uint256 shares = _toShares(r.amount);
         lpReserved[chainId] -= r.amount;
         totalLpReserved -= r.amount;
@@ -678,6 +830,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         _removeLive(key);
         emit WithdrawalClosed(r.lp, chainId, requestId, false);
         _reprice();
+        _serveWaiting(chainId);
     }
 
     // =====================================================================================
@@ -686,6 +839,9 @@ contract ClearlineHub is AbstractReactive, Ownable {
 
     /// @dev One cron tick: service up to MAX_SWEEP live items, round-robin.
     function _sweep() internal {
+        for (uint256 i; i < chains.length; ++i) {
+            _serveWaiting(chains[i]);
+        }
         uint256 n = _live.length;
         if (n == 0) {
             _stopCron();
@@ -709,7 +865,13 @@ contract ClearlineHub is AbstractReactive, Ownable {
     function _service(bytes32 key) internal returns (bool removed) {
         Track storage t = _tracks[key];
         uint64 nowTs = uint64(block.timestamp);
-        if (t.stage == Stage.None) return _serviceLp(key, nowTs);
+        if (t.stage == Stage.None) {
+            if (lpRequests[key].open) return _serviceLp(key, nowTs);
+            if (pendingDeposits[key].open) return _serviceDeposit(key, nowTs);
+            if (_standings[key].owner != address(0)) return _serviceStanding(key, nowTs);
+            _removeLive(key);
+            return true;
+        }
 
         Stage s = t.stage;
         bool stale = nowTs >= t.lastActionAt + retryAfter;
@@ -717,7 +879,10 @@ contract ClearlineHub is AbstractReactive, Ownable {
 
         if (s == Stage.Delayed) {
             if (pastDeadline) _advance(key, t, Stage.Expiring);
-            else if (nowTs >= t.releaseAt) _advance(key, t, Stage.Delivering);
+            else if (nowTs >= t.releaseAt) _advance(key, t, Stage.Confirming);
+        } else if (s == Stage.Confirming) {
+            if (pastDeadline) _advance(key, t, Stage.Expiring);
+            else if (stale) return _retry(key, t);
         } else if (s == Stage.Delivering) {
             if (pastDeadline) _advance(key, t, Stage.Expiring);
             else if (stale) return _retry(key, t);
@@ -750,7 +915,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
                 r.cancelling = true;
                 _sendCancelLp(r, nowTs);
             } else if (nowTs >= r.lastActionAt + NUDGE_FACTOR * retryAfter) {
-                // Queued on the spoke: nudge it now and then so it re-checks its queue.
+                // queued on the spoke: nudge it
                 r.lastActionAt = nowTs;
                 _callback(
                     r.chainId,
@@ -772,6 +937,52 @@ contract ClearlineHub is AbstractReactive, Ownable {
             r.chainId,
             abi.encodeCall(IClearlineSpoke.payLp, (address(0), r.lp, r.requestId, r.amount)),
             GAS_PAY_LP
+        );
+        return false;
+    }
+
+    /// @dev After `finalityDelay`, asks the deposit's chain to confirm it.
+    function _serviceDeposit(bytes32 key, uint64 nowTs) internal returns (bool removed) {
+        PendingDeposit storage d = pendingDeposits[key];
+        if (nowTs < d.seenAt + finalityDelay) return false;
+        if (d.attempts != 0 && nowTs < d.lastActionAt + retryAfter) return false;
+        if (d.attempts >= maxAttempts) {
+            _removeLive(key);
+            emit ConfirmStuck(key);
+            return true;
+        }
+        d.attempts++;
+        d.lastActionAt = nowTs;
+        _callback(
+            d.chainId,
+            abi.encodeCall(
+                IClearlineSpoke.confirm, (address(0), bytes32(d.depositId), OrderLib.CONFIRM_DEPOSIT)
+            ),
+            GAS_CONFIRM
+        );
+        return false;
+    }
+
+    /// @dev After `finalityDelay`, asks the origin to confirm the standing escrow.
+    function _serviceStanding(bytes32 sid, uint64 nowTs) internal returns (bool removed) {
+        StandingTrack storage st = _standings[sid];
+        if (st.confirmed || st.cancelled) {
+            _removeLive(sid);
+            return true;
+        }
+        if (nowTs < st.armedAt + finalityDelay) return false;
+        if (st.attempts != 0 && nowTs < st.lastActionAt + retryAfter) return false;
+        if (st.attempts >= maxAttempts) {
+            _removeLive(sid);
+            emit ConfirmStuck(sid);
+            return true;
+        }
+        st.attempts++;
+        st.lastActionAt = nowTs;
+        _callback(
+            st.originChainId,
+            abi.encodeCall(IClearlineSpoke.confirm, (address(0), sid, OrderLib.CONFIRM_STANDING)),
+            GAS_CONFIRM
         );
         return false;
     }
@@ -831,6 +1042,12 @@ contract ClearlineHub is AbstractReactive, Ownable {
         OrderLib.Order memory o = t.order;
         if (next == Stage.Delivering) {
             _callback(o.dstChainId, _deliverCall(orderId, o), GAS_DELIVER);
+        } else if (next == Stage.Confirming) {
+            _callback(
+                o.originChainId,
+                abi.encodeCall(IClearlineSpoke.confirm, (address(0), orderId, OrderLib.CONFIRM_ORDER)),
+                GAS_CONFIRM
+            );
         } else if (next == Stage.Expiring) {
             _callback(o.dstChainId, abi.encodeCall(IClearlineSpoke.expire, (address(0), o)), GAS_EXPIRE);
         } else if (next == Stage.Settling) {
@@ -887,11 +1104,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         return level > b.capacity ? b.capacity : level;
     }
 
-    /// @dev Requote every route whose destination moved to a different inventory tier. The hub
-    ///      is the only contract that knows each chain's free liquidity, so it is the only place
-    ///      a route can be priced by how scarce its destination is. Sending into a chain that is
-    ///      running low costs more; sending into one that holds more than its share costs less,
-    ///      which pays users to rebalance the pool.
+    /// @dev Requotes every route whose destination changed inventory tier.
     function _reprice() internal {
         if (!repricing) return;
         uint256 n = chains.length;
@@ -1068,9 +1281,16 @@ contract ClearlineHub is AbstractReactive, Ownable {
             t.attempts = 0;
             t.lastActionAt = 0; // retried on the next tick
             emit StageChanged(key, resumeAt, 0);
+        } else if (pendingDeposits[key].open) {
+            if (_livePos[key] != 0) revert NotStuck(key);
+            pendingDeposits[key].attempts = 0;
+        } else if (_standings[key].owner != address(0)) {
+            StandingTrack storage st = _standings[key];
+            if (st.confirmed || st.cancelled || _livePos[key] != 0) revert NotStuck(key);
+            st.attempts = 0;
         } else {
             LpRequest storage r = lpRequests[key];
-            if (!r.open || _livePos[key] != 0) revert NotStuck(key);
+            if (!r.open || r.waiting || _livePos[key] != 0) revert NotStuck(key);
             r.attempts = 0;
             r.lastActionAt = 0;
         }
@@ -1078,16 +1298,12 @@ contract ClearlineHub is AbstractReactive, Ownable {
         _ensureCron();
     }
 
-    /// @notice Recognize the loss on an order that was paid on the destination but can never be
-    ///         settled, because its origin deposit was reorganized away. Until this is called the
-    ///         missing escrow still counts toward `totalAssets`, so the share price overstates
-    ///         the pool and the last LPs out would carry the whole loss. Writing it off spreads
-    ///         the loss across all shares. Only possible once settlement has run out of retries.
+    /// @notice Write off a paid order whose settlement ran out of retries (its deposit was
+    ///         reorganized away), spreading the loss across all shares.
     function writeOff(bytes32 orderId) external onlyOwner {
         Track storage t = _tracks[orderId];
         if (t.stage != Stage.Stuck || t.stuckFrom != Stage.Settling) revert NotStuck(orderId);
-        // If a solver paid, the loss is theirs: the pool never counted this escrow.
-        uint256 amount = t.filler == address(0) ? t.order.amount : 0;
+        uint256 amount = t.filler == address(0) ? t.order.amount : 0; // a solver's loss is not the pool's
         pendingCredit -= amount;
         _setStage(orderId, t, Stage.WrittenOff);
         emit OrderWrittenOff(orderId, amount);
@@ -1099,8 +1315,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         emit InstantResumed(originChainId);
     }
 
-    /// @notice Ask the origin once more to settle a written-off order. If the deposit was only
-    ///         delayed by the reorg and has been included again, the pool gets the escrow back.
+    /// @notice Ask the origin again to settle a written-off order, in case its deposit was re-included.
     function retrySettle(bytes32 orderId) external onlyOwner {
         Track storage t = _tracks[orderId];
         if (t.stage != Stage.WrittenOff) revert NotStuck(orderId);
@@ -1111,8 +1326,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
         );
     }
 
-    /// @notice Turn on inventory pricing. `feeBps[1]` is the fee while a destination holds
-    ///         roughly its share; fees may not fall as the destination gets scarcer.
+    /// @notice Turn on inventory pricing. `feeBps[1]` is the balanced fee; fees may not fall
+    ///         as tiers get scarcer.
     function setFeeSchedule(uint16[5] calldata feeBps) external onlyOwner {
         for (uint256 i = 1; i < 5; ++i) {
             if (feeBps[i] < feeBps[i - 1]) revert BadSchedule();
@@ -1123,8 +1338,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         _reprice();
     }
 
-    /// @notice Take back REACT the hub is not going to spend on reactions. The hub never holds
-    ///         user or LP tokens, so this is only ever its own running costs.
+    /// @notice Withdraw the hub's own lREACT; it never holds user or LP tokens.
     function withdrawReact(uint256 amount) external onlyOwner {
         (bool ok,) = msg.sender.call{value: amount}("");
         if (!ok) revert WithdrawFailed();
@@ -1165,12 +1379,41 @@ contract ClearlineHub is AbstractReactive, Ownable {
         return chains.length;
     }
 
-    /// @notice Pool value across every chain: free inventory, plus escrow owed for delivered
-    ///         orders, minus approved withdrawals not yet paid.
+    /// @notice Inventory plus escrow owed for paid orders, less reserved withdrawals, shortfall
+    ///         and unconfirmed deposits.
     function totalAssets() public view returns (uint256) {
         uint256 held = totalInventory + pendingCredit;
-        uint256 owed = totalLpReserved + totalShortfall;
+        uint256 owed = totalLpReserved + totalShortfall + totalPendingDeposits;
         return held > owed ? held - owed : 0;
+    }
+
+    /// @notice Fee on an LP withdrawal paid on `chainId`: what a transfer into it pays now.
+    function withdrawalFeeBps(uint256 chainId) public view returns (uint16) {
+        uint256 n = chains.length;
+        uint256 total;
+        for (uint256 i; i < n; ++i) {
+            total += available(chains[i]);
+        }
+        uint8 tier = BASE_TIER;
+        if (repricing && total != 0) tier = _tierOf((available(chainId) * n * BALANCED) / total);
+        return feeSchedule[tier];
+    }
+
+    /// @notice What `shares` would pay out on `chainId` now, and the fee taken.
+    function previewWithdraw(uint256 chainId, uint256 shares)
+        external
+        view
+        returns (uint256 amount, uint256 fee)
+    {
+        return _quoteWithdrawal(chainId, shares);
+    }
+
+    function waitingCount(uint256 chainId) external view returns (uint256) {
+        return _waitingLp[chainId].length - waitingHead[chainId];
+    }
+
+    function depositKey(uint256 chainId, uint256 depositId) public pure returns (bytes32) {
+        return keccak256(abi.encode("clearline.deposit", chainId, depositId));
     }
 
     /// @notice Liquidity on `chainId` that is not promised to pending orders or withdrawals.

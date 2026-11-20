@@ -13,17 +13,9 @@ import {IClearlineSpoke} from "./interfaces/IClearlineSpoke.sol";
 import {OrderLib} from "./libraries/OrderLib.sol";
 
 /// @title ClearlineSpoke
-/// @notice One per chain. Holds pooled liquidity, escrows outgoing orders, and pays incoming
-///         orders when the hub on Reactive Network tells it to.
-///
-///         Origin side:      open() escrows the user's tokens and emits OrderOpened.
-///                           settle() / refund() resolve the escrow once the destination decided.
-///         Destination side: deliver() pays (or queues) the recipient; expire() closes an
-///                           unpaid order after its deadline. This chain is the single place
-///                           where "paid" vs "expired" is decided, so an order can never be both.
-///
-/// @dev Every callback is idempotent: repeating it is a no-op that re-emits the current state,
-///      which lets the hub retry safely and converge even if it missed an event.
+/// @notice One per chain: holds pool liquidity, escrows outgoing orders and pays incoming ones on
+///         the hub's callbacks. The destination alone decides paid or expired.
+/// @dev Callbacks are idempotent: a repeat re-emits the current state, so the hub can retry.
 contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -44,13 +36,12 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     struct Escrow {
         address sender;
         uint40 fillDeadline;
-        /// @dev When OrderOpened was last emitted for this order, for the `announce` cooldown.
-        uint40 announcedAt;
+        uint40 announcedAt; // for the `announce` cooldown
         EscrowStatus status;
         uint256 amount;
     }
 
-    /// @notice An LP deposit, kept so that its event can be emitted again if the hub missed it.
+    /// @notice Kept so the deposit can be announced again, and confirmed.
     struct LpDeposit {
         address lp;
         uint40 announcedAt;
@@ -91,13 +82,11 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     }
 
     uint16 public constant MAX_FEE_BPS = 100; // 1%
-    /// @notice Upper bound on queue entries processed inside a single call, keeps callbacks
-    ///         well under their gas limits.
+    /// @notice Queue entries processed per call (gas bound).
     uint256 public constant MAX_INLINE_DRAIN = 5;
-    /// @notice Minimum time between two announcements of the same order or deposit. Every event of
-    ///         this contract costs the hub a reaction, so repeating one is not free for the protocol.
+    /// @notice Between announcements of the same order or deposit; each costs the hub a reaction.
     uint40 public constant ANNOUNCE_COOLDOWN = 60 seconds;
-    /// @notice Gas a recipient's onClearlinePayout may use. It cannot make the payout fail.
+    /// @notice Gas cap on a recipient's onClearlinePayout.
     uint256 public constant PAYOUT_CALL_GAS = 300_000;
     /// @notice Longest condition or payout data a standing order may carry.
     uint256 public constant MAX_DATA_LENGTH = 512;
@@ -112,6 +101,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     uint256 public nonce;
     uint256 public withdrawalNonce;
     uint256 public depositNonce;
+    mapping(uint256 requestId => address lp) public withdrawalOwner;
 
     /// @notice Pool-owned tokens available to pay out.
     uint256 public liquidity;
@@ -175,8 +165,8 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     // =====================================================================================
 
     /// @notice Escrow `amount` here and have `amount - fee` delivered to `recipient` on `dstChainId`.
-    /// @param fillDeadline Unix timestamp after which the destination will not pay and the order
-    ///        is refunded here. Timestamps, not block numbers: Base Sepolia makes a block every 200ms.
+    /// @param fillDeadline Unix time after which the destination will not pay; the order is then
+    ///        refunded here.
     function open(uint256 dstChainId, address recipient, uint256 amount, uint64 fillDeadline)
         external
         nonReentrant
@@ -185,8 +175,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         return _open(dstChainId, recipient, amount, fillDeadline, 0);
     }
 
-    /// @notice `open`, reverting unless at least `minAmountOut` will be delivered. The route fee
-    ///         follows the pool's inventory and can change between quoting and inclusion.
+    /// @notice `open`, reverting unless at least `minAmountOut` will be delivered (the fee can move).
     function openAtLeast(
         uint256 dstChainId,
         address recipient,
@@ -198,8 +187,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     }
 
     /// @notice `open` without a separate approval transaction, for tokens with EIP-2612 (USDC has it).
-    /// @dev A permit sits in the mempool where anyone can submit it first. The allowance exists
-    ///      either way, so a permit that fails is ignored and the transfer decides.
+    /// @dev A failed permit is ignored (anyone can front-run it); the transfer decides.
     function openWithPermit(
         uint256 dstChainId,
         address recipient,
@@ -262,21 +250,15 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     //                                       Solvers
     // =====================================================================================
 
-    /// @notice Pay an order here from your own funds and be repaid its escrow on the origin.
-    ///         The pool pays most orders itself within seconds. It holds back the ones over its
-    ///         instant budget and the ones it has no liquidity for; those are open to anyone who
-    ///         will take them. Once this call succeeds the order can no longer expire, so the
-    ///         escrow can only go to `repayTo`: the hub sees the Delivered event and releases it.
-    /// @dev A solver must check for themselves that the order exists on the origin and is final
-    ///      enough for them. This chain cannot know; filling an order that was never opened pays
-    ///      its recipient and is never repaid. ClearlineResolver describes this call to solvers
-    ///      in ERC-7683 terms.
+    /// @notice Pay an order here with your own funds; its escrow repays `repayTo` on the origin.
+    /// @dev This chain cannot check the origin: filling an order that was never opened is never
+    ///      repaid. See ClearlineResolver for the ERC-7683 description.
     /// @param order The order exactly as emitted by OrderOpened on the origin.
     /// @param repayTo Receives `order.amount` on the origin chain.
     function fill(OrderLib.Order calldata order, address repayTo) external nonReentrant {
         if (repayTo == address(0)) revert ZeroAddress();
         bytes32 key = _inboundKey(order);
-        // A part released from a standing order may carry payout data only the pool can deliver.
+        // released parts may carry payout data, which only the pool delivers
         if (order.nonce & OrderLib.RELEASE_BIT != 0) revert NotFillable(key);
         PayoutStatus status = payoutStatus[key];
         if (status != PayoutStatus.None && status != PayoutStatus.Queued) revert AlreadyResolved(key);
@@ -294,13 +276,10 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     //                                  Standing orders
     // =====================================================================================
 
-    /// @notice Escrow `amount` here until `condition`, a contract on Reactive Network, releases
-    ///         it to `recipient` on `dstChainId`, in one part or several. The pool on the
-    ///         destination pays each part in the same Reactive transaction that releases it, at
-    ///         this route's fee as of now. Cancel to get back whatever was never released.
+    /// @notice Escrow `amount` until `condition` (a contract on Reactive Network) releases it, in
+    ///         parts, to `recipient` on `dstChainId`. The route fee is fixed now.
     /// @param conditionData Read by the condition, for example which loan to protect.
-    /// @param payoutData Handed to `recipient` with each payout (IClearlineRecipient); empty for
-    ///        a plain transfer.
+    /// @param payoutData Passed to `recipient.onClearlinePayout`; empty for a plain transfer.
     function openStanding(
         uint256 dstChainId,
         address recipient,
@@ -343,9 +322,8 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         emit StandingOpened(standingId, s);
     }
 
-    /// @notice Owner: stop further releases and get back what was not released. Parts already
-    ///         released are still paid, or refunded too if the destination cannot pay them.
-    ///         Calling it again, after the cooldown, repeats the request in case the hub missed it.
+    /// @notice Owner: refund what was not released. Released parts are still paid. Can be repeated
+    ///         after the cooldown.
     function cancelStanding(bytes32 standingId) external {
         StandingEscrow storage e = standingEscrows[standingId];
         if (msg.sender != e.owner || e.owner == address(0)) revert NotOwner();
@@ -380,8 +358,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     //                                  Liquidity providers
     // =====================================================================================
 
-    /// @notice Add liquidity. Shares are minted by the hub, which is the only contract that sees
-    ///         the pool's inventory on every chain at once.
+    /// @notice Add liquidity. The hub mints shares once this chain confirms the deposit.
     function depositLiquidity(uint256 amount) external nonReentrant returns (uint256 depositId) {
         if (paused) revert Paused();
         if (amount == 0) revert ZeroAmount();
@@ -398,14 +375,10 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     //                          Telling the hub again (anyone may call)
     // =====================================================================================
     //
-    // The hub learns of an order, and of an LP deposit, from one event. Reactive Network delivers
-    // nothing to a contract that owes it fees, and what that contract missed is not delivered once
-    // it has paid. Every other event here answers a callback, so the hub gets it again by sending
-    // the callback again. These two start something and nothing would repeat them, so anyone can.
-    // The hub ignores an order it already tracks and credits each deposit once.
+    // Reactive Network does not redeliver events a contract missed while in debt. OrderOpened and
+    // LiquidityDeposited answer no callback, so anyone may emit them again; the hub dedupes.
 
-    /// @notice Emit OrderOpened again for an order whose escrow is still open. If the hub never saw
-    ///         the order, this is what gets it paid, or refunded if its deadline has passed.
+    /// @notice Emit OrderOpened again for an order whose escrow is still open.
     /// @param order The order exactly as first emitted by OrderOpened.
     function announce(OrderLib.Order calldata order) external {
         bytes32 orderId = OrderLib.id(order);
@@ -416,8 +389,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         emit OrderOpened(orderId, order);
     }
 
-    /// @notice Emit LiquidityDeposited again for a deposit made here. If the hub never saw the
-    ///         deposit, this is what mints its shares.
+    /// @notice Emit LiquidityDeposited again for a deposit made here.
     function announceDeposit(uint256 depositId) external {
         LpDeposit storage d = lpDeposits[depositId];
         if (d.lp == address(0)) revert UnknownDeposit(depositId);
@@ -431,12 +403,18 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         if (block.timestamp < availableAt) revert AnnouncedRecently(availableAt);
     }
 
-    /// @notice Ask the hub to redeem `shares` for tokens on this chain. The hub approves it only if
-    ///         this chain has liquidity that is not already promised to pending orders.
+    /// @notice Redeem `shares` for tokens on this chain. Waits if the chain lacks free liquidity.
     function requestWithdrawal(uint256 shares) external returns (uint256 requestId) {
         if (shares == 0) revert ZeroAmount();
         requestId = ++withdrawalNonce;
+        withdrawalOwner[requestId] = msg.sender;
         emit WithdrawalRequested(msg.sender, requestId, shares);
+    }
+
+    /// @notice Cancel a withdrawal the hub has not approved yet; its shares are returned.
+    function cancelWithdrawal(uint256 requestId) external {
+        if (withdrawalOwner[requestId] != msg.sender) revert NotOwner();
+        emit WithdrawalCancelRequested(msg.sender, requestId);
     }
 
     /// @notice Pay queued payouts that liquidity now covers. Anyone can call it; the hub never needs to.
@@ -521,8 +499,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             return;
         }
         if (e.status != EscrowStatus.Open) {
-            // Nothing here to settle against. Tell the hub instead of reverting, so it can stop
-            // trusting unfinalized deposits from this chain right away.
+            // no escrow: the deposit was reorganized away; report it rather than revert
             emit SettleRejected(orderId);
             return;
         }
@@ -605,8 +582,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     }
 
     /// @inheritdoc IClearlineSpoke
-    /// @dev Emits nothing on purpose: the hub is subscribed to every event of this contract and
-    ///      pays for each reaction. The quote is recorded by the hub's RouteRepriced event.
+    /// @dev No event: each would cost the hub a reaction. The hub's RouteRepriced records it.
     function setRouteFee(address rvm, uint256 dstChainId, uint16 feeBps_, uint64 epoch)
         external
         onlyHub(rvm)
@@ -657,13 +633,31 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             emit LpPaid(lp, requestId, amount);
             return;
         }
-        // None: the payLp never arrived; marking it Failed stops a late copy from paying.
+        // None: payLp never arrived; Failed stops a late copy from paying
         payoutStatus[key] = PayoutStatus.Failed;
         emit LpPayoutFailed(lp, requestId, amount);
         if (status == PayoutStatus.Queued) {
             queuedTotal -= amount;
             _drain(MAX_INLINE_DRAIN);
         }
+    }
+
+    /// @inheritdoc IClearlineSpoke
+    function confirm(address rvm, bytes32 key, uint8 kind) external onlyHub(rvm) {
+        bool exists;
+        address lp;
+        uint256 amount;
+        if (kind == OrderLib.CONFIRM_ORDER) {
+            exists = escrows[key].status == EscrowStatus.Open;
+        } else if (kind == OrderLib.CONFIRM_STANDING) {
+            exists = standingEscrows[key].owner != address(0);
+        } else if (kind == OrderLib.CONFIRM_DEPOSIT) {
+            LpDeposit storage d = lpDeposits[uint256(key)];
+            exists = d.lp != address(0);
+            lp = d.lp;
+            amount = d.amount;
+        }
+        emit Confirmed(key, kind, exists, lp, amount);
     }
 
     // =====================================================================================
@@ -698,8 +692,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         emit PausedSet(paused_);
     }
 
-    /// @notice Settle any debt with the callback proxy from this contract's ETH balance.
-    ///         A spoke in debt receives no callbacks, so anyone may restart it.
+    /// @notice Pay this spoke's callback debt from its ETH balance. Anyone may call it.
     function coverDebt() external {
         _coverDebt();
     }
@@ -767,9 +760,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         if (data.length != 0) _callRecipient(key, to, amount, data);
     }
 
-    /// @dev Hand the recipient the payout data, in the payout's own transaction. Capped gas, no
-    ///      copy of whatever it returns, and its revert only shows in PayoutCalled: a recipient
-    ///      cannot undo or block a payout, nor make this call cost more than the cap.
+    /// @dev Capped gas, return data ignored; a revert only shows in PayoutCalled.
     function _callRecipient(bytes32 key, address to, uint256 amount, bytes memory data) internal {
         bytes memory call_ = abi.encodeCall(IClearlineRecipient.onClearlinePayout, (key, amount, data));
         uint256 gasCap = PAYOUT_CALL_GAS;
@@ -802,8 +793,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         );
     }
 
-    /// @dev Moves the head past entries that were expired out of band, so a new payout can see
-    ///      whether the queue is really empty.
+    /// @dev Skips entries already resolved, so a new payout sees whether the queue is empty.
     function _skipStale() internal {
         uint256 head = queueHead;
         uint256 end = _queue.length;

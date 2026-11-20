@@ -8,18 +8,15 @@ import {IClearlineRecipient} from "../interfaces/IClearlineRecipient.sol";
 import {IMorphoBlue, MarketParams, MorphoShares} from "./IMorphoBlue.sol";
 
 /// @title RescueReceiver
-/// @notice On the loan's chain. A Rescue standing order names this contract as its recipient and
-///         the borrower as its payout data, so when Clearline pays a rescue here it calls
-///         `onClearlinePayout` in the same transaction, and the borrower's Morpho Blue loan is
-///         repaid before that transaction ends. Whatever the loan no longer needs (it shrank, or
-///         Morpho refused) goes to the borrower; a rescue's USDC never stays here.
+/// @notice Recipient of Rescue payouts on the loan's chain: repays the borrower's Morpho Blue loan
+///         and sends any rest to the borrower, in the payout's transaction.
 contract RescueReceiver is IClearlineRecipient, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     IERC20 public immutable usdc;
     IMorphoBlue public immutable morpho;
     bytes32 public immutable marketId;
-    /// @notice Clearline's spoke on this chain: the only caller it accepts.
+    /// @notice The only caller accepted.
     address public immutable spoke;
 
     address public immutable collateralToken;

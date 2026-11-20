@@ -31,7 +31,7 @@ contract ClearlineResolverTest is ReactiveSim {
         resolver = new ClearlineResolver(spokeUni, LASNA, address(hub), origins, tokens, REPAYMENT_SECONDS);
         _deposit(BASE, lp1, 10_000e6);
         _deposit(UNI, lp1, 10_000e6);
-        _pump();
+        _finalize();
     }
 
     // --------------------------------------------------------------------------- helpers

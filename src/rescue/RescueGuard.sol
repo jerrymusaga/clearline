@@ -12,23 +12,11 @@ interface IClearlineHubRelease {
 }
 
 /// @title RescueGuard
-/// @notice Rescue protects a Morpho Blue loan on one chain with USDC held on another. The
-///         borrower opens a Clearline standing order on the other chain that names this contract
-///         as its condition and RescueReceiver as its recipient. From then on:
-///
-///           Chainlink AnswerUpdated ──► this react() ──► ClearlineHub.release() ──► payout callback
-///           (or a Morpho event)          health under      (same transaction)        Base: USDC paid to
-///                                        the line?                                   RescueReceiver,
-///                                                                                    loan repaid
-///
-///         One Reactive loop from the price update to the repayment, with the money coming from
-///         the other chain. It keeps its own copy of the loan from Morpho's events (shares,
-///         collateral, the market's totals including booked interest) and of the price Morpho's
-///         Chainlink oracle reads, so it computes health the way Morpho does.
-///
-///         A release costs about 320k of a reaction's 900k gas, so one reaction starts one
-///         rescue. If more loans are under their lines, a cron subscription that ticks every
-///         block starts the rest, one per block, and ends when none is left.
+/// @notice Condition for Rescue: releases a borrower's standing order to RescueReceiver when their
+///         Morpho Blue loan falls under the plan's health line.
+/// @dev Mirrors one Morpho market and the Chainlink answer its oracle reads, and computes health
+///      as Morpho does. A release uses ~320k gas, so one starts per reaction; others that are due
+///      start one per block on a cron.
 contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     struct Loan {
         uint128 borrowShares;
@@ -53,23 +41,12 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     address internal constant CRON_SOURCE = 0x0000000000000000000000000000000000fffFfF;
 
     uint256 public constant MAX_BORROWERS = 16;
-    /// @notice A rescue Clearline has not reported on after this long no longer blocks the next.
+    /// @notice After this, an unreported rescue no longer blocks the next.
     uint64 public constant RESCUE_TIMEOUT = 10 minutes;
-    /// @notice After a release is refused or returned unpaid, wait this long before trying again
-    ///         (a top-up of the plan lifts it).
+    /// @notice Wait after a release is refused or comes back unpaid.
     uint64 public constant PAUSE = 2 minutes;
-    /// @notice How closely the guard follows the price, by how far the closest loan is from its
-    ///         line. Every update it hears costs a reaction, and the feed can update dozens of
-    ///         times an hour, so it pays for each one only when a loan is close:
-    ///
-    ///           under the line x 1.10   every price update
-    ///           under the line x 1.25   rests, and looks again on `nearSampleTopic` (Cron1000, ~18 min)
-    ///           further away            rests, and looks again on `farSampleTopic` (Cron10000, ~3 h)
-    ///
-    ///         A loan event (a borrow, a collateral withdrawal) is heard at once at every speed,
-    ///         so only price moves wait for the next look: from the far band a loan reaches its
-    ///         line only if the price falls about 20% between two looks, from the middle band
-    ///         about 9% within 18 minutes.
+    /// @notice Under line × 1.10 the guard follows every price update; under line × 1.25 it
+    ///         checks on `nearSampleTopic`; otherwise on `farSampleTopic`. Loan events always wake it.
     uint256 public constant WATCH_MARGIN_BPS = 1000;
     uint256 public constant FAR_MARGIN_BPS = 2500;
 
@@ -79,23 +56,19 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
 
     address public immutable hub;
     uint256 public immutable loanChainId;
-    uint256 public immutable cronTopic;
-    /// @notice The cron that wakes a guard resting while some loan is in the middle band.
-    uint256 public immutable nearSampleTopic;
-    /// @notice The cron that wakes a guard resting while every loan is far from its line.
-    uint256 public immutable farSampleTopic;
+    uint256 public immutable cronTopic; // per-block, while rescues are due
+    uint256 public immutable nearSampleTopic; // Cron1000
+    uint256 public immutable farSampleTopic; // Cron10000
 
     // ------------------------------------------------------------------ configuration
     address public morpho;
     bytes32 public marketId;
     uint256 public lltv;
-    /// @notice Turns a Chainlink answer into Morpho's oracle price (scaled by 1e36 and adjusted
-    ///         for decimals), the factor Morpho's Chainlink oracle applies.
+    /// @notice Chainlink answer × priceScale = Morpho's oracle price (1e36-scaled).
     uint256 public priceScale;
     address public feed;
     address public receiver;
-    /// @notice Largest single rescue.
-    uint128 public maxRescue;
+    uint128 public maxRescue; // per rescue
 
     // -------------------------------------------------------------- what it has seen
     int256 public answer;
@@ -110,10 +83,8 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     uint256 public rotation;
     bool public checkPending;
     bool public cronActive;
-    /// @notice True while subscribed to every price update; false while resting on a cron.
-    bool public watching;
-    /// @notice The cron a resting guard waits for; zero while watching.
-    uint256 public restTopic;
+    bool public watching; // subscribed to every price update
+    uint256 public restTopic; // cron it waits on while not watching
 
     event Watching(address morpho, bytes32 marketId, address feed, address receiver);
     event FeedChanged(address feed);
@@ -130,7 +101,6 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     );
     event RescueClosed(address indexed borrower, bytes32 indexed orderId, bool paid);
     event RescueRefused(address indexed borrower, uint256 amount);
-    /// @notice The borrower's plan can release nothing more; their place is free for another.
     event PlanEnded(address indexed borrower);
     event CronSubscribed(bool active);
     event WatchingChanged(bool watching);
@@ -172,9 +142,8 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         address receiver;
     }
 
-    /// @notice Point the guard at one Morpho market, the Chainlink aggregator its oracle reads,
-    ///         and the receiver, and subscribe. Configure it before anyone borrows in the market,
-    ///         so it sees every event.
+    /// @notice One-time setup. Must run before anyone borrows in the market: the guard only knows
+    ///         loans from events it has seen.
     function configure(Config calldata c) external onlyOwner {
         if (morpho != address(0)) revert AlreadyConfigured();
         morpho = c.morpho;
@@ -182,7 +151,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         lltv = c.lltv;
         priceScale = c.priceScale;
         receiver = c.receiver;
-        // Every event of this market (its id is the first topic of each), nothing else of Morpho's.
+        // topic1 of every Morpho event is the market id
         SYSTEM.subscribe(
             loanChainId, c.morpho, REACTIVE_IGNORE, uint256(c.marketId), REACTIVE_IGNORE, REACTIVE_IGNORE
         );
@@ -191,7 +160,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         emit Watching(c.morpho, c.marketId, c.feed, c.receiver);
     }
 
-    /// @notice Chainlink replaces the aggregator behind a feed from time to time; follow it.
+    /// @notice For when Chainlink replaces the aggregator behind the feed.
     function setFeed(address feed_) external onlyOwner {
         if (watching) {
             _feedSubscription(false);
@@ -207,9 +176,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         maxRescue = maxRescue_;
     }
 
-    /// @notice Take back lREACT the guard holds for its own reactions, for example when it is
-    ///         replaced. Draining it stops it reacting until anyone funds it again. Reserves
-    ///         deposited on the system contract stay there.
+    /// @notice Withdraw the guard's own lREACT balance (not system-contract reserves).
     function withdrawReact(uint256 amount) external onlyOwner {
         (bool ok,) = msg.sender.call{value: amount}("");
         if (!ok) revert WithdrawFailed();
@@ -229,11 +196,8 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     // =====================================================================================
 
     /// @inheritdoc IClearlineCondition
-    /// @dev Accepts a plan only if every payout will repay the borrower's loan on the loan's chain
-    ///      (paid to the receiver there, with the borrower as payout data), and only if the
-    ///      borrower opened it. A borrower has one plan and a newer one replaces it, so a plan
-    ///      opened by anyone else could replace theirs with a smaller one, or be cancelled to
-    ///      leave their loan unprotected while their reserve sits unused.
+    /// @dev Only the borrower's own order is accepted: a newer plan replaces the old one, so a
+    ///      stranger's could otherwise switch off their protection.
     function onArmed(bytes32 standingId, OrderLib.Standing calldata s) external {
         if (msg.sender != hub) revert NotHub();
         if (s.conditionData.length != 96 || s.dstChainId != loanChainId || s.recipient != receiver) {
@@ -262,7 +226,6 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             p.listed = true;
             borrowers.push(borrower);
         }
-        // The borrower's newer standing order replaces their plan; they can cancel the old one.
         p.standingId = standingId;
         p.remaining = uint128(s.amount);
         p.triggerBps = triggerBps;
@@ -272,10 +235,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         borrowerOf[standingId] = borrower;
         delete pausedUntil[borrower];
         emit PlanArmed(borrower, standingId, s.amount, triggerBps, targetBps);
-        // A new plan may sit close to its line: listen to the price from now on.
-        _watch();
-        // No check here: Clearline accepts no release from inside this call, and the escrow is
-        // not final yet. The next price update or loan event checks it.
+        _watch(); // the hub refuses releases inside this call; the next price update checks it
     }
 
     /// @inheritdoc IClearlineCondition
@@ -302,9 +262,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         }
     }
 
-    /// @dev Free a borrower's place once their plan can release nothing more and no rescue of
-    ///      theirs is in flight, so the guard's places are reused rather than used up. A new plan
-    ///      of theirs takes a place again.
+    /// @dev Frees the borrower's place once their plan can release nothing and no rescue is in flight.
     function _unlistIfDone(address borrower) internal {
         Plan storage p = plans[borrower];
         if (!p.listed || (p.active && p.remaining != 0) || rescues[borrower].orderId != bytes32(0)) return;
@@ -331,7 +289,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         if (from == CRON_SOURCE) {
             if (log.chainId != block.chainid) return;
             if (log.topic0 == cronTopic) _checkAll();
-            else if (restTopic != 0 && log.topic0 == restTopic) _watch(); // listen to the next price again
+            else if (restTopic != 0 && log.topic0 == restTopic) _watch();
         } else if (log.chainId == loanChainId && from == feed) {
             if (topic0 == IChainlinkAggregator.AnswerUpdated.selector) {
                 answer = int256(log.topic1);
@@ -341,8 +299,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             }
         } else if (log.chainId == loanChainId && from == morpho && bytes32(log.topic1) == marketId) {
             _onMorpho(topic0, log);
-            // A loan event can bring a loan closer to its line while the guard rests: if it now
-            // needs a closer look than the cron it rests on, listen to the next price.
+            // a borrow or withdrawal can move a loan into a closer band than the one resting
             if (!watching) {
                 uint8 tier = _tier();
                 if (tier == WATCH || (tier == NEAR && restTopic == farSampleTopic)) _watch();
@@ -402,8 +359,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     //                                       Rescues
     // =====================================================================================
 
-    /// @dev Start at most one rescue; if another loan is also under its line, tick every block
-    ///      until all are under way. Who goes first rotates.
+    /// @dev Starts one due rescue; if more are due, runs the per-block cron. Order rotates.
     function _checkAll() internal {
         uint256 n = borrowers.length;
         bool started;
@@ -422,7 +378,6 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         _stopCron();
     }
 
-    /// @dev A loan event for one borrower: check that one, without scanning everyone.
     function _checkOne(address borrower) internal {
         if (_due(borrower)) {
             if (!_start(borrower)) return;
@@ -441,13 +396,12 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         return debt != 0 && health < p.triggerBps;
     }
 
-    /// @dev Ask Clearline to pay what brings the loan back to its target health. The payout goes
-    ///      out in this same transaction.
+    /// @dev Releases what restores the target health.
     function _start(address borrower) internal returns (bool) {
         Plan storage p = plans[borrower];
         (uint256 health, uint256 debt, uint256 maxBorrow) = _health(loans[borrower]);
         uint256 safeDebt = (maxBorrow * 10_000) / p.targetBps;
-        // Gross up for Clearline's fee so what arrives is what the loan needs.
+        // grossed up for the fee
         uint256 amount = ((debt - safeDebt) * 10_000) / (10_000 - p.feeBps) + 1;
         if (amount > p.remaining) amount = p.remaining;
         if (amount > maxRescue) amount = maxRescue;
@@ -457,7 +411,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             emit RescueStarted(borrower, orderId, amount, health, debt);
             return true;
         } catch {
-            // Not final yet, or cancelled: try again later.
+            // not confirmed yet, or cancelled
             pausedUntil[borrower] = uint64(block.timestamp) + PAUSE;
             emit RescueRefused(borrower, amount);
             return false;
@@ -486,7 +440,6 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         emit CronSubscribed(false);
     }
 
-    /// @dev Listen to every price update; stop the cron it rested on.
     function _watch() internal {
         if (watching) return;
         watching = true;
@@ -501,7 +454,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         emit WatchingChanged(true);
     }
 
-    /// @dev No loan is near its line: stop paying for each price update and look again on `topic`.
+    /// @dev Stops following prices until `topic` fires.
     function _rest(uint256 topic) internal {
         if (!watching) return;
         watching = false;
@@ -511,10 +464,8 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         emit WatchingChanged(false);
     }
 
-    /// @dev How closely to follow the price (see WATCH_MARGIN_BPS). WATCH while anything needs
-    ///      every update: a loan within WATCH_MARGIN_BPS of its line, a rescue in flight or
-    ///      waiting, or no price known yet. NEAR while a loan is within FAR_MARGIN_BPS. FAR
-    ///      otherwise, including when there is nothing to protect.
+    /// @dev WATCH if a loan is under line × 1.10, a rescue is pending or no price is known yet;
+    ///      NEAR under line × 1.25; otherwise FAR.
     function _tier() internal view returns (uint8 tier) {
         if (checkPending || answer <= 0) return WATCH;
         tier = FAR;
@@ -543,8 +494,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     //                                         Views
     // =====================================================================================
 
-    /// @dev Health in bps as Morpho would compute it from what the guard has seen: 10_000 is the
-    ///      liquidation line. Interest Morpho has not booked yet is not included.
+    /// @dev 10_000 = Morpho's liquidation line. Excludes interest Morpho has not booked.
     function _health(Loan memory l) internal view returns (uint256 health, uint256 debt, uint256 maxBorrow) {
         debt = MorphoShares.toAssetsUp(l.borrowShares, totalBorrowAssets, totalBorrowShares);
         uint256 price = answer > 0 ? uint256(answer) * priceScale : 0;

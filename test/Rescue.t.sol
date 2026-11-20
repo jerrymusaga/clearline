@@ -47,7 +47,7 @@ contract RescueTest is ReactiveSim {
         _deploy();
         _deposit(BASE, lp, 5_000e6); // Clearline's pool on the loan's chain
         _deposit(UNI, lp, 5_000e6);
-        _pump();
+        _finalize();
 
         // Base: a Morpho market lending USDC against WETH, priced by Chainlink's ETH/USD.
         vm.chainId(BASE);
@@ -115,7 +115,7 @@ contract RescueTest is ReactiveSim {
     ///      finality delay has passed.
     function _protect(address who, uint256 reserve) internal returns (bytes32 id) {
         id = _openPlan(who, reserve, address(receiver), abi.encode(who, TRIGGER, TARGET), abi.encode(who));
-        vm.warp(vm.getBlockTimestamp() + FINALITY_DELAY);
+        _finalize();
     }
 
     function _openPlan(
@@ -150,7 +150,7 @@ contract RescueTest is ReactiveSim {
     }
 
     function _reserve(address who) internal view returns (uint256 remaining) {
-        (,, remaining,,,) = hub.standing(standingOfBorrower[who]);
+        (,, remaining,,,,) = hub.standing(standingOfBorrower[who]);
     }
 
     function _inFlight(address who) internal view returns (bool) {
@@ -315,7 +315,7 @@ contract RescueTest is ReactiveSim {
         _openPlan(
             borrower, 500e6, address(receiver), abi.encode(borrower, TRIGGER, TARGET), abi.encode(elsewhere)
         );
-        vm.warp(vm.getBlockTimestamp() + FINALITY_DELAY);
+        _finalize();
         _price(1650);
         _pump();
         assertEq(morpho.debtOf(params, borrower), 1_200e6, "neither was used");
@@ -325,13 +325,12 @@ contract RescueTest is ReactiveSim {
     function test_AStrangersPlanForTheLoanIsIgnored() public {
         _borrow(borrower, 1e18, 1_200e6); // health 1.29
         bytes32 own = _protect(borrower, 500e6);
-        // A stranger names the borrower's loan in a small plan of their own, then cancels it.
-        // Were it accepted, it would replace the borrower's plan and leave the loan unprotected.
+        // a stranger opens a small plan for the same loan, then cancels it
         address stranger = makeAddr("stranger");
         bytes32 theirs = _openPlan(
             stranger, 1e6, address(receiver), abi.encode(borrower, TRIGGER, TARGET), abi.encode(borrower)
         );
-        vm.warp(vm.getBlockTimestamp() + FINALITY_DELAY);
+        _finalize();
         vm.chainId(UNI);
         vm.prank(stranger);
         spokeUni.cancelStanding(theirs);
@@ -355,7 +354,7 @@ contract RescueTest is ReactiveSim {
             abi.encode(borrower, uint32(12_500), uint32(15_000)),
             abi.encode(borrower)
         );
-        vm.warp(vm.getBlockTimestamp() + FINALITY_DELAY);
+        _finalize();
         (bytes32 plan, uint128 remaining, uint32 triggerBps,,,,) = guard.plans(borrower);
         assertEq(plan, second, "the newer plan is the one watched");
         assertEq(remaining, 300e6);
@@ -380,13 +379,13 @@ contract RescueTest is ReactiveSim {
             if (i == 0) first = id;
         }
         assertEq(guard.borrowerCount(), n);
-        // Every place is taken, so a newcomer's plan is ignored.
+        // full: a newcomer's plan is ignored
         address late = makeAddr("late");
         _borrow(late, 1e18, 1_200e6);
         _protect(late, 500e6);
         (,,,,, bool active,) = guard.plans(late);
         assertFalse(active, "no place left");
-        // One borrower cancels: their place is freed, and the newcomer's next plan takes it.
+        // one cancels; the newcomer's next plan takes the place
         vm.chainId(UNI);
         vm.prank(address(uint160(0xB0B0)));
         spokeUni.cancelStanding(first);
@@ -465,6 +464,7 @@ contract RescueTest is ReactiveSim {
         assertEq(morpho.debtOf(params, borrower), 1_200e6);
         assertGt(guard.pausedUntil(borrower), vm.getBlockTimestamp());
 
+        _finalize(); // Clearline confirms the reserve with Unichain
         vm.warp(vm.getBlockTimestamp() + guard.PAUSE());
         _price(1649);
         _pump();

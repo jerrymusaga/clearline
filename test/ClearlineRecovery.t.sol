@@ -24,7 +24,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
     function _seed(uint256 baseLiquidity, uint256 uniLiquidity) internal {
         if (baseLiquidity > 0) _deposit(BASE, lp1, baseLiquidity);
         if (uniLiquidity > 0) _deposit(UNI, lp1, uniLiquidity);
-        _pump();
+        _finalize();
     }
 
     // =====================================================================================
@@ -208,6 +208,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
         vm.prank(carol);
         _announceDeposit(UNI, depositId);
         _pump();
+        _finalize();
         assertEq(hub.sharesOf(lp2), 500e6);
         assertTrue(hub.depositCredited(UNI, depositId));
 
@@ -220,7 +221,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
     }
 
     function test_announceDeposit_needsARealDeposit_andWaitsOutTheCooldown() public {
-        _seed(1000e6, 0);
+        _deposit(BASE, lp1, 1000e6);
         uint256 cooldown = spokeBase.ANNOUNCE_COOLDOWN();
         vm.chainId(BASE);
         vm.expectRevert(abi.encodeWithSelector(ClearlineSpoke.UnknownDeposit.selector, 2));
@@ -232,8 +233,10 @@ contract ClearlineRecoveryTest is ReactiveSim {
         );
         spokeBase.announceDeposit(1);
 
+        _finalize();
         uint256 shares = hub.sharesOf(lp1);
-        _announceDeposit(BASE, 1); // the hub credited it long ago
+        assertEq(shares, 1000e6);
+        _announceDeposit(BASE, 1); // already credited
         _pump();
         assertEq(hub.sharesOf(lp1), shares);
     }
@@ -264,6 +267,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
 
         _announceDeposit(UNI, spokeUni.depositNonce());
         _pump();
+        _finalize();
         assertEq(hub.inventoryShortfall(UNI), 0);
         assertEq(hub.inventory(UNI), spokeUni.liquidity());
         assertApproxEqAbs(
