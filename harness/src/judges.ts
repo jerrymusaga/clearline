@@ -37,7 +37,7 @@ const repoUrl = process.env.REPO_URL ?? "https://github.com/jerrymusaga/clearlin
 const appUrl = process.env.APP_URL ?? "https://clearline-transfer.vercel.app";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 140;
+const TEST_COUNT = 142;
 /** Highest react() gas in the suite, against Reactive's 900k cap: the Rescue guard during a crash
  *  that puts 16 loans under their lines at once (`forge test --mt Crash -vv`); the hub's own worst
  *  is 407k (`--mt GasCap`). */
@@ -293,7 +293,7 @@ ${requotesSection()}
 ## 7. Settings that bound risk
 
 ${settings ? `- Instant budget into each chain: **${settings.cap} USDC**, refilling at **${settings.refill} USDC/s**. Orders above what is left wait **${settings.finality} s** before payout.
-- Worst case if an origin deposit were reorganized away after an instant payout, over a 60 s window: ${settings.cap} + ${settings.refill} × 60 = **${(settings.cap + settings.refill * 60).toFixed(2)} USDC**.` : "_Read live from the hub after deploy._"}
+- Worst case if an origin deposit were reorganized away after an instant payout, over a 60 s window: ${settings.cap} + ${settings.refill} × 60 = **${(settings.cap + settings.refill * 60).toFixed(2)} USDC**. An LP deposit is outside this bound: it can be redeemed on the other chain before it is final ([known limitations](docs/SECURITY.md#known-limitations)).` : "_Read live from the hub after deploy._"}
 - Trust model, owner powers and known limits: [docs/SECURITY.md](docs/SECURITY.md).
 
 ## 8. Reproduce

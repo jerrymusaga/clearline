@@ -130,14 +130,18 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     );
     event RescueClosed(address indexed borrower, bytes32 indexed orderId, bool paid);
     event RescueRefused(address indexed borrower, uint256 amount);
+    /// @notice The borrower's plan can release nothing more; their place is free for another.
+    event PlanEnded(address indexed borrower);
     event CronSubscribed(bool active);
     event WatchingChanged(bool watching);
 
     error AlreadyConfigured();
     error NotHub();
+    error WithdrawFailed();
 
     uint8 internal constant IGNORED_SHAPE = 1;
     uint8 internal constant IGNORED_FULL = 2;
+    uint8 internal constant IGNORED_NOT_BORROWER = 3;
 
     constructor(
         address hub_,
@@ -203,6 +207,14 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         maxRescue = maxRescue_;
     }
 
+    /// @notice Take back lREACT the guard holds for its own reactions, for example when it is
+    ///         replaced. Draining it stops it reacting until anyone funds it again. Reserves
+    ///         deposited on the system contract stay there.
+    function withdrawReact(uint256 amount) external onlyOwner {
+        (bool ok,) = msg.sender.call{value: amount}("");
+        if (!ok) revert WithdrawFailed();
+    }
+
     function _feedSubscription(bool on) internal {
         uint256 topic = uint256(IChainlinkAggregator.AnswerUpdated.selector);
         if (on) {
@@ -217,8 +229,11 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
     // =====================================================================================
 
     /// @inheritdoc IClearlineCondition
-    /// @dev Accepts a plan only if every payout will repay the borrower's loan on the loan's chain:
-    ///      paid to the receiver there, with the borrower as payout data.
+    /// @dev Accepts a plan only if every payout will repay the borrower's loan on the loan's chain
+    ///      (paid to the receiver there, with the borrower as payout data), and only if the
+    ///      borrower opened it. A borrower has one plan and a newer one replaces it, so a plan
+    ///      opened by anyone else could replace theirs with a smaller one, or be cancelled to
+    ///      leave their loan unprotected while their reserve sits unused.
     function onArmed(bytes32 standingId, OrderLib.Standing calldata s) external {
         if (msg.sender != hub) revert NotHub();
         if (s.conditionData.length != 96 || s.dstChainId != loanChainId || s.recipient != receiver) {
@@ -234,6 +249,10 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             emit PlanIgnored(standingId, IGNORED_SHAPE);
             return;
         }
+        if (s.owner != borrower) {
+            emit PlanIgnored(standingId, IGNORED_NOT_BORROWER);
+            return;
+        }
         Plan storage p = plans[borrower];
         if (!p.listed) {
             if (borrowers.length >= MAX_BORROWERS) {
@@ -243,7 +262,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             p.listed = true;
             borrowers.push(borrower);
         }
-        // A newer standing order replaces the borrower's plan; the old one can be cancelled.
+        // The borrower's newer standing order replaces their plan; they can cancel the old one.
         p.standingId = standingId;
         p.remaining = uint128(s.amount);
         p.triggerBps = triggerBps;
@@ -270,6 +289,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         if (r.orderId == orderId) delete rescues[borrower];
         if (!paid) pausedUntil[borrower] = uint64(block.timestamp) + PAUSE;
         emit RescueClosed(borrower, orderId, paid);
+        _unlistIfDone(borrower);
     }
 
     /// @inheritdoc IClearlineCondition
@@ -278,7 +298,27 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         address borrower = borrowerOf[standingId];
         if (borrower != address(0) && plans[borrower].standingId == standingId) {
             plans[borrower].active = false;
+            _unlistIfDone(borrower);
         }
+    }
+
+    /// @dev Free a borrower's place once their plan can release nothing more and no rescue of
+    ///      theirs is in flight, so the guard's places are reused rather than used up. A new plan
+    ///      of theirs takes a place again.
+    function _unlistIfDone(address borrower) internal {
+        Plan storage p = plans[borrower];
+        if (!p.listed || (p.active && p.remaining != 0) || rescues[borrower].orderId != bytes32(0)) return;
+        p.listed = false;
+        p.active = false;
+        uint256 n = borrowers.length;
+        for (uint256 i; i < n; ++i) {
+            if (borrowers[i] == borrower) {
+                borrowers[i] = borrowers[n - 1];
+                borrowers.pop();
+                break;
+            }
+        }
+        emit PlanEnded(borrower);
     }
 
     // =====================================================================================

@@ -153,10 +153,13 @@ export async function marketAvailable(): Promise<bigint> {
 /** Collateral for a visitor's test loan: small enough to spare from a faucet's ETH. */
 export const TEST_COLLATERAL = parseEther("0.005");
 
-/** What a test loan borrows: enough to leave its health near 1.6 at Morpho's price now. */
+/** What a test loan borrows: enough to leave its health near 2.0 at Morpho's price now. Protected
+ *  with the default plan (act below 1.30), that is more than 25% above its line, where the guard
+ *  looks every few hours instead of every 18 minutes, so visitors' test loans stay cheap to watch.
+ *  ETH would have to fall about 19% before the guard watches it more closely. */
 export function testBorrow(oraclePrice: bigint): bigint {
   const power = (((TEST_COLLATERAL * oraclePrice) / SCALE) * BigInt(rescue?.market.lltv ?? "0")) / WAD;
-  const amount = (power * 10_000n) / 16_000n;
+  const amount = (power * 10_000n) / 20_000n;
   return (amount / 10_000n) * 10_000n; // whole cents
 }
 

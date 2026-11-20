@@ -322,6 +322,106 @@ contract RescueTest is ReactiveSim {
         assertEq(usdcBase.balanceOf(elsewhere), 0);
     }
 
+    function test_AStrangersPlanForTheLoanIsIgnored() public {
+        _borrow(borrower, 1e18, 1_200e6); // health 1.29
+        bytes32 own = _protect(borrower, 500e6);
+        // A stranger names the borrower's loan in a small plan of their own, then cancels it.
+        // Were it accepted, it would replace the borrower's plan and leave the loan unprotected.
+        address stranger = makeAddr("stranger");
+        bytes32 theirs = _openPlan(
+            stranger, 1e6, address(receiver), abi.encode(borrower, TRIGGER, TARGET), abi.encode(borrower)
+        );
+        vm.warp(vm.getBlockTimestamp() + FINALITY_DELAY);
+        vm.chainId(UNI);
+        vm.prank(stranger);
+        spokeUni.cancelStanding(theirs);
+        _pump();
+        (bytes32 plan,,,,,,) = guard.plans(borrower);
+        assertEq(plan, own, "the borrower's own plan stands");
+
+        _price(1650); // under the 1.20 line
+        _pump();
+        assertGe(_health(borrower), TARGET, "rescued from the borrower's own reserve");
+        assertEq(usdcUni.balanceOf(stranger), 1e6, "the stranger got their money back");
+    }
+
+    function test_ABorrowersNewerPlanReplacesTheirOld() public {
+        _borrow(borrower, 1e18, 1_200e6);
+        bytes32 first = _protect(borrower, 500e6);
+        bytes32 second = _openPlan(
+            borrower,
+            300e6,
+            address(receiver),
+            abi.encode(borrower, uint32(12_500), uint32(15_000)),
+            abi.encode(borrower)
+        );
+        vm.warp(vm.getBlockTimestamp() + FINALITY_DELAY);
+        (bytes32 plan, uint128 remaining, uint32 triggerBps,,,,) = guard.plans(borrower);
+        assertEq(plan, second, "the newer plan is the one watched");
+        assertEq(remaining, 300e6);
+        assertEq(triggerBps, 12_500);
+        // Cancelling the old one leaves the new one in force.
+        vm.chainId(UNI);
+        vm.prank(borrower);
+        spokeUni.cancelStanding(first);
+        _pump();
+        _price(1700); // health about 1.22: under the new 1.25 line, over the old 1.20
+        _pump();
+        assertGe(_health(borrower), 15_000, "rescued to the new target");
+    }
+
+    function test_ACancelledPlanFreesItsPlace() public {
+        uint256 n = guard.MAX_BORROWERS();
+        bytes32 first;
+        for (uint256 i; i < n; ++i) {
+            address who = address(uint160(0xB0B0 + i));
+            _borrow(who, 1e18, 1_000e6); // health 1.55: far from a 1.20 line
+            bytes32 id = _protect(who, 100e6);
+            if (i == 0) first = id;
+        }
+        assertEq(guard.borrowerCount(), n);
+        // Every place is taken, so a newcomer's plan is ignored.
+        address late = makeAddr("late");
+        _borrow(late, 1e18, 1_200e6);
+        _protect(late, 500e6);
+        (,,,,, bool active,) = guard.plans(late);
+        assertFalse(active, "no place left");
+        // One borrower cancels: their place is freed, and the newcomer's next plan takes it.
+        vm.chainId(UNI);
+        vm.prank(address(uint160(0xB0B0)));
+        spokeUni.cancelStanding(first);
+        _pump();
+        assertEq(guard.borrowerCount(), n - 1, "the cancelled plan's place is free");
+        _protect(late, 500e6);
+        (,,,,, active,) = guard.plans(late);
+        assertTrue(active, "the newcomer is protected");
+        _price(1650); // only the newcomer is under the 1.20 line
+        _pump();
+        assertGe(_health(late), TARGET, "and rescued");
+    }
+
+    function test_AUsedUpPlanFreesItsPlace() public {
+        _borrow(borrower, 1e18, 1_200e6);
+        _protect(borrower, 50e6); // less than the rescue needs
+        assertEq(guard.borrowerCount(), 1);
+        _price(1650);
+        _pump();
+        assertEq(_reserve(borrower), 0, "all of it was sent");
+        assertEq(guard.borrowerCount(), 0, "the place is free again");
+    }
+
+    function test_OnlyTheOwnerTakesBackTheGuardsReact() public {
+        vm.chainId(LASNA);
+        address operator = makeAddr("operator");
+        guard.transferOwnership(operator);
+        vm.prank(operator);
+        guard.withdrawReact(1 ether);
+        assertEq(operator.balance, 1 ether);
+        vm.prank(makeAddr("stranger"));
+        vm.expectRevert();
+        guard.withdrawReact(1 ether);
+    }
+
     function test_CancellingThePlanStopsRescues() public {
         _borrow(borrower, 1e18, 1_200e6);
         bytes32 id = _protect(borrower, 500e6);

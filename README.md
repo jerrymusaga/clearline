@@ -224,7 +224,7 @@ JUDGES.md                    generated: contracts, every flow with tx links, lat
 Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
 
 ```bash
-forge test                                   # 140 tests: e2e, unit, fuzz, invariants, standing orders, Rescue
+forge test                                   # 142 tests: e2e, unit, fuzz, invariants, standing orders, Rescue
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
 ```
 

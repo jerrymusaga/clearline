@@ -49,6 +49,46 @@ timestamps.
 - **Sequential vs burst.** Default runs open one order at a time. `--burst N` opens N concurrent orders per
   round to show behavior under load.
 
+## Rescue
+
+A rescue is timed on one chain's clock: from the Base block of the event that put the loan under its
+line, to the Base block of the payout that repaid it. In between, the guard's reaction and Clearline's
+release happen in one Lasna transaction.
+
+The first rescue on testnet, from
+[`harness/results/rescue-testnet.json`](../harness/results/rescue-testnet.json):
+
+| step | chain | block | timestamp | transaction |
+|---|---|---|---|---|
+| A Morpho borrow of 1 USDC takes the loan's health from 1.384 to 1.288, under its 1.30 line | Base Sepolia | 60287335 | 1794979335 | [`0x24146e20…3eeb42`](https://sepolia.basescan.org/tx/0x24146e209da702c00a0c4fab3a3cc709d565f62059483f1f39731978493eeb42) |
+| The guard reacts and calls `ClearlineHub.release`, which requests the payout | Reactive Lasna | | | [`0x74670e9f…c749c0`](https://lasna.reactscan.net/tx/0x74670e9ff5b6ef9b8c9d458b75f42e81f0bd76ffd746db1149ed0f4f25c749c0) |
+| Base's pool pays RescueReceiver, which repays 1.617392 USDC of the loan in the same transaction; health 1.45 | Base Sepolia | 60287341 | 1794979337 | [`0xc42ba7dc…6d2a96`](https://sepolia.basescan.org/tx/0xc42ba7dc8508f159bf3422646450b10348d0d08da5ada703fa0c8544d46d2a96) |
+
+By timestamps that is 2 s. Because both ends are on Base, the blocks give a finer answer:
+
+- **Base Sepolia's block clock.** It makes a block every 200 ms (blocks 60286335 and 60287335 are exactly
+  200 s apart) and gives the five blocks of each second the same timestamp.
+- **Where the two ends fall.** The borrow's block was the last of its second, and the payout's block was
+  the first of its second, six blocks later.
+- **Result:** by blocks, the loop took 1.2 s.
+
+That is the loop once the guard has heard the event. When it hears the event depends on what the event
+is, and on how far the nearest protected loan is from its line:
+
+| event | when the guard hears it |
+|---|---|
+| a borrow or a collateral withdrawal in the market | at once, at every speed |
+| an ETH/USD update, while some loan is within 10% of its line | at once: it follows every update (Base Sepolia's feed updated 195 times in 13.5 hours) |
+| an ETH/USD update, while the nearest loan is within 25% of its line | at the first update after its next look; it looks every 1,000 Lasna blocks (about 19 minutes) |
+| an ETH/USD update, while every loan is further away | at the first update after its next look; it looks every 10,000 Lasna blocks (about 3 hours) |
+
+Lasna's block time varies. Over the current guard's first day its blocks averaged 1.11 s, and one
+10,000-block stretch took 3.9 hours. The two slower looks stretch with it.
+
+The first rescue was started by a borrow. A rescue started by a price update takes the same path from the
+update on; on the simulator it lands one Reactive loop after the update
+(`test_PriceDropRepaysTheLoanFromTheOtherChainInOneLoop`).
+
 ## Reproduce
 
 ```bash
