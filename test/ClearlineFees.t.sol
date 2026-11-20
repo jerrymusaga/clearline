@@ -192,10 +192,8 @@ contract ClearlineFeesTest is ReactiveSim {
         _pump();
         assertEq(hub.waitingCount(UNI), 3);
         maxReactGas = 0;
-        _deposit(UNI, makeAddr("lp2"), 1000e6); // the reaction to it approves two
+        _deposit(UNI, makeAddr("lp2"), 1000e6); // approves two; the first payout landing, the third
         _pump();
-        assertEq(hub.waitingCount(UNI), 1);
-        _tick(1); // the sweep approves the third
         assertEq(hub.waitingCount(UNI), 0);
         // the later two pay the next tier (20 bps), plus a little from the earlier fees
         assertApproxEqAbs(
@@ -206,6 +204,47 @@ contract ClearlineFeesTest is ReactiveSim {
         );
         assertLt(maxReactGas, 900_000);
         console.log("max react() gas, two waiting withdrawals approved:", maxReactGas);
+    }
+
+    function test_withdrawalWaitsWhileTheFeeIsAboveTheLpsLimit() public {
+        _deposit(BASE, lp1, 3000e6);
+        _deposit(UNI, lp1, 1000e6);
+        _finalize();
+        assertEq(hub.withdrawalFeeBps(UNI), 10);
+        vm.chainId(UNI);
+        vm.prank(lp1);
+        uint256 id = spokeUni.requestWithdrawal(500e6, 5); // pays at most 5 bps
+        _pump();
+        assertTrue(
+            hub.lpRequestOf(hub.lpRequestKey(UNI, id)).waiting, "the liquidity is there, the fee is too high"
+        );
+
+        _deposit(UNI, makeAddr("lp2"), 2000e6); // Unichain back to its share: 5 bps
+        _pump();
+        assertFalse(hub.lpRequestOf(hub.lpRequestKey(UNI, id)).waiting);
+        assertEq(usdcUni.balanceOf(lp1), 500e6 - (500e6 * 5) / 10_000);
+    }
+
+    function test_theLastLpOutPaysNoFee() public {
+        _deposit(BASE, lp1, 2000e6);
+        _finalize();
+        assertGt(hub.withdrawalFeeBps(BASE), 0);
+        _requestWithdrawal(BASE, lp1, 2000e6);
+        _pump();
+        assertEq(usdcBase.balanceOf(lp1), 2000e6, "no LP is left to keep a fee");
+        assertEq(hub.totalShares(), 0);
+    }
+
+    function test_aFailedLpPayoutGivesTheFeeBackToo() public {
+        _deposit(BASE, lp1, 3000e6);
+        _deposit(UNI, makeAddr("lp2"), 1000e6);
+        _finalize();
+        uint256 before = hub.previewRedeem(hub.sharesOf(lp1));
+        usdcUni.setBlocked(lp1, true); // the payout to lp1 fails on Unichain
+        _requestWithdrawal(UNI, lp1, 500e6);
+        _pump();
+        assertEq(usdcUni.balanceOf(lp1), 0);
+        assertApproxEqAbs(hub.previewRedeem(hub.sharesOf(lp1)), before, 1, "shares back, fee included");
     }
 }
 

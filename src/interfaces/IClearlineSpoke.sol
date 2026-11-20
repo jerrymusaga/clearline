@@ -39,7 +39,9 @@ interface IClearlineSpoke {
     // ------------------------------------------------------------------ liquidity
     /// @notice Emitted by `depositLiquidity` and again by `announceDeposit`.
     event LiquidityDeposited(address indexed lp, uint256 indexed depositId, uint256 amount);
-    event WithdrawalRequested(address indexed lp, uint256 indexed requestId, uint256 shares);
+    event WithdrawalRequested(
+        address indexed lp, uint256 indexed requestId, uint256 shares, uint16 maxFeeBps
+    );
     event WithdrawalCancelRequested(address indexed lp, uint256 indexed requestId);
 
     // ----------------------------------------------------------------- finality

@@ -421,6 +421,74 @@ contract RescueTest is ReactiveSim {
         guard.withdrawReact(1 ether);
     }
 
+    function _repayAll(address who) internal {
+        vm.chainId(BASE);
+        (, uint128 shares,) = morpho.position(marketId, who);
+        uint256 debt = morpho.debtOf(params, who);
+        usdcBase.mint(who, debt);
+        vm.startPrank(who);
+        usdcBase.approve(address(morpho), debt);
+        morpho.repay(params, 0, shares, who, "");
+        vm.stopPrank();
+    }
+
+    function test_APlanWithoutALoanTakesNoPlaceUntilItBorrows() public {
+        _protect(borrower, 500e6);
+        assertEq(guard.borrowerCount(), 0);
+        _borrow(borrower, 1e18, 1_200e6); // health 1.29
+        assertEq(guard.borrowerCount(), 1, "listed on its first borrow");
+        _price(1650);
+        _pump();
+        assertGe(_health(borrower), TARGET);
+    }
+
+    function test_RepayingInFullFreesThePlace() public {
+        _borrow(borrower, 1e18, 1_200e6);
+        _protect(borrower, 500e6);
+        assertEq(guard.borrowerCount(), 1);
+        _repayAll(borrower);
+        _pump();
+        assertEq(guard.borrowerCount(), 0, "no loan, no place");
+        (,,,,, bool active,) = guard.plans(borrower);
+        assertTrue(active, "the plan stays for the next loan");
+    }
+
+    function test_AConfirmedReserveRescuesALoanAlreadyUnderItsLine() public {
+        _borrow(borrower, 1e18, 1_200e6); // health 1.29, under a 1.35 line
+        _openPlan(
+            borrower,
+            500e6,
+            address(receiver),
+            abi.encode(borrower, uint32(13_500), uint32(15_000)),
+            abi.encode(borrower)
+        );
+        _price(1800); // before confirmation the release is refused and the borrower paused
+        _pump();
+        assertGt(guard.pausedUntil(borrower), vm.getBlockTimestamp());
+        _finalize(); // confirmed: the guard is told, and starts the rescue on the next block
+        _tickAll(1, CRON1);
+        assertGe(_health(borrower), 15_000, "rescued without waiting out the pause");
+    }
+
+    function test_RescueUsdcTheBorrowerCannotReceiveIsHeldForThem() public {
+        _borrow(borrower, 1e18, 1_200e6);
+        _protect(borrower, 500e6);
+        _price(1650);
+        _relayLogs(); // released; the payout is on its way
+        _repayAll(borrower); // so there is nothing left to repay when it lands
+        usdcBase.setBlocked(borrower, true);
+        _pump();
+        uint256 owed = receiver.owed(borrower);
+        assertGt(owed, 0, "held for the borrower");
+        assertEq(usdcBase.balanceOf(address(receiver)), owed);
+
+        address elsewhere = makeAddr("elsewhere");
+        vm.prank(borrower);
+        receiver.claim(elsewhere);
+        assertEq(usdcBase.balanceOf(elsewhere), owed);
+        assertEq(receiver.owed(borrower), 0);
+    }
+
     function test_CancellingThePlanStopsRescues() public {
         _borrow(borrower, 1e18, 1_200e6);
         bytes32 id = _protect(borrower, 500e6);
@@ -677,7 +745,7 @@ contract RescueTest is ReactiveSim {
         vm.chainId(BASE);
         uint256 shares = (hub.sharesOf(lp) * 4_990) / 10_000; // nearly all of Base's 5,000
         vm.prank(lp);
-        spokeBase.requestWithdrawal(shares);
+        spokeBase.requestWithdrawal(shares, 10_000);
         _pump();
         assertLt(spokeBase.liquidity(), 100e6);
     }

@@ -50,6 +50,23 @@ contract ClearlineSolverTest is ReactiveSim {
         _assertHubMatchesSpokes();
     }
 
+    function test_solverCanFillAHeldOrderWhoseConfirmationIsStuck() public {
+        _seed(10_000e6, 10_000e6);
+        (bytes32 id, OrderLib.Order memory order) = _openOrder(BASE, alice, bob, 1500e6, 3600);
+        _pump();
+        dropNextCallbacks = MAX_ATTEMPTS; // every confirm request is lost
+        _tick(FINALITY_DELAY);
+        for (uint256 i; i < MAX_ATTEMPTS; ++i) {
+            _tick(RETRY_AFTER);
+        }
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Stuck));
+
+        _fill(solver, order, treasury);
+        _pump();
+        assertEq(usdcBase.balanceOf(treasury), 1500e6, "the solver is repaid");
+        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+    }
+
     function test_solverFillsAnOrderThePoolCannotCover() public {
         _seed(1000e6, 50e6);
         (bytes32 id, OrderLib.Order memory order) = _openOrder(BASE, alice, bob, 100e6, 600);

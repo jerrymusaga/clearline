@@ -54,15 +54,47 @@ contract ClearlineHandler is ReactiveSim {
 
     bytes32[] public lpKeys;
 
-    function withdraw(uint256 seed, uint256 shares, bool onBase) external {
+    struct Req {
+        uint256 chainId;
+        uint256 requestId;
+        address lp;
+    }
+
+    Req[] internal reqs;
+
+    /// @notice A withdrawal with a random fee limit, so some wait for liquidity or for the fee.
+    function withdraw(uint256 seed, uint256 shares, bool onBase, uint256 maxFee) external {
         address lp = lps[seed % 2];
         uint256 have = hub.sharesOf(lp);
         if (have == 0) return;
         shares = bound(shares, 1, have);
         uint256 chainId = onBase ? BASE : UNI;
-        uint256 requestId = _requestWithdrawal(chainId, lp, shares);
+        vm.chainId(chainId);
+        vm.prank(lp);
+        uint256 requestId = _spoke(chainId).requestWithdrawal(shares, uint16(bound(maxFee, 0, 50)));
         lpKeys.push(hub.lpRequestKey(chainId, requestId));
+        reqs.push(Req(chainId, requestId, lp));
         _pump();
+    }
+
+    function cancel(uint256 i) external {
+        if (reqs.length == 0) return;
+        Req memory r = reqs[i % reqs.length];
+        vm.chainId(r.chainId);
+        vm.prank(r.lp);
+        try _spoke(r.chainId).cancelWithdrawal(r.requestId) {} catch {}
+        _pump();
+    }
+
+    /// @notice Shares in LP balances plus shares set aside for waiting withdrawals.
+    function sharesAddUp() external view returns (bool) {
+        uint256 held;
+        for (uint256 i; i < reqs.length; ++i) {
+            ClearlineHub.LpRequest memory r =
+                hub.lpRequestOf(hub.lpRequestKey(reqs[i].chainId, reqs[i].requestId));
+            if (r.waiting) held += r.shares;
+        }
+        return hub.sharesOf(lps[0]) + hub.sharesOf(lps[1]) + held == hub.totalShares();
     }
 
     /// @notice A solver pays a random order that is still open on its destination.
@@ -188,7 +220,8 @@ contract ClearlineInvariantTest is Test {
     function setUp() public {
         handler = new ClearlineHandler();
         targetContract(address(handler));
-        bytes4[] memory selectors = new bytes4[](8);
+        bytes4[] memory selectors = new bytes4[](9);
+        selectors[8] = ClearlineHandler.cancel.selector;
         selectors[5] = ClearlineHandler.solverFill.selector;
         selectors[6] = ClearlineHandler.hubDebt.selector;
         selectors[7] = ClearlineHandler.loseLogs.selector;
@@ -215,6 +248,10 @@ contract ClearlineInvariantTest is Test {
             if (escrow == ClearlineSpoke.EscrowStatus.Refunded) assertFalse(paid, "paid and refunded");
             if (escrow == ClearlineSpoke.EscrowStatus.Settled) assertTrue(paid, "settled but not paid");
         }
+    }
+
+    function invariant_sharesAddUp() public view {
+        assertTrue(handler.sharesAddUp(), "balances + waiting == totalShares");
     }
 
     /// @notice Tokens are only created by the test's own mints.

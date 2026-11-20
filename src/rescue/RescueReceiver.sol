@@ -24,6 +24,9 @@ contract RescueReceiver is IClearlineRecipient, ReentrancyGuard {
     address public immutable irm;
     uint256 public immutable lltv;
 
+    /// @notice USDC a rescue could not send its borrower (for example, blocklisted); see `claim`.
+    mapping(address borrower => uint256) public owed;
+
     event RescueApplied(address indexed borrower, bytes32 indexed orderId, uint256 repaid, uint256 returned);
 
     error NotClearline();
@@ -54,8 +57,15 @@ contract RescueReceiver is IClearlineRecipient, ReentrancyGuard {
         if (amount > held) amount = held;
         uint256 repaid = amount > 0 ? _repay(borrower, amount) : 0;
         uint256 rest = amount - repaid;
-        if (rest > 0) usdc.safeTransfer(borrower, rest);
+        if (rest > 0 && !usdc.trySafeTransfer(borrower, rest)) owed[borrower] += rest;
         emit RescueApplied(borrower, orderId, repaid, rest);
+    }
+
+    /// @notice Send what a rescue could not pay you to `to`.
+    function claim(address to) external nonReentrant {
+        uint256 amount = owed[msg.sender];
+        owed[msg.sender] = 0;
+        usdc.safeTransfer(to, amount);
     }
 
     /// @dev Repay up to `amount` of the borrower's debt; returns what Morpho took.

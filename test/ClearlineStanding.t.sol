@@ -380,7 +380,7 @@ contract ClearlineStandingTest is ReactiveSim {
         vm.chainId(BASE);
         uint256 shares = (hub.sharesOf(lp) * 4_990) / 10_000; // nearly all of Base's 10,000
         vm.prank(lp);
-        spokeBase.requestWithdrawal(shares);
+        spokeBase.requestWithdrawal(shares, 10_000);
         _pump();
         assertLt(spokeBase.liquidity(), 100e6);
     }

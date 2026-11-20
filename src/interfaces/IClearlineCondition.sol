@@ -15,6 +15,9 @@ interface IClearlineCondition {
     /// @notice A released part was paid, or came back unpaid. `remaining` can still be released.
     function onReleaseClosed(bytes32 standingId, bytes32 orderId, bool paid, uint256 remaining) external;
 
+    /// @notice The origin confirmed the escrow; releases are accepted from now on.
+    function onConfirmed(bytes32 standingId) external;
+
     /// @notice The owner cancelled; nothing more can be released.
     function onDisarmed(bytes32 standingId) external;
 }

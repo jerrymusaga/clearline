@@ -469,7 +469,7 @@ abstract contract ReactiveSim is Test {
     {
         vm.chainId(chainId);
         vm.prank(lp);
-        requestId = _spoke(chainId).requestWithdrawal(shares);
+        requestId = _spoke(chainId).requestWithdrawal(shares, 10_000); // any fee
     }
 
     function _amountOut(uint256 amount) internal pure returns (uint256) {

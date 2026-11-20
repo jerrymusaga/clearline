@@ -218,14 +218,6 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             return;
         }
         Plan storage p = plans[borrower];
-        if (!p.listed) {
-            if (borrowers.length >= MAX_BORROWERS) {
-                emit PlanIgnored(standingId, IGNORED_FULL);
-                return;
-            }
-            p.listed = true;
-            borrowers.push(borrower);
-        }
         p.standingId = standingId;
         p.remaining = uint128(s.amount);
         p.triggerBps = triggerBps;
@@ -235,7 +227,21 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         borrowerOf[standingId] = borrower;
         delete pausedUntil[borrower];
         emit PlanArmed(borrower, standingId, s.amount, triggerBps, targetBps);
+        // A plan takes one of the places only while its borrower has a loan.
+        if (loans[borrower].borrowShares != 0 && !_list(borrower)) return;
         _watch(); // the hub refuses releases inside this call; the next price update checks it
+    }
+
+    /// @inheritdoc IClearlineCondition
+    function onConfirmed(bytes32 standingId) external {
+        if (msg.sender != hub) revert NotHub();
+        address borrower = borrowerOf[standingId];
+        if (borrower == address(0) || plans[borrower].standingId != standingId) return;
+        delete pausedUntil[borrower]; // a release refused before confirmation paused it
+        if (_due(borrower)) {
+            checkPending = true; // started on the next block's cron tick
+            _ensureCron();
+        }
     }
 
     /// @inheritdoc IClearlineCondition
@@ -262,12 +268,34 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         }
     }
 
-    /// @dev Frees the borrower's place once their plan can release nothing and no rescue is in flight.
+    /// @dev Ends the plan once it can release nothing and no rescue is in flight.
     function _unlistIfDone(address borrower) internal {
         Plan storage p = plans[borrower];
-        if (!p.listed || (p.active && p.remaining != 0) || rescues[borrower].orderId != bytes32(0)) return;
-        p.listed = false;
+        if (!p.active && !p.listed) return;
+        if ((p.active && p.remaining != 0) || rescues[borrower].orderId != bytes32(0)) return;
         p.active = false;
+        _unlist(borrower);
+        emit PlanEnded(borrower);
+    }
+
+    /// @dev Takes a place for the borrower; drops the plan if none is free.
+    function _list(address borrower) internal returns (bool) {
+        Plan storage p = plans[borrower];
+        if (p.listed) return true;
+        if (borrowers.length >= MAX_BORROWERS) {
+            p.active = false;
+            emit PlanIgnored(p.standingId, IGNORED_FULL);
+            return false;
+        }
+        p.listed = true;
+        borrowers.push(borrower);
+        return true;
+    }
+
+    function _unlist(address borrower) internal {
+        Plan storage p = plans[borrower];
+        if (!p.listed) return;
+        p.listed = false;
         uint256 n = borrowers.length;
         for (uint256 i; i < n; ++i) {
             if (borrowers[i] == borrower) {
@@ -276,7 +304,6 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
                 break;
             }
         }
-        emit PlanEnded(borrower);
     }
 
     // =====================================================================================
@@ -315,6 +342,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             totalBorrowAssets += assets;
             totalBorrowShares += shares;
             loans[onBehalf].borrowShares += uint128(shares);
+            if (plans[onBehalf].active) _list(onBehalf);
             _checkOne(onBehalf);
         } else if (topic0 == IMorphoBlue.Repay.selector) {
             address onBehalf = _addr(log.topic3);
@@ -323,6 +351,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             totalBorrowShares = _floorSub(totalBorrowShares, shares);
             Loan storage l = loans[onBehalf];
             l.borrowShares = uint128(_floorSub(l.borrowShares, shares));
+            if (l.borrowShares == 0) _unlist(onBehalf); // its place is free until it borrows again
         } else if (topic0 == IMorphoBlue.SupplyCollateral.selector) {
             address onBehalf = _addr(log.topic3);
             loans[onBehalf].collateral += uint128(abi.decode(log.data, (uint256)));
@@ -346,6 +375,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             Loan storage l = loans[borrower];
             l.borrowShares = uint128(_floorSub(l.borrowShares, repaidShares + badShares));
             l.collateral = uint128(_floorSub(l.collateral, seized));
+            if (l.borrowShares == 0) _unlist(borrower);
         } else if (topic0 == IMorphoBlue.AccrueInterest.selector) {
             (, uint256 interest,) = abi.decode(log.data, (uint256, uint256, uint256));
             if (interest > 0) {

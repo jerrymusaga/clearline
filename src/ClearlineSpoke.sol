@@ -101,7 +101,13 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     uint256 public nonce;
     uint256 public withdrawalNonce;
     uint256 public depositNonce;
-    mapping(uint256 requestId => address lp) public withdrawalOwner;
+
+    struct Withdrawal {
+        address lp;
+        uint40 cancelRequestedAt;
+    }
+
+    mapping(uint256 requestId => Withdrawal) public withdrawals;
 
     /// @notice Pool-owned tokens available to pay out.
     uint256 public liquidity;
@@ -404,16 +410,20 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     }
 
     /// @notice Redeem `shares` for tokens on this chain. Waits if the chain lacks free liquidity.
-    function requestWithdrawal(uint256 shares) external returns (uint256 requestId) {
+    /// @param maxFeeBps The withdrawal waits while the fee for this chain is above it.
+    function requestWithdrawal(uint256 shares, uint16 maxFeeBps) external returns (uint256 requestId) {
         if (shares == 0) revert ZeroAmount();
         requestId = ++withdrawalNonce;
-        withdrawalOwner[requestId] = msg.sender;
-        emit WithdrawalRequested(msg.sender, requestId, shares);
+        withdrawals[requestId].lp = msg.sender;
+        emit WithdrawalRequested(msg.sender, requestId, shares, maxFeeBps);
     }
 
     /// @notice Cancel a withdrawal the hub has not approved yet; its shares are returned.
     function cancelWithdrawal(uint256 requestId) external {
-        if (withdrawalOwner[requestId] != msg.sender) revert NotOwner();
+        Withdrawal storage w = withdrawals[requestId];
+        if (w.lp != msg.sender) revert NotOwner();
+        if (w.cancelRequestedAt != 0) _cooldown(w.cancelRequestedAt); // each event costs the hub
+        w.cancelRequestedAt = uint40(block.timestamp);
         emit WithdrawalCancelRequested(msg.sender, requestId);
     }
 

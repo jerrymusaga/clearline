@@ -476,18 +476,19 @@ contract ClearlineE2ETest is ReactiveSim {
         _pump();
         assertEq(hub.committed(UNI), _amountOut(900e6));
 
-        uint256 first = _requestWithdrawal(UNI, lp1, 500e6); // about 100 is free on Unichain
-        uint256 second = _requestWithdrawal(UNI, lp1, 50e6); // fits, but waits its turn
+        uint256 big = _requestWithdrawal(UNI, lp1, 500e6); // about 100 is free on Unichain
         _pump();
-        assertTrue(hub.lpRequestOf(hub.lpRequestKey(UNI, first)).waiting);
-        assertTrue(hub.lpRequestOf(hub.lpRequestKey(UNI, second)).waiting);
-        assertEq(hub.waitingCount(UNI), 2);
-        assertEq(hub.sharesOf(lp1), 11_000e6 - 550e6);
-        assertEq(usdcUni.balanceOf(lp1), 0);
+        assertTrue(hub.lpRequestOf(hub.lpRequestKey(UNI, big)).waiting);
+        assertEq(hub.sharesOf(lp1), 11_000e6 - 500e6, "set aside while it waits");
+
+        _requestWithdrawal(UNI, lp1, 50e6); // fits: not held up by the one that does not
+        _pump();
+        assertEq(usdcUni.balanceOf(lp1), 50e6);
+        assertEq(hub.waitingCount(UNI), 1);
 
         _deposit(UNI, lp2, 500e6);
         _pump();
-        assertEq(usdcUni.balanceOf(lp1), 550e6, "both paid, in order, once liquidity arrived");
+        assertEq(usdcUni.balanceOf(lp1), 550e6, "the waiting one paid once liquidity arrived");
         assertEq(hub.waitingCount(UNI), 0);
         assertEq(hub.committed(UNI), _amountOut(900e6), "the order's payout was never touched");
     }
@@ -512,6 +513,34 @@ contract ClearlineE2ETest is ReactiveSim {
         _finalize();
         assertEq(usdcUni.balanceOf(lp1), 0, "a cancelled withdrawal is never paid");
         _assertHubMatchesSpokes();
+    }
+
+    function test_cancellingAgainWaitsOutTheCooldown() public {
+        _seed(10_000e6, 100e6);
+        uint256 id = _requestWithdrawal(UNI, lp1, 500e6);
+        _pump();
+        vm.chainId(UNI);
+        vm.startPrank(lp1);
+        spokeUni.cancelWithdrawal(id);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                ClearlineSpoke.AnnouncedRecently.selector,
+                vm.getBlockTimestamp() + spokeUni.ANNOUNCE_COOLDOWN()
+            )
+        );
+        spokeUni.cancelWithdrawal(id); // each one costs the hub a reaction
+        vm.stopPrank();
+    }
+
+    function test_withdrawalWorthNothingIsRejected() public {
+        _seed(1000e6, 1000e6);
+        _reportPhantomOrder(100e6); // paid, then written off: a share is now worth under one unit
+        _pump();
+        assertLt(hub.totalAssets(), hub.totalShares());
+        uint256 id = _requestWithdrawal(UNI, lp1, 1);
+        _pump();
+        assertEq(hub.lpRequestOf(hub.lpRequestKey(UNI, id)).lp, address(0), "rejected");
+        assertEq(hub.waitingCount(UNI), 0, "not left in the line");
     }
 
     function test_depositBecomesSharesOnlyOnceItsChainConfirmsIt() public {
