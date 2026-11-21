@@ -16,7 +16,8 @@ proves.
    later reorganizes ([Intents, Solvers, and Borrowed Certainty](https://blog.reactive.network/intents-solvers-and-borrowed-certainty/)).
    An instant payout is therefore made before the origin deposit is final. If that deposit is later
    reorganized away, the pool has paid for nothing. Clearline does not pretend this away: it bounds it.
-3. **The code.** No proxy, no upgrade path, no admin function that moves user or LP funds.
+3. **The code.** No proxy and no upgrade path (the hub's module address is immutable), and no admin
+   function that moves user or LP funds.
 4. **For Rescue, Chainlink and Morpho Blue.** The guard reads the price from the Chainlink aggregator
    that the market's Morpho oracle reads, and keeps its own copy of the market from Morpho's events. Its
    decisions are only as good as those two sources (see [Rescue](#rescue)).
@@ -37,13 +38,25 @@ reorg behavior, and `finalityDelay` against its finality (for OP-stack chains, L
 batch). This is the same trade CCTP v2 Fast Transfer makes, where Circle backs pre-finality mints with
 its own Fast Transfer Allowance; here the allowance is owned by LPs and enforced on-chain.
 
-`finalityDelay` is a waiting policy, not a proof: the hub cannot observe a reorg. Its job is to move
-large orders to a point where a reorg is far less likely.
+The hub cannot observe a reorg, so waiting alone proves nothing. After `finalityDelay`, the hub asks the
+origin spoke whether the escrow is still there (`confirm`), and pays only if the spoke says it is. An
+order whose escrow is gone ends at `Dropped` and nothing is paid
+(`test_heldOrderWhoseDepositIsGoneIsDropped_notPaid`). The check reads the origin chain about 60 s after
+the order was seen. A reorg deeper than that could still remove an escrow the hub has paid against;
+settlement catches that case (below).
 
-Two other paths pay money on one chain against money on the other. A standing order's release waits for
-its escrow to be final, so it adds nothing to this exposure (see [Standing orders](#standing-orders)).
-An LP deposit does not wait: the hub credits it when it sees it, and its shares can be redeemed on the
-other chain at once. That path is outside this bound (see [Known limitations](#known-limitations)).
+Two other paths pay money on one chain against money on the other, and both wait for the same check:
+
+- **A standing order** releases nothing until its origin confirms its escrow (see
+  [Standing orders](#standing-orders)).
+- **An LP deposit** becomes shares only once its chain confirms it. Until then its LP cannot withdraw
+  it and it is not counted in `totalAssets`. It does sit in that chain's liquidity, where it can pay
+  transfers into that chain, because every payout is checked against the spoke's real balance. A deposit
+  that is gone by confirmation never becomes shares, and the hub takes it out of that chain's inventory
+  (`test_depositBecomesSharesOnlyOnceItsChainConfirmsIt`,
+  `test_depositGoneByConfirmationNeverBecomesShares`).
+
+So the instant budget is the only exposure to a reorg inside the window.
 
 ### What happens when the loss is real
 
@@ -119,6 +132,35 @@ its even share has ratio 10 000.
 
 Tests: `test/ClearlineFees.t.sol`. The invariant campaign runs with pricing on.
 
+## LP deposits and withdrawals
+
+- **A deposit becomes shares once its chain confirms it** (see [The reorg budget](#the-reorg-budget)),
+  at the price before the deposit, so a late LP cannot take fees earned before they joined
+  (`test_depositBecomesSharesOnlyOnceItsChainConfirmsIt`, `test_lateLpGetsFairShares`).
+- **A withdrawal pays the fee of a transfer into that chain.** Shares are one ledger for both chains. So
+  without a fee, an LP could deposit on Base and withdraw on Unichain seconds later. That would be a free
+  transfer, using liquidity a transfer pays up to 40 bps for. The fee is what a transfer into that chain
+  is quoted at that moment, and never less than the balanced fee (5 bps as deployed). It stays in the
+  pool (`test_lpWithdrawalPaysTheFeeOfATransferIntoThatChain`). The last LP out pays none, since nobody
+  is left to keep it (`test_theLastLpOutPaysNoFee`).
+- **The LP sets the highest fee they accept** (`requestWithdrawal(shares, maxFeeBps)`). If the fee is
+  higher when the withdrawal would be approved, the hub cancels it and gives the shares back
+  (`test_withdrawalAboveTheLpsFeeLimitIsCancelled`).
+- **A withdrawal is approved only when that chain's free liquidity covers it.** Free means
+  `inventory − committed − reserved`, so liquidity promised to orders in flight is never paid out to an
+  LP. Until then the withdrawal waits in that chain's line. The line is first come, first served: a
+  later request never goes ahead of an earlier one
+  (`test_withdrawalWaitsForCommittedLiquidity_andIsPaidWhenLiquidityArrives`). While a withdrawal waits,
+  its shares stay in the pool and share its gains and losses. The amount is fixed when it is approved.
+- **A waiting withdrawal can be cancelled** and its shares come back. Each cancel costs the hub a
+  reaction, so a second one waits out a cooldown (`test_waitingWithdrawalCanBeCancelled_andItsSharesComeBack`,
+  `test_cancellingAgainWaitsOutTheCooldown`).
+- **The fee is kept only once the payout lands.** If the payout fails, the shares come back with the fee
+  included (`test_aFailedLpPayoutGivesTheFeeBackToo`).
+- **A long line cannot push a reaction over the gas cap.** The hub approves at most one waiting
+  withdrawal per event, and each payout that lands approves the next
+  (`test_servingWaitingWithdrawalsStaysUnderTheGasCap`).
+
 ## Standing orders
 
 A standing order escrows USDC on one chain and pays it on the other in parts, whenever the condition
@@ -129,13 +171,15 @@ What the hub enforces on every release:
 
 - **Only the named condition releases.** `release` reverts for any other caller
   (`test_onlyTheConditionReleases`).
-- **Only from a final escrow.** Nothing is released until the hub has tracked the order for
-  `finalityDelay` (60 s as deployed). A release never pays against an escrow a reorg could remove, so it
-  needs no instant budget (`test_nothingIsReleasedBeforeTheEscrowIsFinal`).
+- **Only from a confirmed escrow.** After `finalityDelay` (60 s as deployed), the hub asks the origin
+  spoke whether the escrow is still there. Nothing is released before it says yes, and the hub then tells
+  the condition (`onConfirmed`). An escrow that is gone by then is dropped and its condition is told it
+  is disarmed. A release never pays against an escrow that failed this check, so it needs no instant
+  budget (`test_nothingIsReleasedBeforeTheEscrowIsFinal`).
 - **Never more than remains** (`test_noMoreThanRemains`).
 - **Only to the recipient, destination and payout data fixed when the order was opened.** A condition
   decides when and how much, never where. Whoever opens a standing order trusts its condition with that:
-  it can release everything at once as soon as the escrow is final, and Clearline's fee is charged on
+  it can release everything at once as soon as the escrow is confirmed, and Clearline's fee is charged on
   each part. It cannot send the money anywhere else.
 - **No solver fills.** A released part's nonce carries `RELEASE_BIT`, and `fill` refuses it: its payout
   data must reach the recipient, and only the pool sends it (`test_solversCannotFillAReleasedPart`).
@@ -148,7 +192,8 @@ What the hub enforces on every release:
 
 Neither contract on the side can block the hub or a payout:
 
-- The hub tells the condition what happened (`onArmed`, `onReleaseClosed`, `onDisarmed`) with 250k gas,
+- The hub tells the condition what happened (`onArmed`, `onConfirmed`, `onReleaseClosed`, `onDisarmed`)
+  with 250k gas,
   copies nothing back and ignores a revert. A condition cannot release from inside one of these calls
   (`test_aConditionThatRevertsCannotStopTheHub`, `test_aConditionCannotReleaseWhileBeingNotified`).
 - The destination spoke pays the recipient, then calls its `onClearlinePayout` with the payout data and
@@ -171,8 +216,17 @@ guard as its condition, the receiver as its recipient, and themselves as the pay
 
 A borrower has one plan, and their newer standing order replaces the older one
 (`test_APlanThatWouldNotRepayTheLoanIsIgnored`, `test_AStrangersPlanForTheLoanIsIgnored`,
-`test_ABorrowersNewerPlanReplacesTheirOld`). The guard deployed now predates the last check; see
-[bug 6](#bugs-found-during-development).
+`test_ABorrowersNewerPlanReplacesTheirOld`).
+
+A plan takes one of the guard's 16 places only while its borrower has a loan. If all 16 are taken when
+the borrower borrows, the guard switches the plan off and says so (`PlanIgnored` with reason 2), and the
+borrower can open it again later (`test_APlanWithoutALoanTakesNoPlaceUntilItBorrows`,
+`test_ABorrowerWhoBorrowsAgainWhileTheGuardIsFullIsToldAndCanProtectAgain`).
+
+A plan rescues nothing until Clearline has confirmed its reserve. If the loan falls under its line
+before that, the guard starts the rescue in the block after the confirmation
+(`test_APriceDropBeforeTheReserveIsFinalWaitsThenRescues`,
+`test_AConfirmedReserveRescuesALoanAlreadyUnderItsLine`).
 
 **What a rescue can do with the money.**
 
@@ -180,7 +234,9 @@ A borrower has one plan, and their newer standing order replaces the older one
 - **Where the money goes.** It repays at most the borrower's debt, and sends whatever the loan did not
   need to the borrower in the same transaction
   (`test_OnlyTheGuardReleasesAndOnlyClearlinePaysTheReceiver`). When the payment clears the loan, it
-  repays by shares, so no dust of debt is left.
+  repays by shares, so no dust of debt is left. If the borrower cannot receive the rest (for example, a
+  blocklisted address), the receiver holds it, and the borrower takes it with `claim(to)`
+  (`test_repaymentToAnAddressThatCannotReceive_isClaimable`).
 - **How much.** A rescue sends what brings the loan back to its target, grossed up for Clearline's fee.
   It never sends more than is left in the plan, or more than `maxRescue` (50 USDC as deployed).
 - **How often.** One rescue per borrower is in flight at a time. If Clearline has not reported on a
@@ -234,9 +290,10 @@ fall at least 30% within one middle-band wait (about 19 minutes), or 38% within 
 **Limits.**
 
 - **One market:** a guard watches one Morpho market.
-- **Sixteen borrowers at a time:** a borrower's place is freed when their plan ends (cancelled, or used
-  up with no rescue in flight), and their next plan takes one again (`test_ACancelledPlanFreesItsPlace`,
-  `test_AUsedUpPlanFreesItsPlace`).
+- **Sixteen borrowers with loans at a time:** a borrower's place is freed when their plan ends
+  (cancelled, or used up with no rescue in flight) or their loan is repaid in full, and their next plan
+  or loan takes one again (`test_ACancelledPlanFreesItsPlace`, `test_AUsedUpPlanFreesItsPlace`,
+  `test_RepayingInFullFreesThePlace`).
 - **One rescue per reaction:** a release uses about 320k of a reaction's 900k gas. When several loans are
   under their lines at once, a cron ticks every block and starts one rescue per block
   (`test_ACrashUnderManyLoansRescuesOnePerBlock`).
@@ -251,7 +308,7 @@ the minimum amount, pause new orders and deposits (in-flight orders still delive
 Cannot move escrow or liquidity. Cannot change the trusted hub or callback proxy (both immutable).
 
 **Hub owner:** register a spoke once per chain (cannot replace it), set budgets and timing, change the
-cron topic while idle, `kick` an order or LP payout that ran out of retries, `writeOff` an order whose
+cron topic while idle, `kick` an order, LP payout or confirmation that ran out of retries, `writeOff` an order whose
 settlement ran out of retries (this lowers the share price; it moves no tokens), `retrySettle` a
 written-off order, `resumeInstant` after a halt, set the fee schedule (each fee is still capped at 1% by
 the spoke), and `withdrawReact` to take back REACT the hub holds for its own reaction costs. The hub never
@@ -259,6 +316,13 @@ holds user or LP tokens; draining its REACT stops it reacting until anyone funds
 system contract can), so cannot invent orders. A malicious hub owner registering a fake "spoke" on a new
 chain still cannot get paid on Base or Unichain unless that spoke's owner has also enabled the fake
 chain as a route: both owners would have to collude.
+
+**The hub module.** The hub is two contracts, because as one it was over the 24,576-byte contract size
+limit (EIP-170). `ClearlineHub` holds everything that reacts. Its fallback runs `ClearlineHubModule`
+with `delegatecall` for the owner functions above and the reads. The module's address is fixed in the
+hub's constructor and cannot be changed. Through the hub, it runs on the hub's storage and checks the
+hub's owner. Called directly, it changes only its own storage, which nothing reads
+(`test_moduleActsOnTheHubOnlyThroughTheHub`).
 
 **Standing order owner:** cancel, and get back whatever was not released. Cannot change the condition,
 the recipient, the destination or the payout data after opening.
@@ -293,13 +357,16 @@ different amount or recipient than the one the user signed up for on the origin.
 | Each spoke's token balance equals `liquidity + escrowed + unclaimed` | all accounting moves with the tokens | `invariant_spokesAreSolvent` |
 | Callbacks are idempotent | every callback re-emits the current state when repeated | `test_replayedCallbackIsIdempotent` |
 | Nothing pays after the deadline | checked on delivery and on queue drain | `test_lateDelivery_expiresInsteadOfPaying`, `test_drainExpiresStaleEntriesWithoutTheHub` |
-| LPs cannot withdraw liquidity promised to pending orders | `available = inventory − committed − reserved` | `test_withdrawalCannotTakeCommittedLiquidity` |
+| LPs cannot withdraw liquidity promised to pending orders | `available = inventory − committed − reserved`; a withdrawal waits in its chain's line until it fits | `test_withdrawalWaitsForCommittedLiquidity_andIsPaidWhenLiquidityArrives` |
+| LP shares add up | LP balances plus shares set aside for waiting withdrawals equal `totalShares` | `invariant_sharesAddUp` |
+| Nothing is paid against money a held order, a standing order or an LP deposit no longer has | after `finalityDelay` the origin spoke confirms the escrow or deposit; if it is gone, the order is dropped, the standing order disarmed, the deposit never becomes shares | `test_heldOrderWhoseDepositIsGoneIsDropped_notPaid`, `test_nothingIsReleasedBeforeTheEscrowIsFinal`, `test_depositGoneByConfirmationNeverBecomesShares` |
+| An LP withdrawal pays what a transfer into that chain pays, and never more than the LP allowed | the fee is the quoted route tier into that chain; above `maxFeeBps` the request is cancelled | `test_lpWithdrawalPaysTheFeeOfATransferIntoThatChain`, `test_withdrawalAboveTheLpsFeeLimitIsCancelled` |
 | Late LPs cannot capture fees earned before they joined | shares minted at the pre-deposit price | `test_lateLpGetsFairShares` |
-| react() fits the 900k reactive gas cap | every simulated react() runs under 900k; worst case measured 521k (the Rescue guard during a crash that puts 16 loans under their lines), 407k for the hub | `test_reactStaysWellUnderTheGasCap`, `test_reactWithRepricing_staysUnderTheGasCap`, `test_ACrashUnderManyLoansRescuesOnePerBlock` |
+| react() fits the 900k reactive gas cap | every simulated react() runs under 900k; worst case measured 478k (the Rescue guard during a crash that puts 16 loans under their lines), 472k for the hub (approving a waiting LP withdrawal) | `test_reactStaysWellUnderTheGasCap`, `test_reactWithRepricing_staysUnderTheGasCap`, `test_servingWaitingWithdrawalsStaysUnderTheGasCap`, `test_ACrashUnderManyLoansRescuesOnePerBlock` |
 | A lost event after an order's first only delays it | the hub re-sends its callback and the spoke emits the result again | fuzz `testFuzz_eventsLostAfterTheOpenOnlyDelayAnOrder` |
 | An order or deposit the hub never saw can be brought in by anyone, once | `announce`, `announceDeposit`; the hub ignores a tracked order and credits a deposit id once | fuzz `testFuzz_aHubThatWasInDebtCatchesUpOnceEverythingIsAnnounced`, `test_depositTheHubMissed_isCreditedOnceAnnounced_andOnlyOnce` |
 | The hub's books match the spokes whatever order events arrive in | a payout reported before its funding is carried as a shortfall and repaid by the next credit | `test_payoutFundedByADepositTheHubMissed_keepsTheBooksExact`, and the invariant runs, which lose events and put the hub in debt at random |
-| A standing order pays only when its condition says, only from a final escrow, and only to its own recipient | `release` checks the caller, `armedAt + finalityDelay` and what remains; the recipient is fixed in the order | `test_onlyTheConditionReleases`, `test_nothingIsReleasedBeforeTheEscrowIsFinal`, `test_noMoreThanRemains` |
+| A standing order pays only when its condition says, only from a confirmed escrow, and only to its own recipient | `release` checks the caller, that the escrow was confirmed, and what remains; the recipient is fixed in the order | `test_onlyTheConditionReleases`, `test_nothingIsReleasedBeforeTheEscrowIsFinal`, `test_noMoreThanRemains` |
 | A condition or a recipient cannot stop the hub or undo a payout | capped gas, reverts ignored, no release while the hub is notifying | `test_aConditionThatRevertsCannotStopTheHub`, `test_aConditionCannotReleaseWhileBeingNotified`, `test_aRecipientThatRevertsCannotUndoThePayout` |
 | A rescue repays only the borrower's own loan, from a plan the borrower opened | the guard checks each plan; the receiver accepts only the spoke and sends the rest to the borrower | `test_OnlyTheGuardReleasesAndOnlyClearlinePaysTheReceiver`, `test_APlanThatWouldNotRepayTheLoanIsIgnored`, `test_AStrangersPlanForTheLoanIsIgnored` |
 | A rescue restores the target and no more | the release is computed from the guard's copy of the loan, grossed up for the fee | `test_PriceDropRepaysTheLoanFromTheOtherChainInOneLoop` |
@@ -307,7 +374,9 @@ different amount or recipient than the one the user signed up for on the origin.
 ## Liveness
 
 - **Lost or failed callbacks** are re-sent after `retryAfter`. After `maxAttempts` the item is marked
-  `Stuck` and leaves the sweep; the owner can `kick` it.
+  `Stuck` and leaves the sweep; the owner can `kick` it. A confirmation that never comes back ends the
+  same way (`ConfirmStuck`). Meanwhile a solver can still fill a held order whose confirmation is stuck,
+  and is repaid once its escrow settles (`test_solverCanFillAHeldOrderWhoseConfirmationIsStuck`).
 - **Queued payouts** are nudged every `3 × retryAfter` so the destination re-checks its queue; nudges never
   count as failed attempts.
 - **Unpaid orders** expire at their deadline and are refunded in full (fee included). If the sender
@@ -336,7 +405,7 @@ different amount or recipient than the one the user signed up for on the origin.
 
 ## Bugs found during development
 
-The test suite found the first five; the sixth was found in review.
+The test suite found the first five; the rest were found in review.
 
 1. **Share re-issue pricing.** When an LP payout failed, shares were re-issued after the reserved amount
    was already added back to the pool, under-pricing the LP by the reserved fraction. Fixed by pricing the
@@ -364,8 +433,24 @@ The test suite found the first five; the sixth was found in review.
      their reserve sat unused.
    - **The fix:** the guard now accepts a plan only if the borrower opened it. With the check removed,
      `test_AStrangersPlanForTheLoanIsIgnored` fails.
-   - **Still live:** the guard deployed now (`0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321`) predates the
-     fix.
+   - **Deployed:** the v4 guard predated the fix. The v5 guard has it.
+7. **Fixes found in two reviews of v5, before it was deployed.**
+   - A withdrawal worth nothing could wait at the front of the line forever and block everyone behind
+     it. It is now returned (`test_withdrawalWorthNothingIsRejected`).
+   - A failed LP payout kept the withdrawal fee. The fee now comes back with the shares
+     (`test_aFailedLpPayoutGivesTheFeeBackToo`).
+   - The last LP out paid a fee that nobody was left to keep (`test_theLastLpOutPaysNoFee`).
+   - Cancelling a withdrawal cost the hub a reaction each time, with no limit. Cancels now wait out a
+     cooldown (`test_cancellingAgainWaitsOutTheCooldown`).
+   - A held order whose confirmation ran out of retries could not be filled by a solver
+     (`test_solverCanFillAHeldOrderWhoseConfirmationIsStuck`).
+   - Plans with no loan behind them could fill all 16 of the guard's places
+     (`test_APlanWithoutALoanTakesNoPlaceUntilItBorrows`).
+   - A loan already under its line when its reserve was confirmed waited for the next price update.
+     The hub now tells the guard (`onConfirmed`), and the rescue starts in the next block
+     (`test_AConfirmedReserveRescuesALoanAlreadyUnderItsLine`).
+   - USDC the receiver could not send a borrower stayed in the receiver. It is now held for them to
+     claim (`test_repaymentToAnAddressThatCannotReceive_isClaimable`).
 
 ## Known limitations
 
@@ -382,7 +467,7 @@ The test suite found the first five; the sixth was found in review.
   transaction plus the route fee (1 to 40 bps). On Lasna that came to about 0.1 lREACT per order over 10
   timed orders. Spokes refuse orders under `minAmount` (0.1 USDC as deployed). On mainnet the
   fee would need a flat component that covers callback costs. `requestWithdrawal` is likewise cheap to
-  call and costs the hub one reaction.
+  call and costs the hub one reaction; `cancelWithdrawal` is limited by a cooldown.
 - **Fills of orders that do not exist** cost the hub one reaction each (it looks the order up and ignores
   it), like any other event a spoke emits. The filler has paid a real transfer to do it, but on a cheap
   chain that is less than the reaction costs. Same class as the item above; the fix is the same flat fee
@@ -394,32 +479,27 @@ The test suite found the first five; the sixth was found in review.
 - **Deadlines vs the finality delay.** An order over the instant budget waits `finalityDelay`; if its
   deadline is sooner, it is refunded instead. Wallets should pick deadlines well beyond `finalityDelay`.
 - **Head-of-line blocking.** The payout queue is strictly FIFO: a large queued order delays smaller ones
-  behind it until liquidity covers it or it expires. Fair, not maximally efficient.
+  behind it until liquidity covers it or it expires. The LP withdrawal line works the same way: a large
+  withdrawal at the front holds up smaller ones until that chain has the liquidity, or its LP cancels.
+  Fair, not maximally efficient.
+- **Transfers come before waiting withdrawals.** A withdrawal is approved only from free liquidity, so
+  steady demand into a chain can keep an LP waiting there. The LP can cancel, or withdraw on the other
+  chain.
 - **One token per deployment**, plain ERC-20 only (no fee-on-transfer or rebasing tokens).
 - **LP shares are not transferable**; they live in the hub's ledger.
-- **An LP can move money between chains without paying the fee.** Shares are one ledger for both chains,
-  so a deposit on Base can be withdrawn on Unichain seconds later.
-  - That is a transfer that pays no fee. It takes liquidity from the other chain that a transfer would
-    pay up to 40 bps for.
-  - In a test on the simulator, an LP deposited 100 USDC on Base and at once asked for it back on
-    Unichain. All 100 USDC was paid there, with no fee, long before the 60 s finality delay had passed.
-  - The fix is for a withdrawal to pay the same inventory fee as a transfer into that chain. It needs a
-    new hub and spokes.
-- **An LP deposit can be redeemed before it is final.** The hub credits a deposit as soon as it sees it,
-  and its shares can be redeemed on the other chain at once, inside `finalityDelay`.
-  - If the deposit were then reorganized away, the pool would have paid out against nothing, outside
-    the instant budget's bound, and every LP would share the loss.
-  - The hub has no settlement step for deposits, so it would keep counting the missing USDC in that
-    chain's inventory. Payouts there would queue against the spoke's real balance.
-  - The fix is to make shares from a deposit wait `finalityDelay` before they can be redeemed on another
-    chain, or to count such a withdrawal against the instant budget. This also needs a new hub and
-    spokes.
+- **Confirmation is one look, about 60 s in.** A held order, a standing order and an LP deposit are
+  checked once, `finalityDelay` after the hub saw them. A reorg deeper than that is caught at
+  settlement for orders, as above, but not for an LP deposit that has already become shares. Mainnet
+  would set `finalityDelay` against each chain's real finality.
+- **The hub is two contracts.** Owner functions and reads run in `ClearlineHubModule` through the
+  hub's fallback (see [What each owner can do](#what-each-owner-can-do)). The pair is fixed at
+  deployment, so a bug in the module needs a new hub, like a bug anywhere else.
 - **Rescue protects one market and at most 16 borrowers at a time per guard.** Between the guard's
   looks, a price move is seen late (see [Rescue](#rescue)).
   The guard pays for its reactions from lREACT the operator deposits, and a guard that runs out stops
   watching every loan.
 - **A standing order's owner trusts its condition to decide when.** The condition can release everything
-  as soon as the escrow is final. It cannot change where the money goes.
+  as soon as the escrow is confirmed. It cannot change where the money goes.
 - **The hub's inventory figure is an estimate** that trails the spokes by one hop; the spokes are the source
   of truth and every payout is checked against their real balance.
 - **The protocol does not move inventory between chains.** Fees follow inventory and steer flow back (see

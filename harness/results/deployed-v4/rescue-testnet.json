@@ -1,0 +1,92 @@
+{
+  "note": "Rescues on testnet. Times are block timestamps. The first rescue ran under the first guard, which followed every Chainlink update and ran out of lREACT. The second followed every update only while a loan was within 10% of its line and otherwise looked again every ~18 minutes. The current guard also rests on a ~3-hour look while every loan is more than 25% above its line.",
+  "guards": [
+    {
+      "guard": "0x72E3FC00fC682D4ce652523A9582De70A01f6EEc",
+      "followed": "every ETH/USD update",
+      "end": "ran out of lREACT after 195 price reactions in 13.5 hours (0.0144995 each); blacklisted at Lasna block 8673037, tx 0x59fcb0cf8d307bf7a2819e4e2f8b1fe7cc68faebddd59417123f4dfade7cbb5a"
+    },
+    {
+      "guard": "0xDD026d3025e995315f483C46120E1eeB1A1B7BD8",
+      "followed": "every update within 10% of a line, else Cron1000",
+      "end": "retired: its plan cancelled and refunded (Unichain 0xe66223f6b28abd09350ffa6e74de4f115ce3957e1e6486e726e6d15032d3712b), its feed pointed at 0x...dEaD so it stops reacting to prices (Lasna 0xea38459dc0dfe8375666e2f15e63b4adf990cade6365033c8e42e9184b8c6376)"
+    },
+    {
+      "guard": "0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321",
+      "followed": "every update within 10% of a line, Cron1000 within 25%, else Cron10000",
+      "end": null,
+      "reserves": "1 lREACT deposited on the system contract (0x4aec389c8929d35d2438775e30ee549e95164f9115aec4c4f7bedf735e2d715b)",
+      "measured": "Resting far from every line, it reacted to nothing between looks; its first ~3-hour look woke on the Cron10000 tick (Lasna block 8690024) and rested again on the next ETH/USD update (block 8690069): two reactions, 0.0339 lREACT from its reserves."
+    }
+  ],
+  "loan": {
+    "chain": "Base Sepolia (84532)",
+    "morpho": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+    "marketId": "0xce9fe69b98d05d294abda668efac5346edbdfe32b9dcabb255aadb83aff04abd",
+    "borrower": "0xaA7B6944272a98F29Bd00337A0602080522212B6",
+    "collateralWeth": "0.012",
+    "triggerBps": 13000,
+    "targetBps": 14500,
+    "reopened": [
+      {
+        "for": "0xDD026d3025e995315f483C46120E1eeB1A1B7BD8",
+        "repay": "0xf273ae9f8dade9ce643dd0a5daffcf936e5f58b3a6d548fdb9237ca2b4ca21a8",
+        "borrow": "0x1052f3f97a7b28a922aa25c39ec56e414adc2ee8b8d56febbcd0b4c4da56d8bb"
+      },
+      {
+        "for": "0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321",
+        "repay": "0xe549444c804b38873c2cc84c71a09513cf578ff5689eac2eb88b56ecebce9fc5",
+        "withdrawCollateral": "0x8317003cffe0e914ef9921b0d88cdcf638f0d4140b650476c649a4cb8b0161e3",
+        "supplyCollateral": "0x3715dadf963ce8bad451ba9f4f8288c426f14b1cda19edc385ba5707322d4c53",
+        "borrow": "0x8891c59c47db7dee2f93f7128ebb87c1002993b98ad6b5d6c5fa4b85f111e107"
+      }
+    ],
+    "borrowedUsdc": "10"
+  },
+  "reserve": {
+    "chain": "Unichain Sepolia (1301)",
+    "standingId": "0x0d6fa70c77805a3bdcfb52e7d8cc8d1cfb94cb04b1da152b071150253eaf0143",
+    "openTx": "0xfbbfa1b0080cc3f3cd8e39307ebe966a46bdf25bb42e06a684fd538f4aee70b6",
+    "amount": "10.000000",
+    "guard": "0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321"
+  },
+  "rescues": [
+    {
+      "trigger": {
+        "chain": "base",
+        "tx": "0x24146e209da702c00a0c4fab3a3cc709d565f62059483f1f39731978493eeb42",
+        "block": 60287335,
+        "time": 1794979335,
+        "what": "a Morpho borrow of 1 USDC took the loan's health from 1.384 to 1.288, under its 1.30 line"
+      },
+      "release": {
+        "chain": "lasna",
+        "tx": "0x74670e9ff5b6ef9b8c9d458b75f42e81f0bd76ffd746db1149ed0f4f25c749c0",
+        "what": "RescueGuard reacts to the Borrow and calls ClearlineHub.release in the same transaction"
+      },
+      "payout": {
+        "chain": "base",
+        "tx": "0xc42ba7dc8508f159bf3422646450b10348d0d08da5ada703fa0c8544d46d2a96",
+        "block": 60287341,
+        "time": 1794979337,
+        "what": "Clearline pays RescueReceiver, which repays 1.617392 USDC of the Morpho loan in the same transaction"
+      },
+      "closed": {
+        "chain": "lasna",
+        "tx": "0xe1f34af83d43484d5c3d35f8519fbd93dc54f3e506f588992968b120160694d7",
+        "what": "the hub sees the payout and tells the guard"
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0xe4299587a8cace449c69b7ba0be673d1deeb8bab784f215977a0413ee6615f03",
+        "what": "the released part settles into Unichain's pool"
+      },
+      "seconds": 2,
+      "repaidUsdc": "1.617392",
+      "guard": "0x72E3FC00fC682D4ce652523A9582De70A01f6EEc",
+      "healthBefore": 1.3837,
+      "healthAfter": 1.2883,
+      "healthRestored": 1.45
+    }
+  ]
+}

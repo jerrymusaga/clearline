@@ -1,41 +1,113 @@
 {
-  "hub": "0x92dB46167E544B2ae10e3666F0ec459070430aC7",
+  "hub": "0xfca0BdB6E2C0DCFF3b133A5A2Aa9138C87B9BD42",
   "requotes": [
     {
-      "tx": "0x21e2c13be90a33f4428982f16964222f91781b9aae8c2fc548efbfd084ec9fd2",
-      "block": 8687394,
-      "ts": 1795042548,
+      "tx": "0x43a3498d9d78a105567604a44954d8f5a93550e7cdc00a565a551cf0f30eac48",
+      "block": 8890067,
+      "ts": 1795261330,
       "origin": 1301,
       "dst": 84532,
       "feeBps": 1,
-      "dstRatio": 19908
+      "dstRatio": 19855
     },
     {
-      "tx": "0x21e2c13be90a33f4428982f16964222f91781b9aae8c2fc548efbfd084ec9fd2",
-      "block": 8687394,
-      "ts": 1795042548,
+      "tx": "0x43a3498d9d78a105567604a44954d8f5a93550e7cdc00a565a551cf0f30eac48",
+      "block": 8890067,
+      "ts": 1795261330,
       "origin": 84532,
       "dst": 1301,
       "feeBps": 40,
-      "dstRatio": 91
+      "dstRatio": 144
     },
     {
-      "tx": "0xde723e133214e553096cff23c5ada5dfe7063e4c270c0dea458549b7ad55536e",
-      "block": 8687475,
-      "ts": 1795042634,
+      "tx": "0x7a0338230d491325edefa508c796838a37158891d969b30780a8124a690e6012",
+      "block": 8890149,
+      "ts": 1795261417,
       "origin": 1301,
       "dst": 84532,
       "feeBps": 5,
-      "dstRatio": 9694
+      "dstRatio": 9925
     },
     {
-      "tx": "0xde723e133214e553096cff23c5ada5dfe7063e4c270c0dea458549b7ad55536e",
-      "block": 8687475,
-      "ts": 1795042634,
+      "tx": "0x7a0338230d491325edefa508c796838a37158891d969b30780a8124a690e6012",
+      "block": 8890149,
+      "ts": 1795261417,
       "origin": 84532,
       "dst": 1301,
       "feeBps": 5,
-      "dstRatio": 10305
+      "dstRatio": 10074
+    },
+    {
+      "tx": "0xa7fec7692affd53c93ca8eae3f0f75a120e4e9382cbf5a92d5c6026cddc2254b",
+      "block": 8890161,
+      "ts": 1795261430,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 1,
+      "dstRatio": 19857
+    },
+    {
+      "tx": "0xa7fec7692affd53c93ca8eae3f0f75a120e4e9382cbf5a92d5c6026cddc2254b",
+      "block": 8890161,
+      "ts": 1795261430,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 40,
+      "dstRatio": 142
+    },
+    {
+      "tx": "0x7a9cae2149f5897d88a045b3759673388c36c6add8987296df7a127524af1acb",
+      "block": 8890249,
+      "ts": 1795261522,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 5,
+      "dstRatio": 10015
+    },
+    {
+      "tx": "0x7a9cae2149f5897d88a045b3759673388c36c6add8987296df7a127524af1acb",
+      "block": 8890249,
+      "ts": 1795261522,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 5,
+      "dstRatio": 9984
+    },
+    {
+      "tx": "0xaa7d233ea60c381ff8eac89c30e508d2538e2b554cced18621c4ad9b62afc374",
+      "block": 8890324,
+      "ts": 1795261601,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 1,
+      "dstRatio": 19858
+    },
+    {
+      "tx": "0xaa7d233ea60c381ff8eac89c30e508d2538e2b554cced18621c4ad9b62afc374",
+      "block": 8890324,
+      "ts": 1795261601,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 40,
+      "dstRatio": 141
+    },
+    {
+      "tx": "0x5e316827f643f4d1382d22d2273661ddb295b6377ef8f24b02712b007e564eca",
+      "block": 8890356,
+      "ts": 1795261635,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 5,
+      "dstRatio": 9742
+    },
+    {
+      "tx": "0x5e316827f643f4d1382d22d2273661ddb295b6377ef8f24b02712b007e564eca",
+      "block": 8890356,
+      "ts": 1795261635,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 5,
+      "dstRatio": 10257
     }
   ]
 }

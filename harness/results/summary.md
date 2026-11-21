@@ -1,29 +1,29 @@
-Orders: 54 | delivered 54 | expired 0 | timeouts 0
+Orders: 60 | delivered 60 | expired 0 | timeouts 0
 Instant-path deliveries only (delayed-path orders wait the finality delay by design).
 
 ### all
 
 | metric | n | p50 | p90 | p95 | p99 | max |
 |---|---|---|---|---|---|---|
-| user-felt: submit -> funds on destination (ms) | 54 | 6499 | 9403 | 9606 | 11370 | 11370 |
-| reactive loop: origin receipt -> Delivered seen (ms) | 54 | 2776 | 3818 | 4213 | 5266 | 5266 |
-| origin inclusion: submit -> receipt (ms) | 54 | 3674 | 5532 | 6613 | 9055 | 9055 |
-| chain clock: origin block -> destination block (s) | 54 | 2 | 3 | 3 | 3 | 3 |
+| user-felt: submit -> funds on destination (ms) | 60 | 5928 | 9085 | 10858 | 18468 | 18468 |
+| reactive loop: origin receipt -> Delivered seen (ms) | 60 | 2721 | 4400 | 5688 | 12164 | 12164 |
+| origin inclusion: submit -> receipt (ms) | 60 | 2936 | 6328 | 7959 | 15909 | 15909 |
+| chain clock: origin block -> destination block (s) | 60 | 2 | 3 | 3 | 3 | 3 |
 
 ### base->uni
 
 | metric | n | p50 | p90 | p95 | p99 | max |
 |---|---|---|---|---|---|---|
-| user-felt: submit -> funds on destination (ms) | 27 | 7106 | 9302 | 9403 | 9511 | 9511 |
-| reactive loop: origin receipt -> Delivered seen (ms) | 27 | 3371 | 4141 | 4213 | 4402 | 4402 |
-| origin inclusion: submit -> receipt (ms) | 27 | 3734 | 5137 | 6504 | 7017 | 7017 |
-| chain clock: origin block -> destination block (s) | 27 | 2 | 3 | 3 | 3 | 3 |
+| user-felt: submit -> funds on destination (ms) | 31 | 6141 | 8859 | 15792 | 18468 | 18468 |
+| reactive loop: origin receipt -> Delivered seen (ms) | 31 | 3189 | 5688 | 7976 | 12164 | 12164 |
+| origin inclusion: submit -> receipt (ms) | 31 | 2868 | 4541 | 6367 | 15909 | 15909 |
+| chain clock: origin block -> destination block (s) | 31 | 2 | 3 | 3 | 3 | 3 |
 
 ### uni->base
 
 | metric | n | p50 | p90 | p95 | p99 | max |
 |---|---|---|---|---|---|---|
-| user-felt: submit -> funds on destination (ms) | 27 | 5970 | 9606 | 10297 | 11370 | 11370 |
-| reactive loop: origin receipt -> Delivered seen (ms) | 27 | 2489 | 3642 | 3684 | 5266 | 5266 |
-| origin inclusion: submit -> receipt (ms) | 27 | 3341 | 5955 | 6613 | 9055 | 9055 |
-| chain clock: origin block -> destination block (s) | 27 | 1 | 2 | 2 | 2 | 2 |
+| user-felt: submit -> funds on destination (ms) | 29 | 5530 | 10047 | 10858 | 13552 | 13552 |
+| reactive loop: origin receipt -> Delivered seen (ms) | 29 | 2250 | 4291 | 5148 | 5593 | 5593 |
+| origin inclusion: submit -> receipt (ms) | 29 | 3113 | 7959 | 8000 | 8655 | 8655 |
+| chain clock: origin block -> destination block (s) | 29 | 1 | 2 | 2 | 2 | 2 |

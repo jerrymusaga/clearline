@@ -19,7 +19,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createWalletClient, http, maxUint256, parseEventLogs, parseUnits, toHex, type Address, type Hex } from "viem";
+import { createWalletClient, formatUnits, http, maxUint256, parseEventLogs, parseUnits, toHex, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { erc20Abi, hubAbi, payableAbi, spokeAbi } from "./abi.js";
 import { solve } from "./solver.js";
@@ -266,7 +266,19 @@ async function missedFlow(): Promise<PathResult> {
 const KEEP = parseUnits("0.2", 6);
 let withdrawn = 0n; // LP liquidity taken out of the destination, owed back
 
+/** A deposit is not shares until its chain confirms it, so liquidity put back is not withdrawable at once. */
+async function waitDepositsConfirmed(): Promise<boolean> {
+  for (let i = 0; i < 60; i++) {
+    const pending = await ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "totalPendingDeposits" });
+    if (pending === 0n) return true;
+    if (i === 0) log(`waiting for ${formatUnits(pending, 6)} USDC of deposits to be confirmed`);
+    await sleep(5000);
+  }
+  return false;
+}
+
 async function makeDestinationShort(d: LegClients): Promise<string | undefined> {
+  if (!(await waitDepositsConfirmed())) return "deposits were not confirmed within 5 minutes";
   const lp = legClients(d.leg, net.keys[1]);
   const L = await liquidity(d);
   if (L <= KEEP) return undefined;
@@ -275,6 +287,7 @@ async function makeDestinationShort(d: LegClients): Promise<string | undefined> 
     ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "totalShares" }),
     ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "sharesOf", args: [lp.account.address] }),
   ]);
+  if (assets === 0n) return "the pool holds no confirmed assets";
   let shares = ((L - KEEP) * total) / assets;
   if (shares > mine) shares = mine;
   if (shares === 0n) return "the LP key holds no shares to withdraw";
@@ -430,6 +443,7 @@ async function lpWaitingFlow(): Promise<PathResult> {
     ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "totalShares" }),
     ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "sharesOf", args: [lp.account.address] }),
   ]);
+  if (assets === 0n) return { ...meta, entries: [], skipped: "the pool holds no confirmed assets" };
   const shares = (want * total) / assets + 1n;
   if (shares > mine) return { ...meta, entries: [], skipped: "the LP key holds too few shares" };
   const lasnaFrom = await ctx.lasna.getBlockNumber();

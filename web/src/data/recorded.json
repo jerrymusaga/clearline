@@ -1,934 +1,1134 @@
 {
   "network": "testnet",
   "contracts": {
-    "hub": "0x92dB46167E544B2ae10e3666F0ec459070430aC7",
+    "hub": "0xfca0BdB6E2C0DCFF3b133A5A2Aa9138C87B9BD42",
+    "hubModule": "0x548A21B2746b1d2DD9E5f7c67c7D2de3217ff1a0",
     "base": {
       "chainId": 84532,
-      "spoke": "0x61853f5138A90c2CEEccB7840e656B313e47B16f",
+      "spoke": "0x50FC02124386EfDc9A1bD4E39D9ca8bB27A9cce4",
       "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "callbackProxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
-      "resolver": "0x81F5F12F84e2aa5d0A55D97719E06171581513cF"
+      "resolver": "0x7F928B155797947cB2E6754d0Bb8dD1babdE19bB"
     },
     "uni": {
       "chainId": 1301,
-      "spoke": "0x2576eC2e40D7682A9463F248501e863d3C19455E",
+      "spoke": "0x0240fE44B5CcFCef5A06E3dEbD4B5C57d79F9a92",
       "usdc": "0x31d0220469e10c4E71834a79b1f276d740d3768F",
       "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
-      "resolver": "0xEB7F0C0bFC7Eb3aafCd97Aa3E79Cf23Bd1669507"
+      "resolver": "0xc23fD520D66c53eBAAc4C750cA862D6b99E7b243"
     }
   },
   "timed": [
     {
-      "orderId": "0x316801f5c6927603cf477c4c0a02c46d3b09ba621523193dd6e1fe69bd0063e0",
+      "orderId": "0xe9b45ae31e6bc6fe0a55010ba30d6aeae67db37be1c08b26f003797521df2510",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 3,
-      "openTx": "0x790a66edbbb5a59951ca707fb5d34b1def5f82a28e7e9d981438107d62f50322",
-      "hubTx": "0xafa47e4ba3f95b0f28718e83c2cf993bcb7d1a5dd0b95ac4a2aced208d9125c5",
-      "payTx": "0xf45185a6109683bb7d8b46539e942d87fd69ec0d9133cedaa90d80db1d68d4fb",
-      "openTs": 1794980589,
-      "seenMs": 4141
+      "openTx": "0xe604f5d30f919d2cfecdca2243fe58cdcc13fe9a3e8a869559d6d0beb2069c11",
+      "hubTx": "0xe9fbfa12f0438dc35ce1d9161d967a8ab25ff54f2dee530745a787f5af73523e",
+      "payTx": "0xb0bfd9c6e5ccaa43a490e6c7a358520c34605a81ddac73ef1f835937e82069c7",
+      "openTs": 1795249095,
+      "seenMs": 3417
     },
     {
-      "orderId": "0x0e45edf01e65bd420ddbde81506126cf28bab94e21e63ae153f65eed280d798a",
+      "orderId": "0xd1c29faaa4af9adc8653b6191e3a992d8b6240f2e6146573a8df0841a9ad9b44",
       "direction": "uni->base",
       "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0xbf32a6e2bc950ab8dd552761a7e15e3bd6ebc78801aedcde9b3a4c8750dc7de2",
-      "hubTx": "0x0b4b3aa4be7f7cdf454aae827a5e575e4fec5c1f4d530bda84f3422f65002537",
-      "payTx": "0xe254c527976219b10695a29d2c9afb807592a6d848305b4e4de5b6024b3afaa1",
-      "openTs": 1794980606,
-      "seenMs": 2489
+      "seconds": 2,
+      "openTx": "0x693325ccf394de32b762a4986eaed64b13dac751516ca113b42dfd23e7bec4ef",
+      "hubTx": "0x1d1f0b4311aa009692a592a255b23c11d60d0f465f37ec210db2f26aefd1c019",
+      "payTx": "0xd5b24cb8000ce42d9ed811921f5bdeedc25239483d925ae4feaf31ece0e50de9",
+      "openTs": 1795249107,
+      "seenMs": 2150
     },
     {
-      "orderId": "0x45438415389472f97f5ed2c753c34e6e1d903ede0b94b7eccefb61465ce6c809",
+      "orderId": "0xda5ad058737eef67735f5dbf4d3ff155e65ec4b7d25e7f290492c5ff71afeba5",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0x0befea84bb3b9af2a190627228fad4268bb109285deb644c81c00df88e18451d",
-      "hubTx": "0xe74c76ec15d47a7b6e094873642e87e260246c5191969633a79caddeae7f6abb",
-      "payTx": "0x58bbc7f15829c387a3739383fb74cb8203352afcb26ec2e71d5b69916b92e163",
-      "openTs": 1794980618,
-      "seenMs": 2055
+      "openTx": "0xf6e42b32a331941a7f59dcb3dee47291be85de6a81427484bad16fc6bd4ae942",
+      "hubTx": "0x76f533923339988f355be71a6f7b4a54db16b40b04cd7c836be7c7d2d1ac291c",
+      "payTx": "0xd14cd978a9597201936db41fc7d5c093cc348a6a3163cc5541cc5d0cb697505e",
+      "openTs": 1795249118,
+      "seenMs": 3189
     },
     {
-      "orderId": "0xa56346a42c3e0cab5e8a71ce67f72d180b5954662bf5733ca6d12a37d3922f07",
+      "orderId": "0xe47fee2e1ae1fe9351ec106217960ecf83463cc143555fa6f4274d535f717573",
       "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0xfa6477a3088b196f28204de085015cac244f0a1a77f7226722e9bf686335985c",
-      "hubTx": "0x5d0e97617cd363f546234ebdb4de20bc266690a45dcccd06e00af2006ba59f55",
-      "payTx": "0xff5d5c87065fa5568e3d06fabd585ca22bc281b0806a3f1266e51895b3a3193a",
-      "openTs": 1794980631,
-      "seenMs": 2146
-    },
-    {
-      "orderId": "0xbea1d14190ce8a2992be7645369143935e59fbb5c9c5a6c9e82cc1c9c6e52525",
-      "direction": "base->uni",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0x0c68bad3bcd91da33d1479b712a304ad8f05ac00ee20d71dd50c2659c3e3b159",
-      "hubTx": "0x0e4997e9d86f5d55b296945f8f942db51351f9a3ee7c8f2f9d46995599db5317",
-      "payTx": "0x2d1f4887f3b26d5e09504e44aef6622d2f14c1d6571c5f7ded21720e559ac1e6",
-      "openTs": 1794980646,
-      "seenMs": 2899
+      "openTx": "0xbe1ae4757a3b4057a1ba6ff2f8620e1e503c84db3ece4446c02e52f4a7def4a6",
+      "hubTx": "0xc61dadeee7ccf0fceb53dced375948a2910334186a1c49860e7848d1f658c7b6",
+      "payTx": "0x58b30819d2a90da1e3d0c697ad633a482793102a725100abe959267f35218521",
+      "openTs": 1795249135,
+      "seenMs": 2147
     },
     {
-      "orderId": "0x54ccc010f895baa88fe8bf18abc3d087ad5c1af247db577b023bbfafe87b22a7",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x28cbbb050b41ef1b005602ce92e3d49850a7328d74eda350c7c785c8fa21e069",
-      "hubTx": "0x611d225237d00192af09ed2d1da4d2c104527a0b1a340e428b8fddee9e893706",
-      "payTx": "0xcd163795214422b82c7052043feb0e4cb4b4e03ca3f0950d301e72640ee6b1c8",
-      "openTs": 1794980663,
-      "seenMs": 5266
-    },
-    {
-      "orderId": "0xe9f4968c71435deae8b87a4eea24a10a709bc139144190696d293dbb5dc56788",
+      "orderId": "0xd1f04d887056b0c5171627bf5ab1e20a653a5b460b0e7ae79e8d7dc9a4574406",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 3,
-      "openTx": "0xfa1a274a6ae99ee1d659aa6cff5966b7421986c746c4db63e77bf967fe98bd6f",
-      "hubTx": "0xe51a56486d69a33ee39ccaee2f41294624272fe0500c901cf926d588325498b0",
-      "payTx": "0xdf1114957819a1a1d6a7fe45f86f296c1a2e3855a7b570cc81f314429ac32da4",
-      "openTs": 1794980683,
-      "seenMs": 2494
+      "openTx": "0x038fb90adef0aebc2d1e6f20f3c751661e6908bc7baf916cd4a3e491c83a9366",
+      "hubTx": "0x300ca768bed15a28472a4c1e515bb727fbf62e184b463e379ea0b1ccdf787056",
+      "payTx": "0x842968345ab11bfded63b9e1febd3c970dd24a0bdca4add98e940fc411f1df11",
+      "openTs": 1795249146,
+      "seenMs": 4400
     },
     {
-      "orderId": "0xbdefabacb2b0803dfb3f380f53579cc5545da3d499379c323b0b5ef631ee1f9e",
+      "orderId": "0x5e2767a6b532c7334b7505b6281e7c1be1531d5b1038955c69218362a9fb82da",
       "direction": "uni->base",
       "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0x288bd133ea824eabc933cd15076d49a99e741f7e22038a8ae5e2c8133b1c7946",
-      "hubTx": "0xa81389610fda058a5b45956ef4b6ba045d7370d6ea14c94f9f5662ea8950f048",
-      "payTx": "0x85b9b04d9d7f15eb0985fe3f43189718d7b4ade648a1bff9ef457926f66a2f7f",
-      "openTs": 1794980698,
-      "seenMs": 2321
+      "seconds": 1,
+      "openTx": "0x3281135903f115190fa1d062a13956d51c74a2f85df0b1637f4ab07aec26eaac",
+      "hubTx": "0xfd352714358d7c2e250ad3716335f37983c64b8f71c13a6df2ea5a5a4257af40",
+      "payTx": "0xf722a5441f69efdb4e0c128f60d1d03070d6d7938a037bcdc24052d6f7b6b587",
+      "openTs": 1795249159,
+      "seenMs": 1902
     },
     {
-      "orderId": "0x892f99fcada5362a627b055449a357d9d846583ca3d14a8475de8cdb47927a94",
+      "orderId": "0xd03a9c8c42981983f27d189f5f5f4c428ea81a1c1cd7c77b7d97a2940b3a675c",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 3,
-      "openTx": "0x2e50532109546ce9f051c78a5b9872e2b1449004d95bf268be9a1473af4b8b73",
-      "hubTx": "0x0a678033f4284bbfb62cafa0960ec6ace7d9522040315baab775998dff81feda",
-      "payTx": "0x5a1b9baca8698e9984d3785bf585ca4266dd94b9b5a5635211023f2467483d3a",
-      "openTs": 1794980711,
-      "seenMs": 3670
+      "openTx": "0xb23cbbb8f952985aee3ee32c923ae7a9d335a7131fe7de09062cdc36192d6502",
+      "hubTx": "0x7a29cf725c3a07769b9a59ea82830337647efada8f02bdd8feb9c01af043f456",
+      "payTx": "0x7d4702857107a384e077b595b73897177d00ffe33498b6ada083589e3e0d6006",
+      "openTs": 1795249169,
+      "seenMs": 3453
     },
     {
-      "orderId": "0xe8aee3252d385892bb94643179d7379a7ac05706790242c465642856f4327707",
+      "orderId": "0x787f4c674781fd757148742f9d63e37491f39b4e61802b91b8411c83b3029e05",
       "direction": "uni->base",
       "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x17264966291ea0f9d009a4707bc20f598527e801f8804e4b8ce54108862ebcda",
-      "hubTx": "0xb07c7c7a1e4ed7112b3e51b7271bb04771d56b6440af7622add75941129ab266",
-      "payTx": "0xf6f596ee5be57df38fa3baea141bd846a30e3d583793a4d1d554e4ab0344290d",
-      "openTs": 1794980734,
-      "seenMs": 2315
+      "seconds": 2,
+      "openTx": "0x2dfcf22b2e41aa2bed0d854224f66a124d707dd0480b0859c480dd380621e0a6",
+      "hubTx": "0xfeab8db6a32c777dbcfa01f57d40681dd744f0e8f24b7464b7ce95e2d7ab0a91",
+      "payTx": "0x6b72afe46ad86ae026afc01b10fe01dabd527d3580e0086536a42e7d7422a2c6",
+      "openTs": 1795249188,
+      "seenMs": 1392
     },
     {
-      "orderId": "0x0d923b65110a1881458e1eada526f9019fe518c504228fb91aa1db732b2940d0",
+      "orderId": "0x5d299e6698ec8c9ad53f57680129618bee000a89713237039e0ebb503b5c1387",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0xf0cb793300e55065a8023e9579b55d46f8bd79b4d0b6d3e644feb380d31ced2a",
-      "hubTx": "0x4d0c49e8d54c6937e484aab9a850f430e9b9126f54984009a84bb24fe9a6b605",
-      "payTx": "0xb681130d8e028887dd9302f31e42c26c181bf533d89049c66e01089ce0babfa7",
-      "openTs": 1794980777,
-      "seenMs": 3229
+      "openTx": "0xdfd4745a8e98498dd458ca54c1c09fc8317870174de8a15ab54c14fd4903c9e8",
+      "hubTx": "0xe8a794677565ca1078223ffda4cb4f74016846978c99b5db8d97f6e4de0380ed",
+      "payTx": "0xf79b2ef2c7d7ef063a66f814a3874decaec256da3c9b7074e02cb425a56a0097",
+      "openTs": 1795249198,
+      "seenMs": 2980
     },
     {
-      "orderId": "0x10c951ce81749780d41edd00dacef1e76811ce87f9a76de499aa943b750a109e",
+      "orderId": "0x4bfd147187e65e96d4d1eb975402bf44872ae75015e59a0028d139fc21aa0f65",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 1,
-      "openTx": "0x3a2ef04ea594cd95c9a5e7cb11c7bc3e90933f88988c8412de39afd5b38fe83a",
-      "hubTx": "0x9b5aa7e861ea3011c862f5ed822a50c5e73604cdd3be6a2c01f7a9e881e7e9ed",
-      "payTx": "0x204d03fd79e33fc66591e489fab2f666e8c3d8d3d4c65d5287123a1f684fb610",
-      "openTs": 1794980795,
-      "seenMs": 1859
+      "openTx": "0xf3e2ad7b4e70207dd604d8ee42e67ab23edd00a0f487d2c8a08ec42cd29902c0",
+      "hubTx": "0x7d2398983360b156081c2b85db3c6eac75459f75bc3b2995d4dade4f80f32f70",
+      "payTx": "0xa35d6db86a79c28eb994d1a585bc7bf9c7e056d1fcacf0dd03d9685d32533ea5",
+      "openTs": 1795249209,
+      "seenMs": 2250
     },
     {
-      "orderId": "0x13a3e7235f8c89acf9b10c890575da286847ac5912e57031a076f95810f33b10",
-      "direction": "base->uni",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0xb423b8fe7828d578b534a4a2884e731757507c269bd83831f7f6461d211a5e16",
-      "hubTx": "0x911b379da48cb83afcc98aec7b89772c8d04564d0c45284d8f88a1de1ca9562b",
-      "payTx": "0x58d3cde6eb14ced793c94fc9317513a46619746eef7863205ed4522d6b2089d1",
-      "openTs": 1794980805,
-      "seenMs": 2264
-    },
-    {
-      "orderId": "0xce6640f4cd09dc344c2bae5cec69e077c018c30f58fab095331c62e4ff643b1a",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x12db3ca698cdce5b6b455160ca93eed528a2a339252e60f9d9d013848ffef530",
-      "hubTx": "0x00e362c77a7e2668e4526ce5ac4543f85a396969964138a7720675801726b18e",
-      "payTx": "0x7c8a9348ae30460d3d4a0c80d16be4ad4ca640a65ae40e5cb2dfa0678460c7e6",
-      "openTs": 1794980829,
-      "seenMs": 3642
-    },
-    {
-      "orderId": "0x105857b23a8ca7145f035a314bca4cfc32d58eeadfc8b40226a1c6ea3b97b798",
+      "orderId": "0x0c1f20dc1f97c83831bb18387fdafa99ee0ce971b38ef5f253334871d2ea4d62",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 3,
-      "openTx": "0x41115e8b4c7d7826c2af36226794622132a52ebd23cdc6fbf0d9b1064ee49d22",
-      "hubTx": "0xb9fe470b76b1ab246a5c7167e357fc1d8319d2c4bf91be0df2d60edf71b80cce",
-      "payTx": "0xbd60cae8486f1f83a39f581b6b6c15689ca66f7b07338c44a6b3004629932780",
-      "openTs": 1794980845,
-      "seenMs": 4402
+      "openTx": "0x6f7b6a37c9d26ce82f0e2c6f826393a65d180ca160b17ba4ee352b92ca6a7bb5",
+      "hubTx": "0x6a0a7ef42bfc462e1eed5e55fefdeeed1d80f4916e53a5f49533559d6f301cba",
+      "payTx": "0xf924d5defcdbfeff357926d6c3f16037d40643b24a1160edb42feb9e20096b71",
+      "openTs": 1795249224,
+      "seenMs": 3202
     },
     {
-      "orderId": "0x378c0b5f7f3f3064ebf6a319e178ed3d2e682b5dcb9cb46d97b35117407209c5",
+      "orderId": "0x472bee9eac60aa039eb5b0497c0a606ff33922728bca43c7c69e89590919a946",
       "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x1c3c11dc66d26c21ab2f85f939d98415390920ab3a6a5a3e6d7307fa58232517",
-      "hubTx": "0xf1db77d9bf9db0cb942b797163acdccacf6e233a82595d77574e24f905a12468",
-      "payTx": "0x16f7e9d17f03b2cab614afcf6330d7fe79b1c186102bf49c7c72f38c55c33a81",
-      "openTs": 1794980866,
-      "seenMs": 3684
-    },
-    {
-      "orderId": "0xcaac01c288bfc81a7d60a6f212b78928fc5553b1ba3c01dfaf0182b49e36d0b5",
-      "direction": "base->uni",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0x43eb195849f1a5379cc0efa5656aa1fe543797419b2813db21d50c33cbb63ea9",
-      "hubTx": "0xce69830e983db9388c0b94e9ec5db3bc633e96a30c37732d104c6b1cb88e1c59",
-      "payTx": "0x2d6ead3a509650aaf13417e789b5884c6787f2a4feb3e3850002df89a29b3a77",
-      "openTs": 1794980880,
-      "seenMs": 3261
+      "openTx": "0x45c7214fc45cf92e057560cb895c2a16e8f0923c19415a0b0f94bd10bcf61bbc",
+      "hubTx": "0x80a31e68e468cb1ef2e60658f052aa4d3c227a62f17ddea60f813c2b07095365",
+      "payTx": "0xfbb5122713f5c0024948bc7109ba290833a47dca083c853faf4235f87e27785c",
+      "openTs": 1795249238,
+      "seenMs": 969
     },
     {
-      "orderId": "0xf1924d92b5afcae06d72360f46b0764bf2f2b251eae4b8ed749c6ffc8f289f95",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x438d5a08ea584e39c7e43b96163e4cca44a536f2fea2ac492bfa203d93913b5a",
-      "hubTx": "0xcebbef935b2f3d1b654b1b24ff6ea47e9df9f6f17796c56bfd5c368560fda884",
-      "payTx": "0x267bb44cebde3da9d1dcbf3154c6ca8f279acb1407c884558bef449af3898ea5",
-      "openTs": 1794980897,
-      "seenMs": 3121
-    },
-    {
-      "orderId": "0x969164e06b9e71c11ec5d4130dc09630551436cb1bb6286c9bb8fef7690217be",
-      "direction": "base->uni",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0x0e2fd6124631d3b88efaa11e59fc1c9da3ec273f5a18a89ed8762901f8a5122d",
-      "hubTx": "0x50e5afbf7c3b4ae311fadcc698551e73d9333b310a58fd5d493a929acfff5e10",
-      "payTx": "0xe044726907d8d9e1c64288f1cbb917a715657e06a51c978db90b1247529096a0",
-      "openTs": 1794980910,
-      "seenMs": 3547
-    },
-    {
-      "orderId": "0xad6d7b699f2c320468c47267b557e34a8a7ee73a70ecbd4347121237e893bacb",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x1e6bed565031d41d389808b70bedd26fb96d8fc67bc18d727bfb6a1ecbd00ef6",
-      "hubTx": "0xf8acb502fcb7d21098ab5e51fecf0174ef92426e1fe29cf4f47e85efd4c9a86d",
-      "payTx": "0x167ed324c7d3cdb440443d8aff9c0e6966b6e7f53139495363f1df25af45c022",
-      "openTs": 1794980923,
-      "seenMs": 2126
-    },
-    {
-      "orderId": "0xf5f46385987923cf9d208f0992de757741eb716939ec279b8cfe3acca9c6035a",
+      "orderId": "0xcaa92c27eab48aced9593e259dc4c64531da99bac0767fc75a80701f3b6947b8",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 3,
-      "openTx": "0xf5d271449c535be5d4469c1be64d481f05b6b493f04c879940f119c4941b0125",
-      "hubTx": "0x398e821a2551eb35e0783615be615ae07b4a54fba0b4148451929a0b98bd1390",
-      "payTx": "0x9bb2af3e3b6afd3f43fa7d0f4330471dd8c940ebad5bd47ea785f101f087e59e",
-      "openTs": 1794980959,
-      "seenMs": 3371
+      "openTx": "0x8fe4df00872c98461745c958aa8919dc125af102100595be3b4fd61ceaf95f8e",
+      "hubTx": "0xcc6b488cdf4c69bf082e9281236232029816758966cd65e509e01d475dd4a3d2",
+      "payTx": "0x0efae2671c2b937d558189b66be032b90164b2742abcc5882b1bc3ccb4ff71db",
+      "openTs": 1795249248,
+      "seenMs": 3890
     },
     {
-      "orderId": "0xfd0e23f7b3e9d32aaa5c4237d94ca61df540858dd6db7d73acfadb07e2df37fa",
+      "orderId": "0xec42bbbf306793a82ee1b00f695611e607d84b439fd6a80bd6ea349697fba4ae",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0x2de8413ffcc38086ef38f34a6dd2a08109c7eb1de0103d0bb3e52079acb3a48f",
-      "hubTx": "0x3ddd84e158aae5ab29d8fa3b46fdcb67133444ab67697bf470c4c4364819b066",
-      "payTx": "0xb0d4874ef9c11b44bceec205dd564bd5df37b3ac464788a6466ad70705bdd6d9",
-      "openTs": 1794980973,
-      "seenMs": 2519
+      "openTx": "0x3ed357304f2812352e62dc7d36b857e52749fbd17d5c289052f35d2335c0ebf5",
+      "hubTx": "0xb53e4145000e399fe22365833b26d0b9575ed0a21d5bf819daa9e99b23865057",
+      "payTx": "0x32abb4de3e967090199de002dbf5c74aa0a8cba5e9600c1ab014bc59bafb1e4e",
+      "openTs": 1795249262,
+      "seenMs": 2543
     },
     {
-      "orderId": "0xc4b70d0436a07c7ecbe578b6c3a2fac6960460ed4f260c675928371b2343c4e4",
-      "direction": "base->uni",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0xef40160e6ed3e9ae5e0ace50c6d824f0964c8c49ff95fb67751b76363b082641",
-      "hubTx": "0x51d8f2e019f232ccdbf8b7cab1d707838af95f63a5af7c9bdcd4eb308705b528",
-      "payTx": "0x04994e707548d579aa6e58288c56306899c1737b1fd818f33c3a6ea63e7715b3",
-      "openTs": 1794980984,
-      "seenMs": 2651
-    },
-    {
-      "orderId": "0x6a32a6069847f2e8d63dce6e6c487610e0885a9d8d8e001d2c28aa347f933f4b",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x0a3471b384208fc792dcb796577e6f5a62f828ae962dfbe1df51b101648020c1",
-      "hubTx": "0x07ca89cd3065897354afeb447afc5751c34930191cd8e55f23df1bd7feb02f13",
-      "payTx": "0x71ac44a32efe63e1dd35ed5d7395872f4a99e2b0b15b82e407d3b8af7babf3a8",
-      "openTs": 1794980998,
-      "seenMs": 2329
-    },
-    {
-      "orderId": "0x250d44198dc9fcedda6ede25f4170dc1efb582f3d4615171dff41a26820dcfa5",
-      "direction": "base->uni",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0x8645409adf60f77d55778c87d2cb28f4b70571a2fef697fe6e8d720db02ab342",
-      "hubTx": "0xb15d70fcb320f3e4ec4764d65f0f78f549381c320b3916685ce44080da286b08",
-      "payTx": "0x9a0bcb8f9ea7fe74e889b995b4db4449fe16d3fb02fcc81a9aa9eac974ab4c1e",
-      "openTs": 1794981009,
-      "seenMs": 2641
-    },
-    {
-      "orderId": "0x9d4619fc72a59e91aa2613f1a3f978a2ea680f74bab7476c8751877df32b344e",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x71ba97110e85a82843f100e5089379728f86a95c90887ce0ee68b10e1275d316",
-      "hubTx": "0x6c74329361f8b32b50592dd953c661525a000d2cd0e3ca2759739dcd963eab84",
-      "payTx": "0xaf77a785179aaba3187edda9e37ae7e2d6ae30df391a2971ca686d92cda797d2",
-      "openTs": 1794981021,
-      "seenMs": 2384
-    },
-    {
-      "orderId": "0x89e003291e94aa65bba5d2c3461304c8f2aae1cab3226c44efdfe514c8271ef6",
+      "orderId": "0xb331cd46f4f5bc56f179a94ace733335f680d156529b767890ab7f27f44956ed",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 3,
-      "openTx": "0x603665ceb30db6b4b6ebf1e98724c1d204e164ae52565f98c30f3dfd4c145db6",
-      "hubTx": "0xe20ce604b025786ebe4379b77845921f3e6f2acd1854638e11cb65171c531ac8",
-      "payTx": "0xeec3efd51f4748d1fd9a353fccde6f4a88b843709d6e94ed7047a77e5ceb197f",
-      "openTs": 1794981031,
-      "seenMs": 3588
+      "openTx": "0xde2470eed1a2bbf44726cdd150f1c1ac9395dab8ba766ce660191ecb522f5963",
+      "hubTx": "0xd589ab284e112605eff19461e26eec364219ccde549ecf03c9317a270395c712",
+      "payTx": "0xbcec3db7a8a926e7f2ff19a8f2c502212804409c43dd85f9cef115b16505265e",
+      "openTs": 1795249270,
+      "seenMs": 3323
     },
     {
-      "orderId": "0xeb892f840f963641273541b43d76adc5029371ce3be622ca95a57b3de691e49d",
+      "orderId": "0xc3c066d530361067cec8dd8962e1c0390dbb73f3b716b9d4387dcf8eb00cc9d9",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 1,
-      "openTx": "0xba15a87be8fb96d196fec0a81f07677392167dad365ede7e23dc01d4064efb9d",
-      "hubTx": "0xab7ec9b1158894ffb3dfc0470c2c2114736f8235fcd28eadbda7d2f192bc846b",
-      "payTx": "0x13cbd941aca940b90e6fe00e179a2aa9cf26d8f0f143b25689130107cc2ae1cf",
-      "openTs": 1794981044,
-      "seenMs": 2136
+      "openTx": "0x7c0edf35af2ef667d1a8e511ac15c567733a7be6da203dec989dbb5c576d1ab1",
+      "hubTx": "0x335c7b5bda01fc89689c16d2190aef63792ea5bebf54281dd8bf97f5b60f10b0",
+      "payTx": "0xd09f1d61e52cd954a34df9263aeea0ce2d711c057d02058dd68c5ab8ef22864f",
+      "openTs": 1795249283,
+      "seenMs": 2210
     },
     {
-      "orderId": "0x4844649453a9a8bf735c0409dd918dfefd4a673ab8282f9ae5c8a8757d1596a6",
+      "orderId": "0x0435ef48d5d7fb75589759c020b7a223aab9cd390b91caac8c912924685b5f8c",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x82e89394c60903c3b34928abdbc484e732c248d53e0779ce2537a0fe3a58d99a",
+      "hubTx": "0x96080b65e06f63f08624c6565ab919ceacb5af78c89b6a02a11ae333ae564fe9",
+      "payTx": "0xb681d1552ad46e1c834498fa3aa214ad79c2c829d78d34f0ed69d0a659663aa7",
+      "openTs": 1795249294,
+      "seenMs": 2710
+    },
+    {
+      "orderId": "0x3c7217ee12a3a9a891f1a8f53d8310f46fbcc0bfc5720fc3426ca15c9a49cda4",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x75ca1a25efecf49c17e526d9e9ed6554a63cbb6cadf635c4971e35de402bf53f",
+      "hubTx": "0x61b842076c65bfa0d70270798ffcd564120a61b5bd8802b2249bfcb79b37eb9b",
+      "payTx": "0x1237227cb2442ac98aeae431e93539dbf45a8a52b47d50ae3fc415c8342a3756",
+      "openTs": 1795249695,
+      "seenMs": 2944
+    },
+    {
+      "orderId": "0x425a03bb2f2d4549e5316de12a68dd0a799b8186863393bc9db2c958fe5aad18",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x4e397d0d3a2e4ae868ada1a6a3e556239c82727bce027950c6a6708b8fd38e33",
+      "hubTx": "0x0c05065b20f9ee16c730cd9a297ae15cd31bb91710537d045248940b060e0f3d",
+      "payTx": "0x56d5372c88bc0f490bad1b88f6e72f2590eb21e5a4e9cd8eb6227197ce1d7c46",
+      "openTs": 1795249713,
+      "seenMs": 2022
+    },
+    {
+      "orderId": "0x1784b7368f5d1e6cdb07ab8386628467b3651c75cd3a63ba415a8b060db97297",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0xee196f7f8dec5ca6f990701b8ceb770ed057331f455b78bd13a9a45247ef6edb",
+      "hubTx": "0x16c3b11c3aecf838409f586e7acfdaa2369b4eda1675c815f68b024b50cf4647",
+      "payTx": "0x9a4334b2ff2bc6461fdc3d797e3d9f1b60f52f6516d2d86fc888212599e3788a",
+      "openTs": 1795249733,
+      "seenMs": 2881
+    },
+    {
+      "orderId": "0xc1a782e801afc78706b1cd86503c3701825ad297921f79c8f55809a4420efcd3",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0x0e09f69f4e4dd9ad34b89ed22164f37ebd7c8d9d6abfd9bb7375b4b7042bd641",
+      "hubTx": "0x6c7eb8f88f5ba2c00126d1503fd698bd2e57cadc95fb7c5ebbe552354604414e",
+      "payTx": "0x9faf046c63521fe9b24d7d846c0b4c0571d815c5349db2fcdd0ec799c4146ec9",
+      "openTs": 1795249746,
+      "seenMs": 2107
+    },
+    {
+      "orderId": "0x05277a2e52bd1ba94525b8f5e41316f27a7a027ef589a820772056da4bc74560",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x4a747230579c952b7bfa415a511315b79973754801dd3e1a55275ebf3a5df6d1",
+      "hubTx": "0xf3e653fea7c955a7078461a18af19bcfe806fff843cbc4b221003ef076184325",
+      "payTx": "0xb7cec98377528c97f1a511f22df1f6268910e86c9537a15f77b87a86a734962e",
+      "openTs": 1795249757,
+      "seenMs": 2555
+    },
+    {
+      "orderId": "0xa68ed576caf9e4e29c68268ea7e862e162e1a0b15c4fbaaa88572136602159b5",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0x26390fabb653e5d1ea600933732cd9c431fe18741ecced45263624740c78b756",
+      "hubTx": "0x627003181d3e785641cbe8ff2c36c107a550770d4446cffa8a7cc7e6281d0d70",
+      "payTx": "0xe01c83d0fde4d08a8f81f76ea6fc8486afdad98fff1551f9121c48728b744fd6",
+      "openTs": 1795249771,
+      "seenMs": 2327
+    },
+    {
+      "orderId": "0x3c641a43142f4445d55a4c9ea29958d74961b098a60c8e0f698ee31be61030a6",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x8805c7966af0386c21ca9d74bdc5212795c6f663eec5e315e0319d32a73c1215",
+      "hubTx": "0x8d5672a6f51b15a25ade45e8d6cb5bc8da9fc860717ee22873ed3fba0513a78f",
+      "payTx": "0xeb879f282cedd3ba8de747f93ced525405bcc4b60563e0931d4f22907c1b0c42",
+      "openTs": 1795249781,
+      "seenMs": 3220
+    },
+    {
+      "orderId": "0x73f698ecabc46ba9dea3d15db5cd6a7c1dce28766b679194b2c74216e14e6c70",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0xf5688b2b24ef5a4ca73c94acaa8caea5b31be324e8d87d6498eaa120331722ce",
+      "hubTx": "0x881d80e9da13f5fe9525eb7f0788ad228b1138bb1c8a841db4e41ea312ff654c",
+      "payTx": "0x4ad3e55953398197d4da92efbd32bc423ccfeaca742aac1743e3ab690bdcfe90",
+      "openTs": 1795249796,
+      "seenMs": 4291
+    },
+    {
+      "orderId": "0x7e7b46b2b674746ac16f2413a70d92a43abea38e08fe7c6f1e8981647c5d9bf5",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 3,
-      "openTx": "0xb694ff7312ef02a2e7840af4686b88a979c59c7900db4c71d75fa31f4bdd5b87",
-      "hubTx": "0x32f8f12c7c33ae157a9d60ba59409cf63fe24029dd24d15a035d29e63c02a91f",
-      "payTx": "0x2906f33f3064406e98508959535821949533193501cd8cc4fadf57c86d7369c6",
-      "openTs": 1794981055,
-      "seenMs": 3719
+      "openTx": "0xa8e0781cdb34b0848899617ca87e80700d3ca668e9103f36c8a0891aa7153c7c",
+      "hubTx": "0x3d3505e29731a938b8575cfb79b0b4261f272365922db532b48ebf18addf04ec",
+      "payTx": "0xe153b46e8f721080397b70c6f5437dd19b5c123d047b59419779adec348879e7",
+      "openTs": 1795249806,
+      "seenMs": 3264
     },
     {
-      "orderId": "0x1820ef710b11da680ee098d63121e995fc5635e1a644535b18b7f4e126854e40",
+      "orderId": "0xfd18a810c0fb8f205bce4dc65d4da11aafbcab91feaa8b1c0ad67a463c092fe5",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0x1641224aa2344b3a05546957b75af6e62a9f41c19b35978b0c333ad1beedcefe",
-      "hubTx": "0xfab8a0f3e20d98d4a655903e64d973c01d4e7a5c16485146a24820446476100e",
-      "payTx": "0x29d9b28ccf4abd840667e57eb646fa2a595836ca7debf4a29c43e704a735c50c",
-      "openTs": 1794981071,
-      "seenMs": 2599
+      "openTx": "0xf41db6bdab55760e46b9e7a6f96aa1a2debab4fd441d88f2706b9185fba8a21e",
+      "hubTx": "0x09e54aa8aee64b77c402630f2b4c45022fa2df3fdcb01b05c601e2fe5ebdda20",
+      "payTx": "0xf34fa24e0284ba52f5c9c74c1a9cbda6a9398d7450523572c72494c5c6ec6b1d",
+      "openTs": 1795249818,
+      "seenMs": 2212
     },
     {
-      "orderId": "0xf44f8242996b844b44ee272ec2e8775c63d0099771fffcde12cb518b96992fb0",
+      "orderId": "0xab88b1559198eb9d3614b023ea7b88f4efb70b79fa2ed5f07c057832acc3b418",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0x53fee0f108dd45a74bfe6763519fbc1f524d61838d9245f869041fd8c50a397d",
-      "hubTx": "0x55af226a5bba5ee8be8b5b6756d2c76f3f39f6f20d6ee1ce1b795c952314e9a9",
-      "payTx": "0x216fb86d1cbbd7e8a61bc51a2871a2546f0703e3c28c3bddab0426b078b3e63b",
-      "openTs": 1794981094,
-      "seenMs": 3259
+      "openTx": "0x0cc5efc6597bfa16fd862b011655a2092e78c11aa2a33aba1c7a7c75e38fb008",
+      "hubTx": "0x1dae37d3024052b5d784d6f7fbde2246193765ccec00755de9f1ed119f9d08a6",
+      "payTx": "0xd5bf18aaa03c20ab9414b7f0137b67fc10c44c2a3bc0404d1bf25ef53d3b92c5",
+      "openTs": 1795249835,
+      "seenMs": 2771
     },
     {
-      "orderId": "0xd22bde3f10353714991f6d765f5effb242320ecff7d5ccd07803bce0b9ace166",
+      "orderId": "0x47316175da1275fb284d02d1cce41bb31b6d8cdf0f0eddb550af914a9f8c3894",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 1,
-      "openTx": "0x806f8021d63c3ab5b38a067e8eb39b83f066791cf62bff349a9f0db9c1b1bc84",
-      "hubTx": "0x81db082cecbfca1a43dfdd9b65cfc913e94a244cd6adecf9dd8108a03396e0b3",
-      "payTx": "0xf207108129aa4f2282abad79bc0aba906a224a672bde9f182ca0fd0a8d062e44",
-      "openTs": 1794981108,
-      "seenMs": 2197
+      "openTx": "0x8fc39bf973d8772c6942dcc0722f54dc7c4c1f704af32b9d5655d14d591ca553",
+      "hubTx": "0xf959e94c11bcb154d6b709bcb032ae229f6f28af4c032c627aeb8c9f16de86d5",
+      "payTx": "0x0aa1fa3bd5087770c9d31100d780da05ce160c240b8d3f7a348f6b8d2395d715",
+      "openTs": 1795249853,
+      "seenMs": 2194
     },
     {
-      "orderId": "0x6b9dd8638ff79331b77c48a46f91fa216b40e529f5f462f2e4f745aa4f82bc1f",
+      "orderId": "0x2a2476cae76e95f38e085becbb5fe4d3b00cced0260338733dff78d02de7a10b",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 3,
-      "openTx": "0x90baf6cf5b552048684c4bd8d8bd9af6f3b19a6652fec8a65cf8cdc8f0fbe294",
-      "hubTx": "0xe1819cfadf62f9c9c0cdfdcd831d66fe42fa754ed22265b593e6cd7939aa3d69",
-      "payTx": "0xb94db0429a546e7d4271935189a21349cc5625e0f434d4796cbf709cb8115410",
-      "openTs": 1794981121,
-      "seenMs": 3657
+      "openTx": "0x08fce0603ca8a128f5b995d403150b1b8b2ee150accd24419cb06050f289f615",
+      "hubTx": "0xd5e4932ca56c035179b12d3d97889512e165f5a3ea3c4b99880254df6d0115f5",
+      "payTx": "0x8429b5be1862225bfd608a6fe8bc59f2e5b068907ccc7d01d2af976183880f29",
+      "openTs": 1795249862,
+      "seenMs": 2721
     },
     {
-      "orderId": "0x4c762d507c8234c6258329ee7461eb0d49b23a041f09800f309594aa9c04af21",
+      "orderId": "0x21b823c8e438e3f5a4c25547245f6ee8320ec653f8674f5f2f8dc5c2d59506a5",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0xbe3ad1bdd74800ac9912fb44ef82563569ae9042754a72eb8eba0741bc43fcce",
+      "hubTx": "0xf3fac9a74c51eead234193e0c08454fc5ecc1697263e40e5771db5f19e84bc54",
+      "payTx": "0xda5d5197df583d84699bb9518a5f5099200ef87d82561573f895d162ca3901ed",
+      "openTs": 1795249874,
+      "seenMs": 2364
+    },
+    {
+      "orderId": "0x46fa417bdbb6aa8cd1fd09894b9a6445d9cc815c5ef992b051f92ec9d6cac6db",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x865c8362f98b167498b2c26ed28583830466d6249c8b4ffb2534827727b3bd4c",
+      "hubTx": "0x0f53cecd302c9c053d10c3691e9b8858718656493d2cab318d280617e1b71ba7",
+      "payTx": "0x496a85fb555b85853db6bdc3fe37cfc730a27caf6a4a22eaa367284205b1c63d",
+      "openTs": 1795249889,
+      "seenMs": 2929
+    },
+    {
+      "orderId": "0x6ea373773bfcde63196b061b27a0a6a4a80157a5e2dfe778607fc15b750bcd3b",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 1,
-      "openTx": "0xa153366f30029ef5258e6971df110d848ab6dbf024d86258e3fb9e1c6886ea5a",
-      "hubTx": "0x1bf8f4fa4c1dfd86458a0f23279fc763afd700554a6bdb71ec92ce4a0902d7f0",
-      "payTx": "0x397070d896b5207a22a5abc8defa166f5448c807ffa1c5a116363037a2523b3e",
-      "openTs": 1794981137,
-      "seenMs": 3425
+      "openTx": "0x1e1c2b78471772548353ac0edc5f825bfd6ae1f0c1ca22f558f4702b6e188fad",
+      "hubTx": "0x6ec1eda2ef6318c94eedb578849181ae05eadc307e7a40f536cdc026493b3205",
+      "payTx": "0x240c5e48c762b1c452b70a64f62c8d25a12ad1fa2bab25b5e7b82fd3aa23c1d4",
+      "openTs": 1795249904,
+      "seenMs": 1675
     },
     {
-      "orderId": "0xb95a54cc2e8c635bdf47a76c10d7778e5095a0e996baece29227840d8f029106",
+      "orderId": "0x3b596ac91458fb843f2ae8592d540ecd011bf152f144e75b99c745f14039ef16",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0x1cb28e496388c811f47124ca858513a3fa9b254a99a9bc19fd9587b877b67622",
-      "hubTx": "0x405356205886ab92ecaa0623cc92fb857d95be0e2aefd03e81f3dfed5cc12b13",
-      "payTx": "0x2e1e87417bedf2eb4c6c71f33dee168c1c16b9b73c1acaf4b5b08e106b2e6a56",
-      "openTs": 1794981150,
-      "seenMs": 3626
+      "openTx": "0x461fe54f79bbd6d931138d26755d0d8a8e04add900e7475e3adde8e57d83b006",
+      "hubTx": "0xfa8f2809c10c08ab50bd01433957a241e6fc52ad1da8cc0b2b6565d33db9a7cd",
+      "payTx": "0x8948aa77e59daa826a95474a310f2058d9ad9630d74b543e9e9a583ca0c8a777",
+      "openTs": 1795249925,
+      "seenMs": 2559
     },
     {
-      "orderId": "0x305a214f969b8b838b424d83c939cde959e37f68c3b282f33902d510566c3068",
+      "orderId": "0xd8640688993a98e2f83c805ce388efe5de94df5b8d5a1c58bfd988df1116963a",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0xadd0bf8f2c660cde68d68bfaf332da6c69210c1ca3307c989aa2d5b3d7ee11ef",
-      "hubTx": "0xf5990d4f4d65a39a78da676fed805b930a4275bafafe7af994c4c78e7f262369",
-      "payTx": "0xf4cac843b2d22265ec817724ba1ae05aabcfae3ff681911a8866ae7bb42dc021",
-      "openTs": 1794981164,
-      "seenMs": 3166
+      "openTx": "0x99d220797ca9f16cec7067671e7fe63f3bb5c787ae6216e903f6fe3f5809becf",
+      "hubTx": "0xa636d2f90fb2ac53f8f4dd0955e90410ec13d74c5f812e080bbe951dcff53fd5",
+      "payTx": "0x935ad0561702d398d78116a73d1532c3256876a25b8214c9b0708ac1293fd615",
+      "openTs": 1795249937,
+      "seenMs": 5148
     },
     {
-      "orderId": "0xe0d62f92e08fb73d735ef200aec26b63a91b87d75f1da054a117cfcfb2336a48",
+      "orderId": "0x6e1258a5136abf652a1dc55e1bb7d410b84f2945ca7a7659ed40caec12eb1c9a",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0xc1d717ba564d800f5e78c7928bf6e2dd8be6fe3271445bcf91b8b54262fe77a6",
-      "hubTx": "0xcbcab52c0a101188a9778efee030900b9336285993e8c4de286457011beeacf5",
-      "payTx": "0x6d60b08c88c49e797788944f42ccd7b0c6eb2061bd84b1451a7fab5950245a52",
-      "openTs": 1794981175,
-      "seenMs": 2975
+      "openTx": "0xf9e6aa3f98c3d21510391cc94996bd0a946f6a5862d2f6f22169ca96ee87939e",
+      "hubTx": "0x5ebfd2192dad1535e32dd06181fe82d5a36206794990105f212d5a5c9b424092",
+      "payTx": "0xb207b0b82c4835ba98715d2df03f836008fdf027c97e78ee75c7c84c41c4f533",
+      "openTs": 1795249952,
+      "seenMs": 3189
     },
     {
-      "orderId": "0x97ae4d5d90b8149c94d30447cf174b46704241acf13802ebaa983c790fcca29a",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x74c37c47f6d9a672b02b6d423f5b47ec63817960b3e4a59ef0e6b3064dade326",
-      "hubTx": "0xdaec8d72d103c51ce4162358121c821b2c04e0e891b7e5e6a3e6f12fd66548d7",
-      "payTx": "0x03d8dfd59a846566931389137b0aa75155e8afc68c5cb1cceb062dba091ffd11",
-      "openTs": 1794981190,
-      "seenMs": 2776
-    },
-    {
-      "orderId": "0xeda1c4ca7f2851d4bafaa81ab559db9c9efa085f319a7bc5445a6a2dd934228a",
-      "direction": "base->uni",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0xff300cd7740aa0d6c88318fb56bfc3ef8f8fadcd3309a1d1bb00c1e90306a570",
-      "hubTx": "0x2e093ef6762aa654ef96bc0ebbd7ca521496d6432b61d7e04f644114961c6e53",
-      "payTx": "0xacd712457a13db56df0df92f8084c67a1675e03b03e9ec7a42680e4dc12eaa58",
-      "openTs": 1794981205,
-      "seenMs": 3521
-    },
-    {
-      "orderId": "0x01f859d0c8cb2a2d14e4d4dda2f22f17df8a58006baddddf356e3d656e204ffb",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0x278c2279fd54d83350a7c884dd45a12339f2605702482b7256ecf05b788ccfe0",
-      "hubTx": "0xbc78c968a608673225ef740b54d2981ba722a3ff6aa84c8a68887633ebe03d1b",
-      "payTx": "0x13c4d88e2ce151ee0e6b06789a54888ff656d6b2b696e113519595480c51a5a3",
-      "openTs": 1794981219,
-      "seenMs": 2602
-    },
-    {
-      "orderId": "0x41e966bffcf2d77b09fdc9a9e5cd2f6298556519dac09673181630a68548e732",
-      "direction": "base->uni",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0x47a2ceeb75901a711619dfa6bbb9763e0b3255e6915af3933fe5cd6c26ee43ff",
-      "hubTx": "0x086ef95843b765326e3c8b38a0caa0c8709ac7996a60bafa74fd64e2aa964af1",
-      "payTx": "0x7ed8d3d234c882fae0e723cfe8b778d92467e9d5968f11d9814c7b499e213639",
-      "openTs": 1794981243,
-      "seenMs": 4090
-    },
-    {
-      "orderId": "0x0b34e8dc18ce9760cd0ea5555d338f375ebdbe67032d1abc55ae03e321e47176",
+      "orderId": "0xdf875a7e575899ed268a640846ef1e4213c47f4398b98da274701eab0170b856",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 1,
-      "openTx": "0x9053930dee257e4caf422f8cd8f6d02ba2e848c8206b7539f142f70fb177cd3d",
-      "hubTx": "0x025535503fc43dc8f1ea4b58523dd27f500d216057d400086852c444ec0002eb",
-      "payTx": "0xd4a13bf68c28e0239e702e4df3a5ea0a6b28bc429342eba983f08f8995f83f83",
-      "openTs": 1794981256,
-      "seenMs": 2825
+      "openTx": "0x5904c2384e1397450404a7cdde7e67368f19d0b426ade44ee0aa13ce3a8a971f",
+      "hubTx": "0x5b15516b3f945abb1b1c5caac344d0bb89d18519d2364d8f33e51d5128a34c65",
+      "payTx": "0x5fef97aa6d49975e9ee4c6c9f34c547685a842bea11b65959345ecc1ea981e68",
+      "openTs": 1795249968,
+      "seenMs": 1535
     },
     {
-      "orderId": "0x52b528f7334f722be75d9d143c2d1e9d173fc9180103832703d3ed2c80bcc038",
-      "direction": "base->uni",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0x5d138b24e2256342af27601b6dd9bfcd54fe19a82b330a4e88df6c9472c0d6b7",
-      "hubTx": "0x2a7c0689d0ac823594e06573566fdcbb33d3398e3a83f96dfc2531f08b27f9cd",
-      "payTx": "0x29eb1322edb5796d3aae1072680d9235cd6beec12840a1ab1d45cc63c70d5e27",
-      "openTs": 1794981267,
-      "seenMs": 2974
-    },
-    {
-      "orderId": "0xcde82a2967c7b4fbdd304868a5efccf2e646eb3a924657afe5023a4a791c1453",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x584f39d36fbc8aafd8732478ba56e84d07ec0168f9bed5bacb7c846d4a7fcde7",
-      "hubTx": "0x3924fa3d64dcdf895e1103d75935a69cacd6401a5cf7422883aa9e6587ad7b7e",
-      "payTx": "0x48c1ed594d8578eba21f3243d13d1f26ff157f8fe0847829207734cf0b4b1e15",
-      "openTs": 1794981281,
-      "seenMs": 1275
-    },
-    {
-      "orderId": "0xe5e0ab51f6c621775a6386dae5f32bc3a743ebba79f14f010ef265caf635ead4",
-      "direction": "base->uni",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0x6ef43509d61b723b3d9a4331badab51b6460ec411f7d697e44ce9bcb3f8ce98e",
-      "hubTx": "0x75f5ed6e07292ccdab71091036ef2961018c6ee5972acc4b9c6ce2629839b90d",
-      "payTx": "0xf890e75721fe68c7b2694c6e7c4e29d78cec7a8ff98cf799ac5aa2b45b25731a",
-      "openTs": 1794981292,
-      "seenMs": 3818
-    },
-    {
-      "orderId": "0x5b9a278e90a9a36a7911e3268552edddd4c19f78ff1b414d4c1d79d27a56ff85",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x97dc37556520f90eb8772993f3c15e882650ee1200890b228eb69f39456af3d7",
-      "hubTx": "0x3df17fdda9f06dc5443b675b6aa244adda17be04e86788539dd41f24a758d9c7",
-      "payTx": "0xd01bb585f376ea653c97cdee6d37d0cafe6a050465ee0e6761af06d4112835c8",
-      "openTs": 1794981305,
-      "seenMs": 2684
-    },
-    {
-      "orderId": "0x0d2cbafda70c0c13718ceb73b926e93c04863939a0355df3dd3c927af3b96512",
+      "orderId": "0x039fec1d96e5405422f93af60a98968ad0ffae9827caf93f39d81de2370e6044",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 3,
-      "openTx": "0x22214115aa3d4a3735e703efca64c63d33898dd95cafa2cd87fb8991defdcf7d",
-      "hubTx": "0xc084c9adc2784eaaed251d36a90f47271cc5454609f4f3206d9ef142be7c65d1",
-      "payTx": "0x0c232b0e243d45b7cb37aab257556e64a32d85669e6caa1082e0902a5785f80f",
-      "openTs": 1794981316,
-      "seenMs": 4213
+      "openTx": "0xa1f850a04d8f2f696117aad186638c68ac1200378acd9fbd2d2d76250891833e",
+      "hubTx": "0x9d60e4446fbec1a61224174e86bf787dfb5536f096d66ef32ee9459ca8f53ab9",
+      "payTx": "0xde4a3532569af16fae94b7b6623b09d57bf13ec765e016de4f3a97b0762d0ca8",
+      "openTs": 1795249981,
+      "seenMs": 3289
     },
     {
-      "orderId": "0x3509a1881d17faf40d48eacc1aed222623110210147b04086229384aafd391f8",
+      "orderId": "0x6e9f5bdeb3762eaa053926af0b1e63f97383dd32eedaccf7ef8d49919817e34b",
       "direction": "uni->base",
       "amount": 0.5,
-      "seconds": 1,
-      "openTx": "0x40b705a9e303d98a2977495775ef98e9ab09bb517fe5853628e9a83293b49aa8",
-      "hubTx": "0xbb12d8706fca75c11770f06dbf7ae053a180a3ee1889208a4994b14dbdbe9917",
-      "payTx": "0xf9fd099118b8e495e731797b1ad5e4027a83f9728e442264136e0d0de1ad9fef",
-      "openTs": 1794981330,
-      "seenMs": 2438
+      "seconds": 2,
+      "openTx": "0x077c1ca69df89551c57d4abf13818d185d64bc78e445f5f5607859ad533d47ee",
+      "hubTx": "0xad6677cc082dc51bc13bcaeb89b7424b285d5cfc1f481a3938197cdaf599cd39",
+      "payTx": "0x5bfa689eab8fda5f75987c819e732dc2f38d6c822f7281ca7d9a5352af6f8cec",
+      "openTs": 1795249997,
+      "seenMs": 2196
     },
     {
-      "orderId": "0x4c4553b559c8a468e4f8ee9b8db915e8f3953cef2287592d2a9704eedfb4c359",
+      "orderId": "0x1c6401d18c60d32e698b5503a553285e0cefd5d8cc01b279502f4ccb2b02bfe7",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0x0a7bdd8e0f164e822640abb57871ddf6098c121ad051b96649013f2d1285bbc3",
-      "hubTx": "0x91f92eb90a2d2342990f9a3aeffac2058338ca38ae2d042afeb5c1f6b01316cb",
-      "payTx": "0xdbe006f1b0db6cdabd057ebb6df6a23e69f06ec07287d39721b5378eb61e55c6",
-      "openTs": 1794981339,
-      "seenMs": 3652
+      "openTx": "0x2648d032aaa5b01380f9bb3561bf178ce4c62d6112ef96494550723c474ab737",
+      "hubTx": "0xd02fa486c10d8d4f02081dcb8242278da1ff66e9de313a1728f64e117eaf91bb",
+      "payTx": "0x3bdac40758ee64933f6b02e5db957df3183f1b4e3727e0de124b92d9d9b69dfa",
+      "openTs": 1795250007,
+      "seenMs": 2844
     },
     {
-      "orderId": "0x392cec3d43abb518d7348a342e46eb886ca9550edc5a28056a345c8f447d258e",
-      "direction": "uni->base",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0x2a50b5524c63a11183b1291ec97157115bf9773ea1f22ededf9fa9dd495fdb9c",
-      "hubTx": "0x4e8f1bbdc974d339a896e6c77782abbaf69497b4bec84385e5ac85fccfb368a9",
-      "payTx": "0xb2f20ccdcabc4c76ccf793e49d572c9295b2510a4ee06103d960e88fd570ce48",
-      "openTs": 1794981352,
-      "seenMs": 2703
-    },
-    {
-      "orderId": "0xe1629b456d7c3aa08c8fe7e0c4d1830b00d65422023ff3d065e91e42dbbee712",
-      "direction": "base->uni",
-      "amount": 0.5,
-      "seconds": 2,
-      "openTx": "0xc7623f71be94d679ff0fe193f8533a412f909ca3aaf26b0206c0ffac58f4c1b3",
-      "hubTx": "0x2068bd4e128bcdb2c947e99ae2129af2c8070635024edf41332725dad853c858",
-      "payTx": "0x6bffcdea24c50d0e506cdb2fdbd5e10493be5d00707e755b72898ff78fa09a23",
-      "openTs": 1794981375,
-      "seenMs": 2750
-    },
-    {
-      "orderId": "0x8bf5794d2748f7da80e904d7524b19493d4d9e3f53abba1fecae98559c3b881a",
+      "orderId": "0x143d82f9112cc9245ed21bcd1f63c785d0b61be0d29418a6655b91f294d29e80",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 1,
-      "openTx": "0x6a52e9141822099118fcd9d0d5ccfe11a7d6a8f4aa980137a97b73a6b77c972f",
-      "hubTx": "0x386b592001d75607b6d1d4eb6e443e4e7795bd0f15d25a33a79f87042a22011f",
-      "payTx": "0xbe8abd541d4b8b2b7f452196b06d8ca732379fa3b928d79bbad758cdf2e785c3",
-      "openTs": 1794981386,
-      "seenMs": 1890
+      "openTx": "0x370524a5aea72060d2bb3a1d93cf3eab6acc35d17597ea769dd6e8e2c0512cb2",
+      "hubTx": "0xb4d42f3ff9de8f7d6aaf4117be65216bd1b178f195214130e2c612193d7aa2e5",
+      "payTx": "0x3f44e352224f26713d53238b454ddda57463a3a2d9f6de53de1b93bf139ea4df",
+      "openTs": 1795250023,
+      "seenMs": 2585
     },
     {
-      "orderId": "0x7ebca302474f8d6984250e7c6f0c3575f6527822d806145590a432ad01ae8230",
+      "orderId": "0xf663eb1e8e27c1759dd4c7eb84d9772ea30b65b1d0afcd40e6ae78ecfc8a0b36",
       "direction": "base->uni",
       "amount": 0.5,
       "seconds": 2,
-      "openTx": "0x3127e21a888d790acd821d4bbd8e109932c0038c7880e32d047757664dd36b9d",
-      "hubTx": "0xcbe116c91f02eb329f5cfdcd1eabbd284a541a3dbe28072fd6d96f029d23a487",
-      "payTx": "0x6aeab6f21d776bb58629d785b89ea7d65131512dcfe7c51d3987d92acfb8978e",
-      "openTs": 1794981397,
-      "seenMs": 2419
+      "openTx": "0x5965f29b31aa067dab3fa04726328b910ff62ce391d9579c2eb55563c8e56a50",
+      "hubTx": "0x3830399924b09c3cdf5e3af42360e6946c5325b54e732e8655999ed4775fbca3",
+      "payTx": "0x59f07f9b72ea34ee691dc02c645e63a879f0b105403fc95a6737c684b622b6f0",
+      "openTs": 1795250032,
+      "seenMs": 1841
     },
     {
-      "orderId": "0x3097290a0af9636659151b7ce49ab9a716960daf385e0d4ec064df7e72b308c3",
+      "orderId": "0x5ec5e3a506ea7a09922754db56cfc8fe14a7c9776619e4349bd42242e3d0206c",
       "direction": "uni->base",
       "amount": 0.5,
       "seconds": 1,
-      "openTx": "0x46c677f9f1acf9967f7c6f6a80d76fa52b42935413dad8d51013e79967b2e6a1",
-      "hubTx": "0xe29e7148e70563ec2f717c9f1193ed0bbc1568aae537699fe7c4ecdc4d4da7bd",
-      "payTx": "0xdd90eaa9652a470abb2a574a221d2b9a3df96e05630f9302c1a212198dd94c40",
-      "openTs": 1794981410,
-      "seenMs": 2148
+      "openTx": "0xd0e5627f0af0e9b488b6c4749a7f8e57d58e29e017dee4989127653870ce0311",
+      "hubTx": "0xb0c31fbde502f67498414d69cb94a18812eae7208afca60a90077dde3c97d7e2",
+      "payTx": "0x5e5030507c1825e16f36475fa18ee376143a2507ad77c5b9c0e1db4a8e6252c3",
+      "openTs": 1795250046,
+      "seenMs": 5593
+    },
+    {
+      "orderId": "0x4742c2f70fcf8368df4669f431cfdc034583b6f3e9e0edeee38a39fb2f248d08",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x03a072ee03ca4f791a274a05fd2d3983d262dfac93df9e76218b8fe3be17f3b4",
+      "hubTx": "0xae95143ef5f7ccb38f1a002b8a21597b998a7a3121384408db31017dadec7166",
+      "payTx": "0x360ae9268b797f3413a561e019506cf8bafa37c0bc85966db54f670cdaa32fbb",
+      "openTs": 1795250066,
+      "seenMs": 2038
+    },
+    {
+      "orderId": "0x8ecec7d7029a300c67366e2965836e5d68a3c4551fe68a5910a1bc7861d47553",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0x32dc1ba413f014d1ea24c4a58f9a2808f1a18ed3ce62cd44289026851dd6ab04",
+      "hubTx": "0x4cbe5b989d7815b695e50ac4650914f50f9ade52159dd2d1a2e9b13ad46c3088",
+      "payTx": "0x1044561fea6fa777983b339be2058d0709a7b61f1ba7ea3812f5d4acdc327e61",
+      "openTs": 1795250080,
+      "seenMs": 2676
+    },
+    {
+      "orderId": "0x5c326b156f7c362d8299463d07bd56f0d671b012f46c8984125fb2f9be0c638c",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x06d81faaefb3fb8c0b5388f14bc1f0b35a97b1a52edfb5d7a2c8b6f1709ec794",
+      "hubTx": "0x51f17f3390ab627b5c857afc2170e50d2c9a310ab92e016d9400865db26c3e93",
+      "payTx": "0x807df4c8ca9b12366c414b573a5e8367f081a64957e9cfd9555a5746ad878ace",
+      "openTs": 1795250089,
+      "seenMs": 2516
+    },
+    {
+      "orderId": "0xd8bfd320949e6cf851b26e858d92e867ebf4a616b3d0d592e060deeb16a56dfc",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0xc9853cf5c5b4fc73e5af46977e41cc58899196b4e39ee354995983e07f51713b",
+      "hubTx": "0x2bc35d8d70f1b11e370b88bd10cc92d1a1886c80693fa9c53e353298740581c0",
+      "payTx": "0x137a738210d427f23aef41c1429b5a18da0e7c2572bfbd53cbd2b41bd7dfae1f",
+      "openTs": 1795250105,
+      "seenMs": 2762
+    },
+    {
+      "orderId": "0xe30ee9d5cebb166cf820b66139704cb16782795787dd002cfa28816c2b97f696",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x62a5311be9165414efbffa65c20a71ee732178a0152864f892c7ee281a01d4b7",
+      "hubTx": "0xd847410ba3d29dc34464fe2520e2d4d246f1bd07d9f757eedc800fe15900fc89",
+      "payTx": "0xd8e3c916efc29b4b86eec4eed9e0fd03d546830bd1978d7144c72a5b37b61dd8",
+      "openTs": 1795250124,
+      "seenMs": 5688
+    },
+    {
+      "orderId": "0xd1b3664e6c4332b4e4bbc431729fd5f22f8dd5c15233a33ced168edb1bb6c13b",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0x59d17c142e7692c4d5126be8e2b39c1e29ea985401d943313b8657b4fcebb600",
+      "hubTx": "0x4067b99c03b1b5d5fd268a3ec78f93e5d2c40bfacfd8172dd9139b9165b3b8df",
+      "payTx": "0xc3ae88b52e0bd4dcaa44a097a60afaa954f3fae0b5f32c2ada093f42117f840e",
+      "openTs": 1795250146,
+      "seenMs": 2524
+    },
+    {
+      "orderId": "0x98dab5636fbe37c7c4fd996c91c02bc74f32ef83ffd167eee93379171cb19e39",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 3,
+      "openTx": "0x9b7a31722986d617f2eaa31b606bacebdbf903a71d04d8084c7aad91de14d474",
+      "hubTx": "0x73b5cab8effb08d658126ffc4e096e02514cfd6e06f3b9a215e6377f66476573",
+      "payTx": "0xc7d21d83407ebb0695e014209de67e75703a8cb8ca5d91524451179a86e0447f",
+      "openTs": 1795250155,
+      "seenMs": 3574
+    },
+    {
+      "orderId": "0x6c26d5c6a93323e4890160ab450b3410e1874482ace79061e67044db662eaca6",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x5f0de10e2a8843f5198466112633f9730a83ae98f39c7401a30b0575d1adcc6a",
+      "hubTx": "0x79174354362ff3f49f219e486445d55b3e5aeb7c9cf6d26e9d2d59e85b8d2d4b",
+      "payTx": "0x9c9ee711915749d41aaf47a70a94d433c496bf37bc2074a735ffed5159b201ac",
+      "openTs": 1795250182,
+      "seenMs": 3129
+    },
+    {
+      "orderId": "0xdfe1108e8ef5b56c68fd8d34684b0d87005a5f7d5aa97d042ed3b57c17870c4f",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x322a136861c80c11c0471593d23309712acca0c5db5cb4b521bd909193a08afe",
+      "hubTx": "0xf160b046082c3370e3ad97f315bee1900c9df6688e32b84cd796978356fc9b7f",
+      "payTx": "0x7894c36cb4f333938de9dd5e95081aa699dd0c3f1df8f586ac24833ba99102dd",
+      "openTs": 1795250192,
+      "seenMs": 12164
+    },
+    {
+      "orderId": "0x292cb511cc0b13bf7f3a6b2d13571667f0291be9ac4872bcfd17a832b73a2984",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0xe74367535e387ca68ae1cd5162176573ed9b69a8c8c5cab34a1d926f5fa9257c",
+      "hubTx": "0xd4dde6afa02e81742981b08735a669f20d17d086010ddd0c3b40c697fd54355e",
+      "payTx": "0x97fb6a5c5e1fc0ac6ad8a09b63225cb52c468c5dfa580550b4d87d0dc0baf303",
+      "openTs": 1795250214,
+      "seenMs": 2258
+    },
+    {
+      "orderId": "0x3f4580e43893ebc706b6a6a18b5178d47d0447705ddbc0a4b3b05923ab0bb39c",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 3,
+      "openTx": "0xbaa8eac3b05bd863a01ee9bc547dd47254f5717917d2d57178fa698f6db4bf7e",
+      "hubTx": "0x21686d0a46970c943886d5760539105822e647710d56da868032ece2edae7349",
+      "payTx": "0xc0a64b1081a2b7709b60632787517b27ea8f66c410782a7c04ad9562e854a4fd",
+      "openTs": 1795250230,
+      "seenMs": 6022
+    },
+    {
+      "orderId": "0xafe3cbe9f6c876af0189b09dfdd288bccf75c7a4d7a39e00e7b3d148649b3a3b",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x8fc89f833215ea44ffbbbf7d101a11222e4da8a9e5d3fc746f32ec3790fb48c1",
+      "hubTx": "0x15f07fd24e2a6687401f9147faa65b8aaf49da6e75f608b9423be14ed57c94a6",
+      "payTx": "0xa20428b65211f5ed1cd9b6408734d8895cab1ce816a8f064b6cfea98e1290a4f",
+      "openTs": 1795250247,
+      "seenMs": 3258
+    },
+    {
+      "orderId": "0xbd2dd65c986a66d5ad9bd2b3e32c2e5c942acd0819c46e176296dea982f79916",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x7651042b22a64600d853ed5899166c3c7d3afdee74a48feac36f8f0a94910bfb",
+      "hubTx": "0xdff7f247d0940aee3b8eadcf6b1f1cc96b17c6c29835ec843e64ccfabbe4b41c",
+      "payTx": "0x443ae19994956ab05d1dbdfa537550e91e2dadc0b7fc007ef80a7b553d6a799e",
+      "openTs": 1795250257,
+      "seenMs": 7976
+    },
+    {
+      "orderId": "0xbd38708cb57ee3d98587bb259b55ed79ed9a3dd9b727c5dfa00405d7d0162d39",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0xd682e82a03f425bddc22c27cdd6050f48bb94b4d1e8502a26ec2cb0ada87ae35",
+      "hubTx": "0x9a99e539a44b3983d527d223c06daa492dce5a6dc6001c76345201cebe301f0e",
+      "payTx": "0xe30d12b98b1eff6326d099564358e808a90e88fb90447cfa0d3f8534d171a87e",
+      "openTs": 1795250275,
+      "seenMs": 660
+    },
+    {
+      "orderId": "0x11ec0e2bb24480d3ff15e4140e1155ee4559650a3133b373de6096963d25bfaa",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 3,
+      "openTx": "0x0fc677771e677713a6161af13bd70c601911c9fd60bca387232096cd748daf2c",
+      "hubTx": "0x92dd173aeb3830a0808cda90b512c150cbc12520471cca62277bb450ac1ce7aa",
+      "payTx": "0x8f8a2efb61115314cd337957ad5150c4116a190f97402302b9facf7d905cc05e",
+      "openTs": 1795250303,
+      "seenMs": 3601
+    },
+    {
+      "orderId": "0x26ba1f59b299ae648ec4ad6c73c4d0d188c1230f5213a356f1b99e9a169ff3ae",
+      "direction": "uni->base",
+      "amount": 0.5,
+      "seconds": 1,
+      "openTx": "0xa402e1346fca0b7b27a6ed543e53d3d29a64059ba461e5b97e9bf00ed4e55162",
+      "hubTx": "0xfbfb123998850f87a02996935afec1a4b9bd4a8255ae2561a8cfef4eaff5c94a",
+      "payTx": "0x931fd7df94117ce175ebafd8044cfca98af5a62e6064b44900c6d87746ddc7ef",
+      "openTs": 1795250316,
+      "seenMs": 2562
+    },
+    {
+      "orderId": "0x80f4a91fd799d2ebe4de8557b378d4374709885363d300e86168d527d6726bef",
+      "direction": "base->uni",
+      "amount": 0.5,
+      "seconds": 2,
+      "openTx": "0x59e4d60a6090b32635939b0f278c83ba1912f162bfdf8ab06ae0a8a4bdd90294",
+      "hubTx": "0x73b7e6cbed8e24a3c8f9808a570974295031ba6730872f79c17c1e29913b36e3",
+      "payTx": "0x637276aabdbc5bfcbf84a11c992ea5d5c7c257ef369383651ba4cb32ad13bac6",
+      "openTs": 1795250331,
+      "seenMs": 2887
     }
   ],
   "stats": {
-    "count": 54,
+    "count": 60,
     "fastest": 1,
     "median": 2,
     "slowest": 3,
-    "date": "2026-11-18"
+    "date": "2026-11-21"
   },
   "flows": [
     {
       "id": "instant",
       "title": "Instant delivery (Base Sepolia → Unichain Sepolia)",
-      "orderId": "0xf9710d35d51a64bffe9f4dae7ab752df832c0c7631b19257fd449efff1678de8",
+      "orderId": "0x6c37d63c135240cbf0b081cf998b627d5c4054ae95f0ea49a2dfc34fb5c547b7",
       "amount": 0.5,
       "steps": [
         {
           "chain": "base",
           "label": "OrderOpened: user escrows on origin",
-          "tx": "0xd5bd4b7e6a1d2679e8c9874a85c02fdd1a1c367037c5f2a70ed817ce1bfd737b",
+          "tx": "0xfcbb3050dfc594d40d34a343bdaadcc561bcb379f473a2b7a178eb3517996c10",
           "t": 0
         },
         {
           "chain": "lasna",
           "label": "hub reacts: requests the payout on the destination",
-          "tx": "0x95941e7a2209b5b009f45ca3fd006e4e2acd7d74318101d5ae119dbde6d6c572",
+          "tx": "0x0faa94f4fca100430ce2748592abc392ff085f05620043fc18151c734ce8ac87",
           "t": 0
         },
         {
           "chain": "uni",
           "label": "Delivered: recipient paid on destination",
-          "tx": "0x774537a8cb9385ebb8cffdf49c7108071e4be2d1b89950547cbf523603347d6e",
+          "tx": "0x076376f5e4330ae5e8af911ef39ae60ccddb3877ddfd36da0a587b75bf7ba5c0",
           "t": 2
         },
         {
           "chain": "lasna",
           "label": "hub reacts: releases the escrow into the pool on the origin",
-          "tx": "0xdf8d550e7143d162bb12f2624ee81573551fa6fb25dd157e713fe3cec9d3cbc1",
-          "t": 1
+          "tx": "0x959c9efbac18de4237bf860809cb99c4fc4d571b9c7ebac169cecd64fc5fdf74",
+          "t": 2
         },
         {
           "chain": "base",
           "label": "Settled: escrow joins pool liquidity",
-          "tx": "0x9c9e3d97f42dbc8ae8f2d9fc50f74df9ea2487157ccf3f67df272f2c4897620a",
-          "t": 3
+          "tx": "0x76a7348578e4313cb51d92a513e20c35aa0ece2a8c474a4dd96a1f016c22bf56",
+          "t": 4
         },
         {
           "chain": "lasna",
           "label": "hub: order closed (settled)",
-          "tx": "0xf7a25e2319dc70a6285ccd3b02d327d3037cbe8cbc2f56f9f92308f14dc4c11c",
-          "t": 2
+          "tx": "0x1cb0013d2827d26d421cbbcfda86a62aa7d9ca08c1522e67583898ad01c9ebcb",
+          "t": 3
         }
       ]
     },
     {
       "id": "delayed",
       "title": "Over the instant budget: waits for finality (Unichain Sepolia → Base Sepolia)",
-      "orderId": "0xbb0b21c08646c7e288d63f7575f4cb7bc0927f945bbd06a8a1280d06ca67f51b",
+      "orderId": "0x742a7d8600d615574303c2578144d2e441e31089fa3856a9a5f5c990eede38ba",
       "amount": 0.5,
       "steps": [
         {
           "chain": "uni",
           "label": "OrderOpened: user escrows on origin",
-          "tx": "0xa43e1f3fa0180c452c43d49ecec49880b5fa85e48a2e73535286493365bef704",
+          "tx": "0x2dddadc2d7febd10ae219f8d5b24f8f1433c8b441158d147fb73da8e0a38eb90",
           "t": 0
         },
         {
           "chain": "lasna",
           "label": "hub reacts: over the instant budget, holds for the finality delay",
-          "tx": "0xde66c48533c7fece20261de987b5aae41fa907ade4e6eef5e1a0a48cd8cfc79f",
+          "tx": "0x1136a367a8e7e0b1d474814f37ed167d3a32301f88597829e959cf0c1d96f8ea",
           "t": 0
         },
         {
           "chain": "lasna",
-          "label": "hub: finality delay over, requests the payout",
-          "tx": "0xc719cee04741d5d23d5d22825890371b046ac964edbb64b69e5430d7f95aafa1",
-          "t": 68
+          "label": "hub: finality delay over, asks the origin to confirm the escrow",
+          "tx": "0x8bd20d9c43c4dd013ffd6f19129a35597b4f354305b0a2cdabfb32fbe4afd9e2",
+          "t": 60
+        },
+        {
+          "chain": "uni",
+          "label": "Confirmed: the origin still holds the escrow",
+          "tx": "0xff8701082114e7e03d3e3bc21291c89b3fe3c002e6cea3d79a53b6b6bf58341c",
+          "t": 63
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: escrow confirmed, requests the payout",
+          "tx": "0x2247e7d305e400b1f8d41e5cdd0c7f69907d60231824889a1137b209092fb42d",
+          "t": 62
         },
         {
           "chain": "base",
           "label": "Delivered: recipient paid on destination",
-          "tx": "0x021210e3a2a5a8d6ca3a21bd3ed664d863bd7dcf8c94ca728d3b6a2326f8dfc0",
-          "t": 70
+          "tx": "0xf3a10201d3a3ad73aab1c5314feff7ef1da57c227175cbd01a700d4e4c893177",
+          "t": 64
         },
         {
           "chain": "lasna",
           "label": "hub reacts: releases the escrow into the pool on the origin",
-          "tx": "0x35dc2d2201fd2e55ab630540d8dd767a41813924e0b799d574242280f64ad249",
-          "t": 70
+          "tx": "0xd125dc52c1472dcb970faa6f78a1883ce8c0cfec26047aa3546073d97a1bdacf",
+          "t": 63
         },
         {
           "chain": "uni",
           "label": "Settled: escrow joins pool liquidity",
-          "tx": "0x65582e6537b7052a0120d1c975e2cc5cd8e715fe9debaa962576460e06f6d43d",
-          "t": 73
+          "tx": "0x27be7dc91f679b4207244e7193e886b63729dd97db3f60f185106ff54e360fcd",
+          "t": 66
         },
         {
           "chain": "lasna",
           "label": "hub: order closed (settled)",
-          "tx": "0xd01026801c234f72cd51c7c05b33bce133a033d991452b0181cbccb7c0de15e3",
-          "t": 72
+          "tx": "0xa40926bf632c24039b3f6694d6eb8db0a4c50a974f76395e3956d17cac86944f",
+          "t": 65
         }
       ]
     },
     {
       "id": "solver",
       "title": "Held for finality, filled by an ERC-7683 solver (Base Sepolia → Unichain Sepolia)",
-      "orderId": "0xe90b08cb2f10a73eba5e7697320dda5bb83c08f2f1f0fd6dcd619fea77d72b23",
+      "orderId": "0xb4bd0ae13a7c2e949cfaf04310dd04cddc70716eddeda4de19b38534cc7f0e39",
       "amount": 0.5,
       "steps": [
         {
           "chain": "base",
           "label": "OrderOpened: user escrows on origin",
-          "tx": "0x2064417ff980e7e892ae748d02116fec0f7c70b26ade8ec53c6ae184e06f2398",
+          "tx": "0xaded626f8ed44c021512f80942aef81cf37bd17dc4256596ced70bdac89853e5",
           "t": 0
         },
         {
           "chain": "lasna",
           "label": "hub reacts: over the instant budget, holds for the finality delay",
-          "tx": "0x842488a5843fc89a37b1fd66f1e6ea48110c1f0bc788970334e006f161bf6759",
+          "tx": "0x0640df9224f56311a80b2db86fbbf92191896248f90bbe25675290c0e8c5f13b",
           "t": 0
         },
         {
           "chain": "uni",
           "label": "Delivered: a solver paid the recipient from its own funds",
-          "tx": "0xf59523aecdb00aac57af57325cb2fd301b92dcb86e332d3d98339e0617b6c91d",
-          "t": 5
-        },
-        {
-          "chain": "lasna",
-          "label": "hub reacts: sees the fill, releases the escrow to the solver on the origin",
-          "tx": "0xb996416d674444bb3930a6611d06de686f7edb7d73b8591312eadaec13defe98",
-          "t": 5
+          "tx": "0x87f478ada9a68148574de0f31111754d9a64a67d879353e47f2fa82ed5bcfacb",
+          "t": 7
         },
         {
           "chain": "base",
           "label": "Settled: escrow paid to the solver",
-          "tx": "0x6c57903182f92232e280708743ef8fc9ea5a1fcc5c5696bcf255e970eae54da8",
+          "tx": "0x726fb43fb10f283f03da3bd2face46be8bd32ce2af5ca48355ddd2806f6f0a75",
+          "t": 8
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: sees the fill, releases the escrow to the solver on the origin",
+          "tx": "0x7e2a3b65123d326c53c880f3403cedf6d122ad4dd150b7808ff635e57bcbcc29",
           "t": 7
         },
         {
           "chain": "lasna",
           "label": "hub: order closed (settled)",
-          "tx": "0x0cdd01b336666283d04fe7a4c7fd6a74061f156d791b08bb378d381e40701101",
-          "t": 6
+          "tx": "0x49ce0d85982bfeff7cbc779bf62653fdc3c7633a2be6e1f464674bd618060e2d",
+          "t": 8
+        }
+      ]
+    },
+    {
+      "id": "missed",
+      "title": "Opened while the hub was in debt, announced again, then paid (Base Sepolia → Unichain Sepolia)",
+      "orderId": "0x0aeeab2949e5bb7f252587069235b7232187446dad2da32039f9f4f8f1a71636",
+      "amount": 0.5,
+      "steps": [
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0x3c898908a01f08921f2d52cc8becb66384c2657a30adac6c68e409b41057d811",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "coverDebt(): the hub is funded again and pays what it owes",
+          "tx": "0xde7ead0f64367eea761c812b6dcfe3dffeab1f11e87f544b55a4aa55a600564c",
+          "t": 18
+        },
+        {
+          "chain": "base",
+          "label": "OrderOpened again: announce(order) on the origin",
+          "tx": "0x56b2ef7de601d43ee1d0103dcf7493b703a8f78932b89b2062eb5689457db537",
+          "t": 62
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the payout on the destination",
+          "tx": "0x913bb29bf1ab7a98d994e3f89fd585db162afa1bd4d57512ada82eb9c6ae8097",
+          "t": 62
+        },
+        {
+          "chain": "uni",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0x7a9f3d8bd0a0497ab3bcab084fe76cb14aaa14ab8a2f3af37f0ccc7bc2bdfafb",
+          "t": 65
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: releases the escrow into the pool on the origin",
+          "tx": "0x50e6c2d37b0ce0e880950c3013a5ef75a3b1aaab57dc93b932b59d95a71e927b",
+          "t": 64
+        },
+        {
+          "chain": "base",
+          "label": "Settled: escrow joins pool liquidity",
+          "tx": "0x572669f385a702074421b75025ce9637b380447967122a3a75d558af951fde3f",
+          "t": 66
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0x6be92a54fea373e135e08a9b128f671d863ddeafc43e2c41db415c22df7a9204",
+          "t": 65
         }
       ]
     },
     {
       "id": "expired",
       "title": "Destination short, deadline passes: expired and refunded",
-      "orderId": "0xae09fedc9ea1f4aab8bce6ba44a1fbdaba292c42c7f253e33e04c0bc67d4c106",
+      "orderId": "0x984f81f092b17124c3b4030c9e1273dda2cea9719878383a11a76fdf56150664",
       "amount": 0.5,
       "steps": [
         {
           "chain": "base",
           "label": "OrderOpened: user escrows on origin",
-          "tx": "0x6563ee5888cfc8d198a99444566237f4b9adc64715fc0bf06b291758d1375276",
+          "tx": "0x430b57e598a00f712215b7f931f8c1dc1878b925d457d16278707e0ab98653cd",
           "t": 0
         },
         {
           "chain": "lasna",
           "label": "hub reacts: requests the payout on the destination",
-          "tx": "0x5e4edde83f6587eae9b28e9b23222ecb3ca21e81b19b03044eeff7041bd2e0dc",
+          "tx": "0x441471ceaf4da2101914e32149e2e0d998e51dfbcbb5abe800a972fde14af7c9",
           "t": 0
         },
         {
           "chain": "uni",
           "label": "Queued: destination short of liquidity",
-          "tx": "0x41b79ddf95d5265bd0108c3161c2efdec4e43d620c59794a28e06a34fb52ba8f",
-          "t": 2
+          "tx": "0xcf89b3d46c2c4031bbe9712a734d51e2492e8a7db7d391855c2a8c4f3d868e86",
+          "t": 1
         },
         {
           "chain": "lasna",
           "label": "hub: notes the payout is queued",
-          "tx": "0x278f5ef2529d3a9f4356450f2c9cd60df23fe8d57f1a7362a147aa5cd01ace1a",
+          "tx": "0x4efbe6df0030aca7f85511d01708574ddd4a41f770342510be244f4fef552589",
           "t": 1
         },
         {
           "chain": "lasna",
           "label": "hub: deadline passed, asks the destination to expire it",
-          "tx": "0xa70d3373608d53f8c313ac516096391010cde3103cb2b00f9ca853dc9b54f3ac",
-          "t": 50
+          "tx": "0x0ca00f350108df6039d3757e1ecff0a70d4f5461c36aff17cc6f91239cf7a4e7",
+          "t": 48
         },
         {
           "chain": "uni",
           "label": "Expired: destination will never pay",
-          "tx": "0xd0f3d9d0a500ef7e23fd3d781274c8b968f550b5d162b7ad864c71273235dd2f",
-          "t": 52
+          "tx": "0xf1f368c2918e94f38918cfd2b7410bc902965b63d7ff0df368044adc171a2554",
+          "t": 51
         },
         {
           "chain": "lasna",
           "label": "hub reacts: requests the full refund on the origin",
-          "tx": "0x36539b0ccd4ec3b2f9a7558b7fa2813b730df4a43a0b25b3ce43296c394a683d",
-          "t": 52
+          "tx": "0xd08017966358dc4d56e496406dc6b67385a67bc154068f467d2b3cae0b72d6f4",
+          "t": 50
         },
         {
           "chain": "base",
           "label": "Refunded: full amount back to sender",
-          "tx": "0x9092daa5e2ff00464467d841878ab75fe60490d00796977b99c15edbcfc8a6bb",
-          "t": 54
+          "tx": "0xf9e065539c8604a422ce539e4a773eac281cfd46080fd6fc4830d26ae3478d3b",
+          "t": 52
         },
         {
           "chain": "lasna",
           "label": "hub: order closed (refunded)",
-          "tx": "0xa46170e8dfbf6157e600032ce53bdba00f109de0895f831c1d407873bef68029",
-          "t": 53
+          "tx": "0x8c21aa6d9469a48a7ef194589099066b79e416215e911d43c20365d9c0e1c646",
+          "t": 51
         }
       ]
     },
     {
       "id": "drained",
       "title": "Destination short, liquidity arrives: queued, then paid",
-      "orderId": "0x2496351dbaefa6f9924a85af5daa0706849ef1063d4b428785638d3212a9812d",
+      "orderId": "0x3015024ff0d7240699ec66df6bcfec12aa00e04be3083df7a69bc2c6b978ed0d",
       "amount": 0.5,
       "steps": [
         {
           "chain": "base",
           "label": "OrderOpened: user escrows on origin",
-          "tx": "0x295fe76d738c91586b56f287891af83f37a4adbe0d4d06755f9a1552cabfff8e",
+          "tx": "0xb552be271a81d0224e3f3f03b208a1552bfdd8e8f636af5ef2747218d2addcc9",
           "t": 0
         },
         {
           "chain": "lasna",
           "label": "hub reacts: requests the payout on the destination",
-          "tx": "0x3efc05b5d13497aded536b2558bcfff273d4bcee08853c3c9d718f309c15c97e",
+          "tx": "0xcf6bb281777ff673c07d195e7def614056f02e20f5bb2f097fc3041c7dd6c406",
           "t": 0
         },
         {
           "chain": "uni",
           "label": "Queued: destination short of liquidity",
-          "tx": "0xda7c2dd6da5278f883b5dc927c857235a5fd19f7932e0337393ab313c47b2742",
-          "t": 2
+          "tx": "0x4eed612f440326e1a85775feeebeb7aabcf69b73d149a4cea1237c3d7fb2a7ee",
+          "t": 3
         },
         {
           "chain": "lasna",
           "label": "hub: notes the payout is queued",
-          "tx": "0x7c01c4f40c5920fb8264f046dadd10f5cacbe03ffbbbdd33dc9558574d75cd05",
+          "tx": "0xde55ab6191816945cb3524a6c6d92230dbb7b4aa0aad4fd8348b641c3ea7b354",
           "t": 2
         },
         {
           "chain": "uni",
           "label": "LiquidityDeposited: LP liquidity returns; the queue drains in this tx",
-          "tx": "0x9b9676fdf15a275e1f3a02342a7825540c7026629fa1275bf73d404a8792abfe",
-          "t": 8
+          "tx": "0xd57970e4fffe5a88471cc4fa0f51eee09988fad80c7e7721da7eaab97726576c",
+          "t": 9
         },
         {
           "chain": "uni",
           "label": "Delivered: recipient paid on destination",
-          "tx": "0x9b9676fdf15a275e1f3a02342a7825540c7026629fa1275bf73d404a8792abfe",
-          "t": 8
+          "tx": "0xd57970e4fffe5a88471cc4fa0f51eee09988fad80c7e7721da7eaab97726576c",
+          "t": 9
         },
         {
           "chain": "lasna",
           "label": "hub reacts: releases the escrow into the pool on the origin",
-          "tx": "0x5416d859cb77a7160a02aa86876e9d78605fad3cde7ecbb53ac836b421962338",
-          "t": 7
+          "tx": "0x52d2f4484c8d8622d4cc858d9411b2ce3fbf6ce93da679f3847683feed2dc508",
+          "t": 8
         },
         {
           "chain": "base",
           "label": "Settled: escrow joins pool liquidity",
-          "tx": "0xcfa5d2865de630174dcd1664b9476d42db84f2d95242da3b4c4d4ae858c6fc3d",
-          "t": 9
+          "tx": "0x5e41fe5a5afc0db5cc45b146038d5bcb097162f111a99fc30cd5a88b22772862",
+          "t": 11
         },
         {
           "chain": "lasna",
           "label": "hub: order closed (settled)",
-          "tx": "0x8b02e6897189238309bcdab85e6653e9e88cffadffd9f5251ec1aabc48cb84b7",
+          "tx": "0xf9ac493e1e0f0a4727be11f7d9a1878a52e54c4bb91ea3fb45e8a15761465453",
+          "t": 10
+        }
+      ]
+    },
+    {
+      "id": "lpwait",
+      "title": "LP withdrawal waits for liquidity, paid the moment a transfer settles (Unichain Sepolia)",
+      "amount": 0.513884,
+      "measured": {
+        "label": "from the settlement that freed liquidity to the LP's payout",
+        "seconds": 2
+      },
+      "steps": [
+        {
+          "chain": "uni",
+          "label": "WithdrawalRequested: LP asks to withdraw on Unichain, which is short",
+          "tx": "0x6fa7533ea05a2e1ea0043ea7e78c62c470d2498e43ed0459f18ce19c25760ddb",
+          "t": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: not enough free liquidity on Unichain; the withdrawal waits in line",
+          "tx": "0x1696ee59572421bd70cbbaef044a3afeeb514dfdff15d64d02f2f0819f80f6a9",
+          "t": 0
+        },
+        {
+          "chain": "uni",
+          "label": "OrderOpened: a user sends from Unichain to Base",
+          "tx": "0xf6c05552cf5c1e0c178c9e1c22de5e2b75155b413c7c25d48b148df0c6eb32ae",
+          "t": 7
+        },
+        {
+          "chain": "base",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0x63733fc09e2b30012623bb5f034ae3e9e3668f28a59e799c6ecf587cf7d71176",
           "t": 9
+        },
+        {
+          "chain": "uni",
+          "label": "Settled: a transfer's escrow joins Unichain's pool",
+          "tx": "0x59700d0bfea63a462f4c19edd030ee023e361157dd8a1582cd8deec704d80fd4",
+          "t": 11
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts to the settlement: approves the waiting withdrawal",
+          "tx": "0xee69a59c2ff7d695afce1db1ec72e1648707d56fcc1e347fc3f9943323bfd882",
+          "t": 10
+        },
+        {
+          "chain": "uni",
+          "label": "LpPaid: the waiting LP is paid on Unichain Sepolia",
+          "tx": "0x7f99c5e259e18bbaca7c1e99cc08166778a1d77b2293143c85619cf90c5a21f1",
+          "t": 13
         }
       ]
     },
     {
       "id": "lp",
-      "title": "Liquidity provider: deposit, shares on the hub, withdrawal",
+      "title": "Liquidity provider: deposit confirmed, shares on the hub, withdrawal",
       "amount": 1,
       "steps": [
         {
           "chain": "base",
           "label": "LiquidityDeposited: LP deposits on Base Sepolia",
-          "tx": "0xf559da4d3c8d8988422cb66d8fad8da1a6d5ee6915b306e4682b626ff6630177",
+          "tx": "0xe6f587278b51789e2ca130ed4c79d57caa94e05a4ed0cec907e7ad82e4877e53",
           "t": 0
         },
         {
           "chain": "lasna",
-          "label": "hub: shares minted (0.999832)",
-          "tx": "0x58c988cb5eff9054027ffc0a1ec53ea4c295a4e893133ab0d998210d080fcf35",
+          "label": "hub: deposit seen, usable on Base at once, shares once it is confirmed",
+          "tx": "0x132533618d8440bda4941ab955248c232fb6e950c9e3f25f3852337fd92405a1",
           "t": 0
+        },
+        {
+          "chain": "base",
+          "label": "Confirmed: after the finality delay, Base still holds the deposit",
+          "tx": "0xac1df040e09d99be437815550c2659d3ab4d40d4d8b1b4fdaa51e12c5c11f807",
+          "t": 66
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: shares minted (1)",
+          "tx": "0xcc7ee35d819b0f08991e8b5397108a8f6fbdd136b3d05ee71c799c08e88220f1",
+          "t": 65
         },
         {
           "chain": "base",
           "label": "WithdrawalRequested: LP redeems those shares on Base Sepolia",
-          "tx": "0xc7deba091b63d1bca74d9b300779556c8d68508c6c66fc58222e0765e7c7dc7a",
-          "t": 4
+          "tx": "0x5148b42af60cb1363ffd861f5f0f2d4e20f8dad534b3ffc231509f6cc1ff2553",
+          "t": 73
         },
         {
           "chain": "lasna",
-          "label": "hub: withdrawal approved against uncommitted liquidity",
-          "tx": "0x5011403ac46fdfa7293798f187fa0dc4290bf0676fadf320eb1eeb9e378c9f86",
-          "t": 4
+          "label": "hub: withdrawal approved against uncommitted liquidity, fee 0.0005 USDC kept by the pool",
+          "tx": "0x9922ea19fff737a5917af29fb07ef2646732800188fbe85f607ef4279e06796b",
+          "t": 73
         },
         {
           "chain": "base",
           "label": "LpPaid: LP paid on Base Sepolia",
-          "tx": "0x011787ac355297840a5b25c3d2d9e1b731ffc6263fe2863e89d77abbe659f089",
-          "t": 6
+          "tx": "0x76a41a19df763edf85d52c7e50fd865ee34eec51d26c763cb9798841e816b60f",
+          "t": 75
         },
         {
           "chain": "lasna",
           "label": "hub: withdrawal closed",
-          "tx": "0xca3e6ab3b7893139e0754c7e25b16a78003599104397f674cdbdbbec2f2e3bb8",
-          "t": 5
+          "tx": "0x38c4e08cffe72cbf5d54cc1dbf087fd997956449aaf3b2cfdb0b998c3af99876",
+          "t": 74
         }
       ]
     }
   ],
   "requotes": {
-    "count": 4,
+    "count": 12,
     "minBps": 1,
     "maxBps": 40
   },
@@ -944,14 +1144,14 @@
     }
   },
   "rescue": {
-    "guard": "0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321",
-    "receiver": "0x25bd74E600C77915024281d67A013E39814F092F",
+    "guard": "0xC527ad1d6439C94B30E9574b0669E55d296f78E2",
+    "receiver": "0x2D3e685bC5d2e6985c084Ded19ee9c1F479CA00A",
     "morpho": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
-    "marketId": "0xce9fe69b98d05d294abda668efac5346edbdfe32b9dcabb255aadb83aff04abd",
+    "marketId": "0x8de7f457d348380a9d9bfc69f685025a854ae00d332598de7ca60d320d4ef434",
     "market": {
       "loanToken": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "collateralToken": "0x4200000000000000000000000000000000000006",
-      "oracle": "0x5F4700c5870F9739deb43358e8dBb65E02b44D6d",
+      "oracle": "0xa02Eda45862Ade2024922877f56469afF875DF45",
       "irm": "0x46415998764C29aB2a25CbeA6254146D50D22687",
       "lltv": "860000000000000000"
     },
@@ -959,7 +1159,7 @@
     "aggregator": "0xa24A68DD788e1D7eb4CA517765CFb2b7e217e7a3",
     "demo": {
       "borrower": "0xaA7B6944272a98F29Bd00337A0602080522212B6",
-      "standingId": "0x0d6fa70c77805a3bdcfb52e7d8cc8d1cfb94cb04b1da152b071150253eaf0143",
+      "standingId": "0x2eb1e8685a806c7b49266e50201ed97684fd4e7a8bf5839699727eb4e5540c4b",
       "reserve": 10,
       "triggerBps": 13000,
       "targetBps": 14500
@@ -967,18 +1167,18 @@
     "rescues": [
       {
         "seconds": 2,
-        "repaid": 1.617392,
+        "repaid": 1.45724,
         "trigger": {
-          "tx": "0x24146e209da702c00a0c4fab3a3cc709d565f62059483f1f39731978493eeb42",
-          "what": "a Morpho borrow of 1 USDC took the loan's health from 1.384 to 1.288, under its 1.30 line"
+          "tx": "0x94a9bf9ee48b2ce199609097c62248312f2b4c827fbb8654154ac69e520aa088",
+          "what": "a Morpho borrow of 3 USDC took the loan's health from 1.674 to 1.288, under its 1.30 line"
         },
-        "release": "0x74670e9ff5b6ef9b8c9d458b75f42e81f0bd76ffd746db1149ed0f4f25c749c0",
-        "payout": "0xc42ba7dc8508f159bf3422646450b10348d0d08da5ada703fa0c8544d46d2a96",
-        "settled": "0xe4299587a8cace449c69b7ba0be673d1deeb8bab784f215977a0413ee6615f03",
+        "release": "0x00b7ede19778ce71177897a3e500e803ed1dae23f611f7308b143b7dd93fc490",
+        "payout": "0xe594ce9dfa6eb2007b7a29a11dfe158674fc42abb161571f7f57d26d8bc3a56b",
+        "settled": "0x0046de774da85c4f58cdca3338aa6a65351a696c93738fa309bb0fbda1704932",
         "health": {
-          "before": 1.3837,
-          "after": 1.2883,
-          "restored": 1.45
+          "before": 1.6744,
+          "after": 1.288,
+          "restored": 1.4506
         }
       }
     ]

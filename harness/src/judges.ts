@@ -37,11 +37,11 @@ const repoUrl = process.env.REPO_URL ?? "https://github.com/jerrymusaga/clearlin
 const appUrl = process.env.APP_URL ?? "https://clearline-transfer.vercel.app";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 142;
+const TEST_COUNT = 164;
 /** Highest react() gas in the suite, against Reactive's 900k cap: the Rescue guard during a crash
  *  that puts 16 loans under their lines at once (`forge test --mt Crash -vv`); the hub's own worst
- *  is 407k (`--mt GasCap`). */
-const WORST_REACT_GAS = "521k";
+ *  is 472k, approving a waiting LP withdrawal (`--mt GasCap -vv`). */
+const WORST_REACT_GAS = "478k";
 const ANNOUNCEMENT = "https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/";
 
 // ------------------------------------------------------------------------------ evidence
@@ -74,7 +74,7 @@ const rescueLasna = dep("rescue-lasna.json");
 const rescueBase = dep("rescue-84532.json");
 const rescueResultsFile = resolve(resultsDir, `rescue-${network}.json`);
 type RescueStep = { chain: "base" | "uni" | "lasna"; tx: string; what: string; block?: number; time?: number };
-type RescueRecord = { trigger: RescueStep; release: RescueStep; payout: RescueStep; closed?: RescueStep; settled?: RescueStep; seconds: number; repaidUsdc: string; guard: string };
+type RescueRecord = { trigger: RescueStep; release: RescueStep; payout: RescueStep; closed?: RescueStep; settled?: RescueStep; seconds: number; baseBlocks?: number; blockSeconds?: number; repaidUsdc: string; guard: string };
 const rescueResults: { rescues: RescueRecord[]; guards?: { guard: string; followed: string; end: string | null; measured?: string }[]; loan?: { triggerBps: number; targetBps: number } } | undefined =
   existsSync(rescueResultsFile) ? JSON.parse(readFileSync(rescueResultsFile, "utf8")) : undefined;
 const firstRescue = rescueResults?.rescues?.[0];
@@ -293,7 +293,7 @@ ${requotesSection()}
 ## 7. Settings that bound risk
 
 ${settings ? `- Instant budget into each chain: **${settings.cap} USDC**, refilling at **${settings.refill} USDC/s**. Orders above what is left wait **${settings.finality} s** before payout.
-- Worst case if an origin deposit were reorganized away after an instant payout, over a 60 s window: ${settings.cap} + ${settings.refill} × 60 = **${(settings.cap + settings.refill * 60).toFixed(2)} USDC**. An LP deposit is outside this bound: it can be redeemed on the other chain before it is final ([known limitations](docs/SECURITY.md#known-limitations)).` : "_Read live from the hub after deploy._"}
+- Worst case if an origin deposit were reorganized away after an instant payout, over a 60 s window: ${settings.cap} + ${settings.refill} × 60 = **${(settings.cap + settings.refill * 60).toFixed(2)} USDC**. Held orders, standing orders and LP deposits add nothing to it: after the finality delay the hub asks the origin whether the money is still there, and pays against it only if it is ([the reorg budget](docs/SECURITY.md#the-reorg-budget)).` : "_Read live from the hub after deploy._"}
 - Trust model, owner powers and known limits: [docs/SECURITY.md](docs/SECURITY.md).
 
 ## 8. Reproduce
@@ -325,7 +325,7 @@ function rescueSection(): string {
     .join("\n");
   return `A standing order holds USDC on one chain until a condition contract on Reactive Network releases it to another. Rescue is the first condition: \`RescueGuard\` keeps its own copy of a Morpho Blue market from its events and of Chainlink's ETH/USD, computes each protected loan's health the way Morpho does, and when a loan falls under its owner's line, releases what brings it back to the target. The release and the payout share one Reactive transaction.
 
-The first rescue on testnet: ${r.trigger.what}. **${r.seconds} s later** by Base block timestamps, the loan was repaid ${r.repaidUsdc} USDC from its owner's reserve on Unichain Sepolia and stood at ${target} (line ${line}).
+A rescue on testnet, on these contracts: ${r.trigger.what}. **${r.seconds} s later** by Base block timestamps${r.baseBlocks ? ` (${r.baseBlocks} Base blocks of 200 ms, ${r.blockSeconds} s)` : ""}, the loan was repaid ${r.repaidUsdc} USDC from its owner's reserve on Unichain Sepolia and stood at ${target} (line ${line}).
 
 | step | chain | transaction |
 |---|---|---|
@@ -512,7 +512,8 @@ ${trackSection()}
 - **Never both paid and refunded.** The destination is the single place that decides paid vs expired. An unpaid order is expired there and refunded in full on the origin without the user doing anything. Invariant-tested over tens of thousands of random multi-chain actions.
 - **A reorg stops instant mode by itself.** If the origin has no escrow for an order the destination already paid, the origin vault says so, and the hub writes the loss off across all LP shares and makes every further order from that chain wait for finality. No one has to be watching.
 - **A hub that goes quiet catches up.** Reactive Network delivers nothing to a contract in debt and does not deliver what it missed. Every vault event but two answers a hub callback, so the hub hears it again by asking again; the two that start something, a new order and a new LP deposit, can be emitted again by anyone. The invariant runs lose events and put the hub in debt at random.${missedNote}
-- **Users first.** LPs cannot withdraw liquidity promised to pending orders.
+- **Users first, and no free bridge for LPs.** LPs cannot withdraw liquidity promised to pending orders. A withdrawal pays the fee of a transfer into that chain, so depositing on one chain and withdrawing on the other costs what a transfer costs. A withdrawal the chain cannot cover yet waits in a first-come, first-served line, and the LP sets the most fee they accept.
+- **Nothing is paid against money that is gone.** After the finality delay, the hub asks the origin whether a held order's escrow, a standing order's reserve or an LP deposit is still there, and pays against it only if it is.
 - Everything we trust, every owner power, and every known limit: [SECURITY.md](${repoUrl}/blob/main/docs/SECURITY.md).
 
 ## How the reactive contract does the work

@@ -77,12 +77,15 @@ async function checkWallet(count: number): Promise<string | undefined> {
   // Transfers alternate direction, so each side sends about half of them and receives the rest back.
   const need = amount * BigInt(Math.ceil(count / 2) + 1);
   for (const c of [ctx.base, ctx.uni]) {
-    const [usdc, gas] = await Promise.all([
+    const [usdc, gas, gasPrice] = await Promise.all([
       c.client.readContract({ address: c.leg.token, abi: erc20Abi, functionName: "balanceOf", args: [c.account.address] }),
       c.client.getBalance({ address: c.account.address }),
+      c.client.getGasPrice(),
     ]);
     if (usdc < need) return `the wallet holds ${formatUnits(usdc, 6)} USDC on ${c.leg.chain.name}; a batch of ${count} needs about ${formatUnits(need, 6)}.`;
-    if (gas < parseEther("0.0005")) return `the wallet has ${formatEther(gas)} ETH for gas on ${c.leg.chain.name}.`;
+    // Up to two transactions per transfer at about 300k gas, with a fourfold margin for price moves.
+    const gasNeed = gasPrice * 300_000n * 2n * BigInt(count) * 4n;
+    if (gas < gasNeed) return `the wallet has ${formatEther(gas)} ETH for gas on ${c.leg.chain.name}; a batch needs about ${formatEther(gasNeed)}.`;
   }
   return undefined;
 }
