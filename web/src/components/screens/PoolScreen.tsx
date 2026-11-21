@@ -12,6 +12,7 @@ import { flow } from "@/lib/recorded";
 import { refreshRoute, useRoute } from "@/lib/route";
 import { explain, SendError } from "@/lib/transfer";
 import { connect, switchTo, useWallet, walletClient } from "@/lib/wallet";
+import { ConnectButton } from "../ConnectButton";
 import { Alert, External } from "../Icons";
 import rs from "../ResultsSheet.module.css";
 import { Lane } from "../track/Lane";
@@ -500,21 +501,14 @@ export function PoolScreen() {
                 Withdraw all, {formatUsdcCents(position.value)} USDC
               </button>
             ) : null}
-            <button
-              type="submit"
-              className={`${w.primary} ${w.ink}`}
-              disabled={busy || amount === undefined || state?.status === "closed" || wallet.status !== "connected"}
-            >
-              {label}
-            </button>
-            {wallet.status !== "connected" ? (
-              <div className={w.connectRow}>
-                <button type="button" className={w.secondary} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
-                  {wallet.status === "connecting" ? "Connecting" : "Connect a wallet"}
-                </button>
-                <small>{wallet.error ?? `${mode === "deposit" ? "Deposit" : "Withdraw"} works once a wallet is connected.`}</small>
-              </div>
-            ) : null}
+            {wallet.status === "connected" ? (
+              <button type="submit" className={`${w.primary} ${w.ink}`} disabled={busy || amount === undefined || state?.status === "closed"}>
+                {label}
+              </button>
+            ) : (
+              <ConnectButton className={`${w.primary} ${w.ink}`} />
+            )}
+            {wallet.error && wallet.status !== "connected" ? <p className={w.note}>{wallet.error}</p> : null}
             {mode === "deposit" ? (
               <p className={w.note}>
                 Two transactions the first time on each chain: an approval, then the deposit. Your deposit can pay transfers on {LEGS[chain].name} at

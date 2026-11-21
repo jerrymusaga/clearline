@@ -11,6 +11,7 @@ import { useBalances } from "@/lib/useBalances";
 import { useSendForm } from "@/lib/useSendForm";
 import { connect, useWallet } from "@/lib/wallet";
 import { Alert, External, Swap } from "../Icons";
+import { ConnectButton } from "../ConnectButton";
 import { MyRun } from "../SendRow";
 import { Lane } from "../track/Lane";
 import { Ruler } from "../track/Ruler";
@@ -102,25 +103,15 @@ export function SendScreen() {
                 <span className={w.chain}>{to.name}</span>
               </div>
             </div>
-            <button type="submit" className={w.primary} disabled={!form.canSend}>
-              {form.button}
-            </button>
-            {wallet.status !== "connected" ? (
-              <div className={w.connectRow}>
-                {(wallet.options.length > 1 ? wallet.options : [undefined]).map((option) => (
-                  <button
-                    key={option?.id ?? "any"}
-                    type="button"
-                    className={w.secondary}
-                    onClick={() => void connect(option?.id)}
-                    disabled={wallet.status === "connecting"}
-                  >
-                    {wallet.status === "connecting" ? "Connecting" : option ? `Connect ${option.name}` : "Connect a wallet"}
-                  </button>
-                ))}
-                <small>{wallet.error ?? "Send works once a wallet is connected."}</small>
-              </div>
-            ) : null}
+            {form.connected ? (
+              <button type="submit" className={w.primary} disabled={!form.canSend}>
+                {form.button}
+              </button>
+            ) : (
+              <ConnectButton className={`${w.primary} ${w.ink}`} />
+            )}
+            {wallet.error && !form.connected ? <p className={w.note}>{wallet.error}</p> : null}
+
             {session.error ? (
               <p className={w.problem} role="alert">
                 <Alert />

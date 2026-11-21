@@ -5,7 +5,8 @@ import { LEGS } from "@/lib/config";
 import { describeTransfer, transferLinks } from "@/lib/describe";
 import { bpsPercent } from "@/lib/format";
 import { announce, clear, dismissError, type Session } from "@/lib/session";
-import { connect, useWallet } from "@/lib/wallet";
+import { useWallet } from "@/lib/wallet";
+import { ConnectButton } from "./ConnectButton";
 import type { Transfer } from "@/lib/transfer";
 import { useSendForm } from "@/lib/useSendForm";
 import { Alert, ArrowRight, External, Swap } from "./Icons";
@@ -55,17 +56,16 @@ export function SendRow({ id, aside, bar = true }: { id: string; aside?: React.R
         {form.outcome}
         {form.quote && !form.quote.blocked && form.feeBps !== undefined ? ` after a ${bpsPercent(form.feeBps)} fee.` : null}
         {form.detail ? <small>{form.detail}</small> : null}
-        {!form.connected ? <small>{wallet.error ?? "Connect a wallet to send."}</small> : null}
+        {wallet.error && !form.connected ? <small>{wallet.error}</small> : null}
       </p>
       {aside}
-      {!form.connected ? (
-        <button type="button" className={styles.connect} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
-          {wallet.status === "connecting" ? "Connecting" : "Connect wallet"}
+      {form.connected ? (
+        <button type="submit" className={styles.send} disabled={!form.canSend} data-busy={form.busy}>
+          {form.button}
         </button>
-      ) : null}
-      <button type="submit" className={styles.send} disabled={!form.canSend} data-busy={form.busy}>
-        {form.button}
-      </button>
+      ) : (
+        <ConnectButton className={`${styles.send} ${styles.connect}`} />
+      )}
       {session.error ? (
         <p className={styles.problem} role="alert">
           <Alert />
@@ -165,20 +165,14 @@ export function MyRun({ session, bar = true }: { session: Session; bar?: boolean
         </ul>
         {transfer.missed ? (
           <>
-            <button
-              type="button"
-              className={styles.again}
-              data-primary="true"
-              onClick={() => void announce()}
-              disabled={!connected || !canAnnounce || session.announcing}
-            >
-              {session.announcing ? "Announcing" : canAnnounce ? "Announce again" : `Announce again in ${waitUntil - now} s`}
-            </button>
-            {!connected ? (
-              <button type="button" className={styles.again} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
-                {wallet.status === "connecting" ? "Connecting" : "Connect wallet to announce"}
+            {connected ? (
+              <button type="button" className={styles.again} data-primary="true" onClick={() => void announce()} disabled={!canAnnounce || session.announcing}>
+                {session.announcing ? "Announcing" : canAnnounce ? "Announce again" : `Announce again in ${waitUntil - now} s`}
               </button>
-            ) : null}
+            ) : (
+              <ConnectButton className={styles.again} label="Connect wallet to announce" />
+            )}
+
           </>
         ) : null}
         {transfer.paid || transfer.done ? (

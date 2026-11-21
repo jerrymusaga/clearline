@@ -30,6 +30,7 @@ import {
 import { useRoute } from "@/lib/route";
 import { useBalances } from "@/lib/useBalances";
 import { connect, rejected, useWallet } from "@/lib/wallet";
+import { ConnectButton } from "../ConnectButton";
 import { Alert, ArrowRight, External, Minus, Plus } from "../Icons";
 import track from "../track/track.module.css";
 import w from "../work.module.css";
@@ -291,36 +292,28 @@ export function RescueScreen() {
               />
             ) : (
               <>
-                {/* Protect waits for a wallet: connecting is its own step, never a side effect of Protect. */}
-                <button
-                  type="button"
-                  className={w.primary}
-                  disabled={!me || !!busy || !!cannot || !hasLoan || !valid || shortUsdc || noUniGas}
-                  onClick={() =>
-                    me &&
-                    run("protect", async (onStep) => {
-                      setOpened(await protect(me, reserveUnits, act, restore, onStep));
-                    })
-                  }
-                >
-                  {busy?.flow === "protect" ? busy.step : "Protect"}
-                </button>
-                {!me ? (
-                  wallet.options.length > 1 ? (
-                    <ConnectButtons />
-                  ) : (
-                    <div className={w.connectRow}>
-                      <button type="button" className={w.secondary} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
-                        {wallet.status === "connecting" ? "Connecting" : "Connect a wallet"}
-                      </button>
-                    </div>
-                  )
-                ) : null}
+                {/* Until a wallet is connected, Connect stands in Protect's place. */}
+                {me ? (
+                  <button
+                    type="button"
+                    className={w.primary}
+                    disabled={!!busy || !!cannot || !hasLoan || !valid || shortUsdc || noUniGas}
+                    onClick={() =>
+                      run("protect", async (onStep) => {
+                        setOpened(await protect(me, reserveUnits, act, restore, onStep));
+                      })
+                    }
+                  >
+                    {busy?.flow === "protect" ? busy.step : "Protect"}
+                  </button>
+                ) : (
+                  <ConnectButton className={`${w.primary} ${w.ink}`} />
+                )}
                 <p className={s.after}>
                   {cannot ??
                     (!me
                       ? (wallet.error ??
-                        "Protect works once a wallet is connected: one transaction on Unichain Sepolia, two if your reserve needs approving.")
+                        "Connect a wallet to read your loan and protect it: one transaction on Unichain Sepolia, two if your reserve needs approving.")
                       : !hasLoan
                         ? "Open a loan first: Protect needs a loan to repay."
                         : twoTx
@@ -484,20 +477,6 @@ function Preview(props: { loan: Loan; plan: { reserve: number; act: number; rest
       ) : null}
       {!mine ? <dd className={s.full}>For the test loan you can open here.</dd> : null}
     </dl>
-  );
-}
-
-/** With several wallets installed: which one Protect connects. */
-function ConnectButtons() {
-  const wallet = useWallet();
-  return (
-    <div className={s.connect} role="group" aria-label="Choose a wallet">
-      {wallet.options.map((o) => (
-        <button key={o.id} type="button" className={w.secondary} onClick={() => void connect(o.id)} disabled={wallet.status === "connecting"}>
-          Connect {o.name}
-        </button>
-      ))}
-    </div>
   );
 }
 

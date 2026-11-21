@@ -111,21 +111,16 @@
   color: var(--ink);
 }
 
-/* Beside Send while no wallet is connected: Send stays disabled until this is used. */
-.connect {
-  height: 3.5rem;
-  border: 3px solid var(--paint);
-  background: transparent;
-  color: var(--paint);
-  padding: 0 1.125rem;
-  font-weight: 700;
-  white-space: nowrap;
-  transition: background-color var(--quick), color var(--quick);
+/* In Send's place while no wallet is connected: the same box in lane paint, not timing yellow. */
+.send.connect {
+  background: var(--paint);
+  border-color: var(--paint);
+  color: var(--track);
 }
 
-.connect:hover:not(:disabled) {
-  background: var(--paint);
-  color: var(--track);
+.send.connect:hover:not(:disabled) {
+  background: transparent;
+  color: var(--paint);
 }
 
 .problem {

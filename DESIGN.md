@@ -316,6 +316,9 @@ Square everywhere (`rounded.none`). Bars are square-ended rectangles. Controls a
 ### Status lines (sheet)
 A 3 px outlined box with bold text: ink by default, warn umber while waiting, track blue while live.
 
+### One Button, Two States
+An action that writes to a chain (Send, Protect, Deposit, Withdraw, Announce again) never connects a wallet itself, and is never shown dead beside a Connect button. Until a wallet is connected, a Connect wallet button stands in the action's place, at the same size: on the track in lane paint with blue text (never yellow), on sheets in ink. Once connected, the action takes its place. The header also offers Connect wallet.
+
 ### Progressive Disclosure
 A working screen shows what a visitor needs to act and nothing more: on Send, the form, what they receive and when it arrives. The rest (the fee's rule, the instant limit, the refund) sits under a "Details" toggle: a track-blue underlined label in Parkinsans 700 that opens a ruled facts list in place. Sections that only matter once something exists (the visitor's own lane, their history) appear only then.
 
