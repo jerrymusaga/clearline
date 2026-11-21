@@ -248,7 +248,7 @@ One saturated ground, one paint, one signal yellow, and ink on paper for the rec
 - **Title** (500, `step-1`, 1.4): the lead paragraph under a display headline (max 62ch), and the plan sentence on Rescue (max 60ch).
 - **Body** (400, 1.0625rem, 1.5): all reading text. Numbers use tabular figures everywhere, so columns line up.
 - **Label** (600 to 700, 0.875rem): ruler numbers, lane captions, table heads, field labels, captions under plan values.
-- **Clock** (Big Shoulders 800, up to 7.25rem, 0.82): the running clock, in fixed-width digit cells so it does not shiver. Our loan's live health on Rescue uses the same face at up to 5.75rem.
+- **Clock** (Big Shoulders 800, up to 7.25rem, 0.82): the running clock, in fixed-width digit cells so it does not shiver. The live health in Rescue's loan box uses the same face at up to 5.75rem.
 - **Time mark** (Big Shoulders 800, up to 5.25rem): the measured time beside a finished bar, with its unit and status in uppercase.
 - **Plan value** (Big Shoulders 800, 2.75rem, 1): the number inside a plan unit, typed or stepped.
 - **Track voice** (Big Shoulders 800, uppercase, 0.03 to 0.05em spacing): lane names, sheet titles such as Results, the Send and Protect labels, times in tables.
@@ -264,7 +264,7 @@ Full-width bands inside a 90rem frame, with side margins that grow with the scre
 
 Lane height is clamp(6.75rem, 13.8vh, 8.25rem) by default. On the landing page the lanes are shorter, clamp(5rem, 8.8vh, 8.25rem), so at 1440x900 the first screen holds the headline, the clock, the ruler, the three lanes and the send row. The histogram lanes on Proof are 13rem tall, and their squares shrink so the tallest column always fits.
 
-The landing is one blue track band (a real transfer replayed, with the send row in the visitor's own lane), then one white sheet: what Clearline does as a ruled list (Send, Protect a loan, Earn: a name in the track voice, one sentence, one outlined action each) and the measured proof in one sentence with links to Proof and Build. Everything else (the latest transfers, how it works, the slow outcomes, the solver comparison) lives on Proof and Build. Working screens (Send, Rescue, Proof, Pool) open with a blue band that carries the display headline, then continue on white sheets. Pool's band puts the headline on the left and three live figures on the right (In the pool, One share, Confirming): Big Shoulders numbers in lane paint under a 4 px paint rule, split by 2 px half-strength dividers, never yellow, because they are computed. Then the liquidity lanes on a USDC ruler, the Live sheet of LP deposits and withdrawals, and one recorded withdrawal on the time ruler. A visitor's own transfer appears there as a blue lane strip. Sheets use two equal columns that become one column below 56rem. Rescue's band puts the headline on the left and the OUR LOAN, LIVE box on the right (19 to 25rem wide), then the four-step track across the full width.
+The landing is one blue track band (a real transfer replayed, with the send row in the visitor's own lane), then one white sheet: what Clearline does as a ruled list (Send, Protect a loan, Earn: a name in the track voice, one sentence, one outlined action each) and the measured proof in one sentence with links to Proof and Build. Everything else (the latest transfers, how it works, the slow outcomes, the solver comparison) lives on Proof and Build. Working screens (Send, Rescue, Proof, Pool) open with a blue band that carries the display headline, then continue on white sheets. Pool's band puts the headline on the left and three live figures on the right (In the pool, One share, Confirming): Big Shoulders numbers in lane paint under a 4 px paint rule, split by 2 px half-strength dividers, never yellow, because they are computed. Then the liquidity lanes on a USDC ruler, the Live sheet of LP deposits and withdrawals, and one recorded withdrawal on the time ruler. A visitor's own transfer appears there as a blue lane strip. Sheets use two equal columns that become one column below 56rem. Rescue's band puts the headline on the left and the loan box (DEMO LOAN, LIVE; YOUR LOAN, LIVE once the visitor has a loan) on the right (19 to 25rem wide), then the four-step track across the full width.
 
 Build is a reading page: one column up to 64rem wide, with prose kept to about 70 characters a line.
 
@@ -359,7 +359,7 @@ On fine pointers, a 2 px white line follows the cursor across the timed lanes an
 Big Shoulders 800 in timing yellow, ticking in tenths in fixed-width cells. The tenths drop once the transfer lands.
 
 ### New Arrivals
-A rescue that lands while the page is open lights up once. Its table row flashes yellow in one stepped flash (420ms, two steps), then stays track-pale until seen. The tag in the OUR LOAN, LIVE box is a white plate with blue text and flashes the same way. With reduced motion the flash is skipped.
+A rescue that lands while the page is open lights up once. Its table row flashes yellow in one stepped flash (420ms, two steps), then stays track-pale until seen. The tag in the loan box (DEMO LOAN, LIVE; YOUR LOAN, LIVE once the visitor has a loan) is a white plate with blue text and flashes the same way. With reduced motion the flash is skipped.
 
 ## Do's and Don'ts
 

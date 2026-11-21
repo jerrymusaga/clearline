@@ -241,7 +241,20 @@ export function RescueScreen() {
               Your Morpho loan on Base Sepolia, repaid from your USDC on Unichain Sepolia about two seconds after it falls under your line.
             </p>
           </div>
-          <OurLoan loan={ourLoan ?? null} plan={ourPlan ?? null} guard={guard ?? null} live={live} lit={lit} onSeen={() => setLit([])} />
+          {hasLoan ? (
+            <LoanBox title="Your loan, live" loan={myLoan!} borrower={me} guard={guard ?? null} live={live} lit={lit} onSeen={() => setLit([])} />
+          ) : (
+            <LoanBox
+              title="Demo loan, live"
+              loan={ourLoan ?? null}
+              borrower={ours}
+              demo
+              guard={guard ?? null}
+              live={live}
+              lit={lit}
+              onSeen={() => setLit([])}
+            />
+          )}
         </div>
         <ol className={s.steps} aria-label="Your progress">
           {["Connect", "Your loan", "Your plan", "Protected"].map((name, i) => (
@@ -557,19 +570,29 @@ function YourLoan(props: {
   );
 }
 
-/** Our protected loan, read live: its health, what its reserve has left, its last rescue. */
-function OurLoan(props: { loan: Loan | null; plan: Plan | null; guard: GuardState | null; live?: LiveRescue[]; lit: string[]; onSeen: () => void }) {
-  const { loan, plan, guard, live, lit, onSeen } = props;
-  const latest = live?.find((r) => r.borrower === recorded?.demo?.borrower && r.payout);
+/** A protected loan, read live: the visitor's once they have one, else our demo loan. Its health
+ *  and its last rescue; the demo falls back to its recorded rescue. */
+function LoanBox(props: {
+  title: string;
+  loan: Loan | null;
+  borrower?: Address;
+  demo?: boolean;
+  guard: GuardState | null;
+  live?: LiveRescue[];
+  lit: string[];
+  onSeen: () => void;
+}) {
+  const { title, loan, borrower, demo, guard, live, lit, onSeen } = props;
+  const latest = live?.find((r) => !!borrower && r.borrower.toLowerCase() === borrower.toLowerCase() && r.payout);
   const last = latest
     ? { seconds: latest.seconds, repaid: latest.repaid !== undefined ? formatUsdc(latest.repaid) : undefined, tx: latest.payout! }
-    : recorded?.rescues[0]
+    : demo && recorded?.rescues[0]
       ? { seconds: recorded.rescues[0].seconds, repaid: recorded.rescues[0].repaid.toString(), tx: recorded.rescues[0].payout }
       : null;
   return (
     <div className={s.ours} aria-live="polite">
       <div className={s.oursHead}>
-        <span className="track-voice">Our loan, live</span>
+        <span className="track-voice">{title}</span>
         {lit.length ? (
           <button type="button" className={s.tag} onClick={onSeen}>
             Rescued just now <span className="visually-hidden">, mark as seen</span>
@@ -592,7 +615,12 @@ function OurLoan(props: { loan: Loan | null; plan: Plan | null; guard: GuardStat
               </a>
             </dd>
           </>
-        ) : null}
+        ) : (
+          <>
+            <dt>Last rescue</dt>
+            <dd>None yet</dd>
+          </>
+        )}
         {guard?.stopped ? (
           <>
             <dt>Rescues</dt>
@@ -612,7 +640,7 @@ function History({ live, lit, me, ours }: { live?: LiveRescue[]; lit: string[]; 
   const rows = [
     ...(live ?? []).map((r) => ({
       key: r.orderId,
-      whose: r.borrower === me ? "Yours" : r.borrower === ours ? "Ours" : "A loan",
+      whose: r.borrower === me ? "Yours" : r.borrower === ours ? "Demo" : "A loan",
       seconds: r.seconds,
       repaid: r.repaid !== undefined ? formatUsdc(r.repaid) : undefined,
       trigger: r.trigger,
@@ -622,7 +650,7 @@ function History({ live, lit, me, ours }: { live?: LiveRescue[]; lit: string[]; 
     // A recorded rescue also read live is listed once.
     ...first.filter((r) => !(live ?? []).some((l) => l.release?.toLowerCase() === r.release.toLowerCase())).map((r) => ({
       key: r.release,
-      whose: "Ours",
+      whose: "Demo",
       seconds: r.seconds as number | undefined,
       repaid: r.repaid.toString(),
       trigger: r.trigger.tx as Hex | undefined,
