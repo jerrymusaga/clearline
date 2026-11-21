@@ -360,12 +360,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         Track storage t = _tracks[orderId];
         if (t.stage != Stage.None && t.stage != Stage.Dropped) return; // duplicate log
 
-        if (t.stage == Stage.Dropped) {
-            // its escrow was included again after it was dropped: track it from scratch
-            t.filler = address(0);
-            t.stuckFrom = Stage.None;
-            t.attempts = 0;
-        }
+        if (t.stage == Stage.Dropped) delete _tracks[orderId]; // escrow included again: start over
         t.order = order;
         t.openedAt = uint64(block.timestamp);
         committed[order.dstChainId] += order.amountOut;
@@ -720,7 +715,7 @@ contract ClearlineHub is AbstractReactive, Ownable {
         sharesOf[lp] += shares;
         totalShares += shares;
         emit SharesMinted(lp, chainId, amount, shares);
-        _reprice();
+        if (amount != d.amount) _reprice(); // otherwise available did not change
         if (amount > d.amount) _serveWaiting(chainId, MAX_LP_APPROVALS);
     }
 
@@ -760,21 +755,18 @@ contract ClearlineHub is AbstractReactive, Ownable {
 
     uint8 internal constant NO_ROOM = 0;
     uint8 internal constant APPROVED = 1;
-    uint8 internal constant FEE_TOO_HIGH = 2;
+    uint8 internal constant RETURNED = 2; // fee above the LP's limit, or worth nothing now
 
     /// @dev If `available` covers the amount before the fee: burns the shares, reserves that amount
     ///      and sends `payLp`. If the fee is above the LP's limit, cancels and returns the shares.
     function _approveLp(bytes32 key, LpRequest storage r) internal returns (uint8) {
         (uint256 amount, uint256 fee, uint16 feeBps) = _quoteWithdrawal(r.chainId, r.shares);
         uint256 gross = amount + fee;
-        if (amount == 0 || gross > available(r.chainId)) return NO_ROOM;
-        if (feeBps > r.maxFeeBps) {
-            r.waiting = false;
-            r.open = false;
-            sharesOf[r.lp] += r.shares;
-            emit WithdrawalCancelled(r.lp, r.chainId, r.requestId, r.shares);
-            return FEE_TOO_HIGH;
+        if (amount == 0 || feeBps > r.maxFeeBps) {
+            _returnWaiting(r);
+            return RETURNED;
         }
+        if (gross > available(r.chainId)) return NO_ROOM;
         totalShares -= r.shares;
         r.amount = amount;
         r.fee = fee;
@@ -794,41 +786,39 @@ contract ClearlineHub is AbstractReactive, Ownable {
         return APPROVED;
     }
 
-    /// @dev Approves waiting withdrawals that fit, oldest first; one that does not fit does not
-    ///      hold up the rest. Called wherever `available(chainId)` can rise, and by the sweep.
+    /// @dev Approves waiting withdrawals first come, first served, until one does not fit.
+    ///      Called wherever `available(chainId)` can rise, and by the sweep.
     function _serveWaiting(uint256 chainId, uint256 maxApprovals) internal returns (uint256 approved) {
         if (waitingCount[chainId] == 0) return 0;
         bytes32[] storage line = _waitingLp[chainId];
         uint256 head = waitingHead[chainId];
         uint256 end = line.length;
-        uint256 steps;
-        while (head < end && steps < MAX_LP_STEPS && !lpRequests[line[head]].waiting) {
+        for (uint256 steps; head < end && steps < MAX_LP_STEPS && approved < maxApprovals; ++steps) {
+            LpRequest storage r = lpRequests[line[head]];
+            if (r.waiting) {
+                uint8 result = _approveLp(line[head], r);
+                if (result == NO_ROOM) break; // first come, first served
+                waitingCount[chainId]--;
+                if (result == APPROVED) ++approved;
+            }
             ++head;
-            ++steps;
         }
         waitingHead[chainId] = head;
-        uint256 closed;
-        for (uint256 i = head; i < end && steps < MAX_LP_STEPS && approved < maxApprovals; ++i) {
-            ++steps;
-            bytes32 key = line[i];
-            LpRequest storage r = lpRequests[key];
-            if (!r.waiting) continue;
-            uint8 result = _approveLp(key, r);
-            if (result == APPROVED) ++approved;
-            if (result != NO_ROOM) ++closed;
-        }
-        waitingCount[chainId] -= closed;
         if (approved != 0) _reprice();
+    }
+
+    function _returnWaiting(LpRequest storage r) internal {
+        r.waiting = false;
+        r.open = false;
+        sharesOf[r.lp] += r.shares;
+        emit WithdrawalCancelled(r.lp, r.chainId, r.requestId, r.shares);
     }
 
     function _onWithdrawalCancel(uint256 chainId, address lp, uint256 requestId) internal {
         LpRequest storage r = lpRequests[lpRequestKey(chainId, requestId)];
         if (!r.waiting || r.lp != lp) return; // approved already: it is paid as usual
-        r.waiting = false;
-        r.open = false;
         waitingCount[chainId]--;
-        sharesOf[lp] += r.shares;
-        emit WithdrawalCancelled(lp, chainId, requestId, r.shares);
+        _returnWaiting(r);
     }
 
     function _quoteWithdrawal(uint256 chainId, uint256 shares)
@@ -854,7 +844,8 @@ contract ClearlineHub is AbstractReactive, Ownable {
         totalLpReserved -= gross;
         _removeLive(key);
         emit WithdrawalClosed(r.lp, chainId, requestId, true);
-        _serveWaiting(chainId, MAX_LP_APPROVALS); // the fee stayed
+        if (r.fee != 0) _reprice(); // the fee stayed in this chain's liquidity
+        _serveWaiting(chainId, MAX_LP_APPROVALS);
     }
 
     function _onLpQueued(uint256 chainId, uint256 requestId) internal {

@@ -410,7 +410,8 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     }
 
     /// @notice Redeem `shares` for tokens on this chain. Waits if the chain lacks free liquidity.
-    /// @param maxFeeBps The withdrawal waits while the fee for this chain is above it.
+    /// @param maxFeeBps If the fee is above it when the withdrawal would be approved, it is cancelled
+    ///        and the shares returned.
     function requestWithdrawal(uint256 shares, uint16 maxFeeBps) external returns (uint256 requestId) {
         if (shares == 0) revert ZeroAmount();
         requestId = ++withdrawalNonce;
