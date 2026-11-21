@@ -251,7 +251,7 @@ One saturated ground, one paint, one signal yellow, and ink on paper for the rec
 - **Clock** (Big Shoulders 800, up to 7.25rem, 0.82): the running clock, in fixed-width digit cells so it does not shiver. Our loan's live health on Rescue uses the same face at up to 5.75rem.
 - **Time mark** (Big Shoulders 800, up to 5.25rem): the measured time beside a finished bar, with its unit and status in uppercase.
 - **Plan value** (Big Shoulders 800, 2.75rem, 1): the number inside a plan unit, typed or stepped.
-- **Track voice** (Big Shoulders 800, uppercase, 0.03 to 0.05em spacing): lane names, sheet titles such as Results, the Send and Protect labels, heat buttons, times in tables.
+- **Track voice** (Big Shoulders 800, uppercase, 0.03 to 0.05em spacing): lane names, sheet titles such as Results, the Send and Protect labels, times in tables.
 
 ### Named Rules
 **The Two Voices Rule.** Sentences are Parkinsans. Times, plates, lane names and plan values are Big Shoulders. Never set a sentence in Big Shoulders, and never set a measured time in Parkinsans. A short note under a time (such as how a transfer was paid) goes back to Parkinsans.
@@ -262,9 +262,9 @@ One saturated ground, one paint, one signal yellow, and ink on paper for the rec
 
 Full-width bands inside a 90rem frame, with side margins that grow with the screen (`edge`). The track's lanes share one grid: the plate column (3.375rem), the caption column (10.5rem), then the course, which spans 0 to 20 s by default.
 
-Lane height is clamp(6.75rem, 13.8vh, 8.25rem) by default. On the landing page the lanes are shorter, clamp(5rem, 8.8vh, 8.25rem), so at 1440x900 the first screen holds the headline, the clock, the ruler, the three lanes and the results sheet's heading at the foot. The histogram lanes on Proof are 13rem tall, and their squares shrink so the tallest column always fits.
+Lane height is clamp(6.75rem, 13.8vh, 8.25rem) by default. On the landing page the lanes are shorter, clamp(5rem, 8.8vh, 8.25rem), so at 1440x900 the first screen holds the headline, the clock, the ruler, the three lanes and the send row. The histogram lanes on Proof are 13rem tall, and their squares shrink so the tallest column always fits.
 
-The landing alternates blue track bands and white sheets. Working screens (Send, Rescue, Proof, Pool) open with a blue band that carries the display headline, then continue on white sheets. Pool's band puts the headline on the left and three live figures on the right (In the pool, One share, Confirming): Big Shoulders numbers in lane paint under a 4 px paint rule, split by 2 px half-strength dividers, never yellow, because they are computed. Then the liquidity lanes on a USDC ruler, the Live sheet of LP deposits and withdrawals, and one recorded withdrawal on the time ruler. A visitor's own transfer appears there as a blue lane strip. Sheets use two equal columns that become one column below 56rem. Rescue's band puts the headline on the left and the OUR LOAN, LIVE box on the right (19 to 25rem wide), then the four-step track across the full width.
+The landing is one blue track band (a real transfer replayed, with the send row in the visitor's own lane), then one white sheet: what Clearline does as a ruled list (Send, Protect a loan, Earn: a name in the track voice, one sentence, one outlined action each) and the measured proof in one sentence with links to Proof and Build. Everything else (the latest transfers, how it works, the slow outcomes, the solver comparison) lives on Proof and Build. Working screens (Send, Rescue, Proof, Pool) open with a blue band that carries the display headline, then continue on white sheets. Pool's band puts the headline on the left and three live figures on the right (In the pool, One share, Confirming): Big Shoulders numbers in lane paint under a 4 px paint rule, split by 2 px half-strength dividers, never yellow, because they are computed. Then the liquidity lanes on a USDC ruler, the Live sheet of LP deposits and withdrawals, and one recorded withdrawal on the time ruler. A visitor's own transfer appears there as a blue lane strip. Sheets use two equal columns that become one column below 56rem. Rescue's band puts the headline on the left and the OUR LOAN, LIVE box on the right (19 to 25rem wide), then the four-step track across the full width.
 
 Build is a reading page: one column up to 64rem wide, with prose kept to about 70 characters a line.
 
@@ -274,7 +274,7 @@ Responsive changes:
 - Below 40rem the send row stacks into full-width controls; results tables restack each row with inline labels; Rescue's step track becomes two by two; the plan units stack in one column with their arrows turned to point down.
 
 ### Named Rules
-**The Clear Label Rule.** A label never sits under a stroke. If a line or path would run through a label, move the label above or below it. On the Rescue heat the event's label sits above the repayment bar and the release's label sits below its tick. On the health lane, health under the line is labelled below its run. Ranges carry their label above the hatching.
+**The Clear Label Rule.** A label never sits under a stroke. If a line or path would run through a label, move the label above or below it. On the landing's replay, the path leaves the send's tick upward or downward; that tick's label and the infield's label sit on the other side. Ranges carry their label above the hatching.
 
 ## Elevation & Depth
 
@@ -299,17 +299,12 @@ Square everywhere (`rounded.none`). Bars are square-ended rectangles. Controls a
 ### Buttons
 - **Shape:** square, 3 px border.
 - **Send (track):** timing-yellow fill, ink Big Shoulders uppercase at 1.875rem, 3.5rem tall. Hover turns it white. Pressing nudges it 2 px down. When disabled it goes hollow with a white outline, like any stretch of track that is not a measurement.
-- **Protect (track):** the same yellow button at 1.5rem, 3.5rem tall, at the end of the what-if row. Hover turns it white.
 - **Send and Protect (sheet):** full width, 3.75rem tall, yellow with an ink border, Big Shoulders at 2rem. Hover inverts it to ink with yellow text. Disabled is white with a rule-coloured border. On Rescue this is the page's one action at every step: without a wallet it connects first.
 - **Primary, not Send (sheet):** the same shape in ink with white text; hover turns it track blue. Used for Deposit and Withdraw.
 - **Secondary (sheet):** white with a 3 px ink border, Parkinsans 700. Hover fills it with ink.
-- **Outline (track):** transparent with a 3 px white border. Hover fills it white with blue text. Used for swap, "Send another", and "Protect a loan", which sits beside Send at the same 3.5rem height.
+- **Outline (track):** transparent with a 3 px white border. Hover fills it white with blue text. Used for swap and "Send another".
 - **Step buttons (sheet):** 2.625rem by 2.25rem, 3 px ink border, white, with a drawn minus or plus. Hover fills ink. Disabled turns the border rule-coloured.
 - **Transitions:** background and colour only, 160ms on cubic-bezier(0.16, 1, 0.3, 1).
-
-### Chips (heat switch)
-- **Style:** a row of Big Shoulders labels inside one 3 px white border, split by 3 px white dividers.
-- **State:** the chosen heat is filled white with blue text. Hovering another turns it track shade.
 
 ### Inputs / Fields
 - **On the track:** 3.5rem boxes with a 3 px white border, no fill, weight 700. Focus is a 3 px yellow outline set 3 px out.
@@ -320,6 +315,9 @@ Square everywhere (`rounded.none`). Bars are square-ended rectangles. Controls a
 
 ### Status lines (sheet)
 A 3 px outlined box with bold text: ink by default, warn umber while waiting, track blue while live.
+
+### Progressive Disclosure
+A working screen shows what a visitor needs to act and nothing more: on Send, the form, what they receive and when it arrives. The rest (the fee's rule, the instant limit, the refund) sits under a "Details" toggle: a track-blue underlined label in Parkinsans 700 that opens a ruled facts list in place. Sections that only matter once something exists (the visitor's own lane, their history) appear only then.
 
 ### Navigation
 The wordmark in the track voice at left. Five links at right, Send, Rescue, Pool, Proof and Build, in Parkinsans 600. Hover shows a 3 px half-strength white underline; the current page has a full white underline. Then the route lamp and the wallet control. A 4 px white rule closes the header like the first lane line.
@@ -332,9 +330,6 @@ White sheet, ink text. Title in the track voice, with a summary sentence beside 
 
 ### The Lane (signature)
 A full-width row ruled by 4 px paint: number plate (white square, blue stencil numeral), caption (lane name in the track voice, small reading text under it), then the course. A measured run is a white bar growing one second per second from 0. When it lands, a 6 px yellow finish line crosses the lane at the measured time with one stepped flash (420ms, two steps), and the yellow time mark appears beside it. Steps inside a recorded run are 3 px track-blue cuts in the bar. A published figure is a paler solid bar up to its earliest claim, then hatched up to its latest. An event on a chain is a 4 px white tick at its second, with its label beside it.
-
-### The Health Lane (signature)
-On the Rescue heat, the Base lane can show our loan's health instead of a bar, on the lane's own clock. Health runs up and down the lane. Its line is a 2 px white rule at 60% with its value at the right. Health is a 4 px white step drawing. If health falls under the line, a 6 px yellow jump at the measured second lifts it back to the plan's target, with the seconds in yellow Big Shoulders beside it. Above the line no rescue starts, so the path is hidden.
 
 ### The Plan Strip (signature)
 Rescue's plan is three plan units in a row (Reserve, Act below, Restore to), joined by drawn arrows. Each unit is a 3 px ink box holding a label, the value in the track voice (typed, or changed with the step buttons), and a short Soft Ink caption. Under the strip, the plan sentence reads the plan back in one plain sentence at title size. Changing a value updates the sentence and the preview at once, with no easing.

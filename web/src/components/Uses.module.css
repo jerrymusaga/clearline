@@ -1,0 +1,72 @@
+/* What Clearline does, as a ruled list on a white sheet: name, one sentence, one action. */
+
+.sheet {
+  background: var(--sheet);
+  color: var(--ink);
+  padding-block: clamp(2rem, 5vh, 3.5rem) clamp(2.5rem, 6vh, 4.5rem);
+}
+
+.list {
+  list-style: none;
+  border-top: 3px solid var(--ink);
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr) auto;
+  gap: 0.5rem 2rem;
+  align-items: center;
+  padding-block: 1.125rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.name {
+  font-size: 2rem;
+}
+
+.list p {
+  max-width: 60ch;
+  font-size: var(--step-1);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.action {
+  border: 3px solid var(--ink);
+  padding: 0.625rem 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--quick), color var(--quick);
+}
+
+.action:hover {
+  background: var(--ink);
+  color: var(--paint);
+}
+
+.proof {
+  max-width: 78ch;
+  padding-top: 1.5rem;
+  font-weight: 500;
+}
+
+.proof b {
+  font-weight: 800;
+}
+
+.proof a {
+  color: var(--track);
+  font-weight: 700;
+}
+
+@media (max-width: 56rem) {
+  .list li {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .action {
+    width: fit-content;
+  }
+}

@@ -347,3 +347,30 @@
   background: var(--track);
   color: var(--paint);
 }
+
+/* What most senders never need, one click away. */
+.details {
+  margin-top: 1.75rem;
+}
+
+.details summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--track);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  list-style: none;
+}
+
+.details summary::-webkit-details-marker {
+  display: none;
+}
+
+.details[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.details .facts {
+  max-width: 48rem;
+}

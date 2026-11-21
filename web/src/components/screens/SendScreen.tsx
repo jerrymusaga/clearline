@@ -49,27 +49,21 @@ export function SendScreen() {
       <section className={`wrap ${w.band}`} aria-labelledby="send-title">
         <h1 id="send-title">Send USDC</h1>
         <p className={w.lead}>
-          From one chain to the other in about two seconds. One signature and one transaction, with gas paid on the chain you send from.
+          Paid on the other chain about two seconds after your deposit lands. One signature, with gas on the chain you send from.
         </p>
         {state && state.status !== "open" ? <p className={w.lead}>{state.reason}</p> : null}
       </section>
 
-      <section className={`${track.field} ${w.strip}`} style={{ "--span": 20 } as React.CSSProperties} aria-label="Your transfer">
-        <Ruler span={20} step={2} />
-        <ol className={track.lanes} data-last="true">
-          <Lane
-            number={1}
-            name="Your lane"
-            detail={<span>{session.transfer ? `${LEGS[session.transfer.from].name} to ${LEGS[session.transfer.to].name}` : "Empty"}</span>}
-          >
-            {session.transfer ? (
+      {session.transfer ? (
+        <section className={`${track.field} ${w.strip}`} style={{ "--span": 20 } as React.CSSProperties} aria-label="Your transfer">
+          <Ruler span={20} step={2} />
+          <ol className={track.lanes} data-last="true">
+            <Lane number={1} name="Your transfer" detail={<span>{`${LEGS[session.transfer.from].name} to ${LEGS[session.transfer.to].name}`}</span>}>
               <MyRun session={session} />
-            ) : (
-              <p className={w.laneNote}>Your transfer runs here once you send, against the same clock as every other lane.</p>
-            )}
-          </Lane>
-        </ol>
-      </section>
+            </Lane>
+          </ol>
+        </section>
+      ) : null}
 
       <section className={`sheet ${w.work}`}>
         <div className={`wrap ${w.split}`}>
@@ -134,28 +128,13 @@ export function SendScreen() {
             <dt>You receive</dt>
             <dd>
               <span className={w.big}>{quote && !quote.blocked ? `${formatUsdc(quote.amountOut)} USDC` : "–"}</span>
-              <small>on {to.name}, to the address you send from</small>
-            </dd>
-            <dt>Fee</dt>
-            <dd>
-              {dir ? `${bpsPercent(dir.feeBps)} (${dir.feeBps} bps)` : "–"}
-              <small>Set by the pool: dearer into a chain that is running low, cheaper out of it.</small>
+              <small>
+                on {to.name}, to the address you send from
+                {dir ? `, after a ${bpsPercent(dir.feeBps)} fee` : ""}
+              </small>
             </dd>
             <dt>Arrives</dt>
-            <dd>
-              {arrives || "–"}
-              {dir && state ? (
-                <small>
-                  Instant up to {formatUsdc(dir.instantBudget < dir.freeLiquidity ? dir.instantBudget : dir.freeLiquidity)} USDC. Above that, the hub
-                  waits about {state.finalityDelay} s for your deposit to be final.
-                </small>
-              ) : null}
-            </dd>
-            <dt>If not paid</dt>
-            <dd>
-              Refunded in full on {from.name} after 10 minutes.
-              <small>Nothing to claim: the refund is sent to you.</small>
-            </dd>
+            <dd>{arrives || "–"}</dd>
             <dt>Your wallet</dt>
             <dd>
               {wallet.status === "connected" && wallet.address ? (
@@ -195,17 +174,37 @@ export function SendScreen() {
             </dd>
           </dl>
         </div>
+        <div className="wrap">
+          <details className={w.details}>
+            <summary>Details</summary>
+            <dl className={w.facts}>
+              <dt>Fee</dt>
+              <dd>
+                {dir ? `${bpsPercent(dir.feeBps)} (${dir.feeBps} bps)` : "–"}
+                <small>Set by the pool: dearer into a chain that is running low, cheaper out of it.</small>
+              </dd>
+              <dt>Instant limit</dt>
+              <dd>
+                {dir ? `${formatUsdc(dir.instantBudget < dir.freeLiquidity ? dir.instantBudget : dir.freeLiquidity)} USDC` : "–"}
+                <small>
+                  Above it, the hub waits about {state?.finalityDelay ?? 60} s and checks your deposit is still on {from.name} before paying.
+                </small>
+              </dd>
+              <dt>If not paid</dt>
+              <dd>
+                Refunded in full on {from.name} after 10 minutes.
+                <small>Nothing to claim: the refund is sent to you.</small>
+              </dd>
+            </dl>
+          </details>
+        </div>
       </section>
 
-      <section className={`sheet ${w.work}`} aria-labelledby="history-title">
-        <div className="wrap">
-          <h2 id="history-title">Your transfers</h2>
-          <p className={w.note}>Kept in this browser. Each one opens its transactions.</p>
-          {history.length === 0 ? (
-            <p className={w.empty} style={{ marginTop: "1rem" }}>
-              Nothing sent from this browser yet. Your transfers appear here with their transactions.
-            </p>
-          ) : (
+      {history.length === 0 ? null : (
+        <section className={`sheet ${w.work}`} aria-labelledby="history-title">
+          <div className="wrap">
+            <h2 id="history-title">Your transfers</h2>
+            <p className={w.note}>Kept in this browser.</p>
             <div className={w.scroll} style={{ marginTop: "1rem" }}>
               <table className={w.table}>
                 <thead>
@@ -244,9 +243,9 @@ export function SendScreen() {
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
     </>
   );
 }
