@@ -191,9 +191,9 @@ export function TwoChains() {
     <section className={styles.hero} aria-labelledby="hero-title">
       <div className={`wrap ${styles.lead}`}>
         <div>
-          <h1 id="hero-title">USDC between chains in two seconds.</h1>
+          <h1 id="hero-title">USDC between chains in about two seconds.</h1>
           <p className={styles.lede}>
-            Send USDC from Base Sepolia to Unichain Sepolia, or back. It is paid on the other side about two seconds after your deposit lands.
+            Send USDC from Base Sepolia to Unichain Sepolia, or back. The clock starts when your deposit lands in a block and stops when you are paid on the other chain.
           </p>
         </div>
         <div className={styles.reading}>

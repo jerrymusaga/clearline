@@ -16,7 +16,7 @@ const DESCRIPTION =
 // The preview image is app/opengraph-image.png, a capture of the home page; Next adds its tags.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: "Clearline: USDC across chains in two seconds", template: "%s · Clearline" },
+  title: { default: "Clearline: USDC across chains in about two seconds", template: "%s · Clearline" },
   description: DESCRIPTION,
   openGraph: { type: "website", siteName: "Clearline", url: "/", description: DESCRIPTION },
   twitter: { card: "summary_large_image" },
