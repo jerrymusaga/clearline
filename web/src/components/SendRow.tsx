@@ -96,6 +96,8 @@ const ANNOUNCE_COOLDOWN = 60;
  *  what happened and its links: the lanes above draw the run. */
 export function MyRun({ session, bar = true }: { session: Session; bar?: boolean }) {
   const transfer = session.transfer as Transfer;
+  const wallet = useWallet();
+  const connected = wallet.status === "connected";
   const run = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
@@ -162,9 +164,22 @@ export function MyRun({ session, bar = true }: { session: Session; bar?: boolean
           ))}
         </ul>
         {transfer.missed ? (
-          <button type="button" className={styles.again} data-primary="true" onClick={() => void announce()} disabled={!canAnnounce || session.announcing}>
-            {session.announcing ? "Announcing" : canAnnounce ? "Announce again" : `Announce again in ${waitUntil - now} s`}
-          </button>
+          <>
+            <button
+              type="button"
+              className={styles.again}
+              data-primary="true"
+              onClick={() => void announce()}
+              disabled={!connected || !canAnnounce || session.announcing}
+            >
+              {session.announcing ? "Announcing" : canAnnounce ? "Announce again" : `Announce again in ${waitUntil - now} s`}
+            </button>
+            {!connected ? (
+              <button type="button" className={styles.again} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
+                {wallet.status === "connecting" ? "Connecting" : "Connect wallet to announce"}
+              </button>
+            ) : null}
+          </>
         ) : null}
         {transfer.paid || transfer.done ? (
           <button type="button" className={styles.again} onClick={clear}>
