@@ -481,14 +481,14 @@ contract ClearlineE2ETest is ReactiveSim {
         assertTrue(hub.lpRequestOf(hub.lpRequestKey(UNI, big)).waiting);
         assertEq(hub.sharesOf(lp1), 11_000e6 - 500e6, "set aside while it waits");
 
-        _requestWithdrawal(UNI, lp1, 50e6); // fits: not held up by the one that does not
+        _requestWithdrawal(UNI, lp1, 50e6); // would fit, but does not jump the line
         _pump();
-        assertEq(usdcUni.balanceOf(lp1), 50e6);
-        assertEq(hub.waitingCount(UNI), 1);
+        assertEq(usdcUni.balanceOf(lp1), 0);
+        assertEq(hub.waitingCount(UNI), 2);
 
         _deposit(UNI, lp2, 500e6);
         _pump();
-        assertEq(usdcUni.balanceOf(lp1), 550e6, "the waiting one paid once liquidity arrived");
+        assertEq(usdcUni.balanceOf(lp1), 550e6, "both paid once liquidity arrived");
         assertEq(hub.waitingCount(UNI), 0);
         assertEq(hub.committed(UNI), _amountOut(900e6), "the order's payout was never touched");
     }

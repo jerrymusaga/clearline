@@ -170,14 +170,15 @@ contract ClearlineFeesTest is ReactiveSim {
         _deposit(BASE, lp1, 3000e6);
         _deposit(UNI, lp1, 1000e6);
         _finalize();
-        // Unichain holds half its share (ratio 5000, tier 2); Base 1.5 times it (tier 0).
-        assertEq(hub.withdrawalFeeBps(UNI), 10);
-        assertEq(hub.withdrawalFeeBps(BASE), 1);
+        // the fee a transfer into each chain is quoted now
+        uint16 feeBps = hub.withdrawalFeeBps(UNI);
+        assertEq(feeBps, schedule[hub.routeTier(BASE, UNI)]);
+        assertGt(feeBps, hub.withdrawalFeeBps(BASE), "Unichain is the scarcer chain");
 
         uint256 assetsBefore = hub.totalAssets();
         _requestWithdrawal(UNI, lp1, 500e6);
         _pump();
-        uint256 fee = (500e6 * 10) / 10_000;
+        uint256 fee = (500e6 * uint256(feeBps)) / 10_000;
         assertEq(usdcUni.balanceOf(lp1), 500e6 - fee);
         assertEq(hub.totalAssets(), assetsBefore - (500e6 - fee), "the fee stays in the pool");
         assertEq(hub.previewRedeem(hub.sharesOf(lp1)), 3500e6 + fee);
@@ -192,37 +193,28 @@ contract ClearlineFeesTest is ReactiveSim {
         _pump();
         assertEq(hub.waitingCount(UNI), 3);
         maxReactGas = 0;
-        _deposit(UNI, makeAddr("lp2"), 1000e6); // approves two; the first payout landing, the third
+        _deposit(UNI, makeAddr("lp2"), 1000e6); // approves the first; each payout landing, the next
         _pump();
         assertEq(hub.waitingCount(UNI), 0);
-        // the later two pay the next tier (20 bps), plus a little from the earlier fees
-        assertApproxEqAbs(
-            usdcUni.balanceOf(lp1),
-            3 * 100e6 - (100e6 * 10 + 2 * 100e6 * 20) / 10_000,
-            0.02e6,
-            "all three paid"
-        );
+        assertGt(usdcUni.balanceOf(lp1), 3 * 100e6 - (3 * 100e6 * 40) / 10_000, "all three paid");
         assertLt(maxReactGas, 900_000);
-        console.log("max react() gas, two waiting withdrawals approved:", maxReactGas);
+        console.log("max react() gas, a waiting withdrawal approved:", maxReactGas);
     }
 
-    function test_withdrawalWaitsWhileTheFeeIsAboveTheLpsLimit() public {
+    function test_withdrawalAboveTheLpsFeeLimitIsCancelled() public {
         _deposit(BASE, lp1, 3000e6);
         _deposit(UNI, lp1, 1000e6);
         _finalize();
-        assertEq(hub.withdrawalFeeBps(UNI), 10);
+        assertGt(hub.withdrawalFeeBps(UNI), 5);
+        uint256 shares = hub.sharesOf(lp1);
         vm.chainId(UNI);
         vm.prank(lp1);
         uint256 id = spokeUni.requestWithdrawal(500e6, 5); // pays at most 5 bps
         _pump();
-        assertTrue(
-            hub.lpRequestOf(hub.lpRequestKey(UNI, id)).waiting, "the liquidity is there, the fee is too high"
-        );
-
-        _deposit(UNI, makeAddr("lp2"), 2000e6); // Unichain back to its share: 5 bps
-        _pump();
-        assertFalse(hub.lpRequestOf(hub.lpRequestKey(UNI, id)).waiting);
-        assertEq(usdcUni.balanceOf(lp1), 500e6 - (500e6 * 5) / 10_000);
+        assertFalse(hub.lpRequestOf(hub.lpRequestKey(UNI, id)).open, "cancelled");
+        assertEq(hub.sharesOf(lp1), shares, "shares back");
+        assertEq(usdcUni.balanceOf(lp1), 0);
+        assertEq(hub.waitingCount(UNI), 0);
     }
 
     function test_theLastLpOutPaysNoFee() public {

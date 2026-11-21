@@ -228,7 +228,10 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         delete pausedUntil[borrower];
         emit PlanArmed(borrower, standingId, s.amount, triggerBps, targetBps);
         // A plan takes one of the places only while its borrower has a loan.
-        if (loans[borrower].borrowShares != 0 && !_list(borrower)) return;
+        if (loans[borrower].borrowShares != 0 && !_list(borrower)) {
+            p.active = false; // full: the borrower is told now, and can open the plan again later
+            return;
+        }
         _watch(); // the hub refuses releases inside this call; the next price update checks it
     }
 
@@ -278,12 +281,11 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
         emit PlanEnded(borrower);
     }
 
-    /// @dev Takes a place for the borrower; drops the plan if none is free.
+    /// @dev Takes a place for the borrower if one is free.
     function _list(address borrower) internal returns (bool) {
         Plan storage p = plans[borrower];
         if (p.listed) return true;
         if (borrowers.length >= MAX_BORROWERS) {
-            p.active = false;
             emit PlanIgnored(p.standingId, IGNORED_FULL);
             return false;
         }
@@ -342,7 +344,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             totalBorrowAssets += assets;
             totalBorrowShares += shares;
             loans[onBehalf].borrowShares += uint128(shares);
-            if (plans[onBehalf].active) _list(onBehalf);
+            if (plans[onBehalf].active) _list(onBehalf); // retry a place if it had none
             _checkOne(onBehalf);
         } else if (topic0 == IMorphoBlue.Repay.selector) {
             address onBehalf = _addr(log.topic3);
@@ -360,6 +362,7 @@ contract RescueGuard is AbstractReactive, Ownable, IClearlineCondition {
             (, uint256 assets) = abi.decode(log.data, (address, uint256));
             Loan storage l = loans[onBehalf];
             l.collateral = uint128(_floorSub(l.collateral, assets));
+            if (plans[onBehalf].active && l.borrowShares != 0) _list(onBehalf); // retry a place
             _checkOne(onBehalf);
         } else if (topic0 == IMorphoBlue.Liquidate.selector) {
             address borrower = _addr(log.topic3);

@@ -453,6 +453,36 @@ contract RescueTest is ReactiveSim {
         assertTrue(active, "the plan stays for the next loan");
     }
 
+    function test_ABorrowerWhoBorrowsAgainWhileTheGuardIsFullKeepsTheirPlan() public {
+        _borrow(borrower, 1e18, 1_200e6);
+        _protect(borrower, 500e6);
+        _repayAll(borrower);
+        _pump();
+        uint256 n = guard.MAX_BORROWERS();
+        bytes32 first;
+        for (uint256 i; i < n; ++i) {
+            address who = address(uint160(0xB0B0 + i));
+            _borrow(who, 1e18, 1_000e6);
+            bytes32 id = _protect(who, 100e6);
+            if (i == 0) first = id;
+        }
+        _borrow(borrower, 0, 1_200e6); // borrows again: no place free
+        (,,,,, bool active, bool listed) = guard.plans(borrower);
+        assertTrue(active, "still protected once a place frees");
+        assertFalse(listed);
+
+        vm.chainId(UNI);
+        vm.prank(address(uint160(0xB0B0)));
+        spokeUni.cancelStanding(first);
+        _pump();
+        vm.chainId(BASE);
+        vm.prank(borrower);
+        morpho.withdrawCollateral(params, 1e15, borrower, borrower); // its loan moves
+        _pump();
+        (,,,,,, listed) = guard.plans(borrower);
+        assertTrue(listed, "takes the freed place");
+    }
+
     function test_AConfirmedReserveRescuesALoanAlreadyUnderItsLine() public {
         _borrow(borrower, 1e18, 1_200e6); // health 1.29, under a 1.35 line
         _openPlan(
