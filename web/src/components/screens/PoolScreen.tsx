@@ -377,7 +377,7 @@ export function PoolScreen() {
             <h1 id="pool-title">Pool</h1>
             <p className={w.lead}>
               Every instant transfer is paid from this pool. Liquidity providers deposit USDC on either chain and earn the fee on every transfer and
-              every withdrawal. The hub, the one contract that sees both chains, keeps the shares.
+              every withdrawal. Your shares are kept by one contract on Reactive Network, the only one that sees both chains.
             </p>
           </div>
           <dl className={p.figures} aria-label="The pool, read live">
@@ -405,47 +405,6 @@ export function PoolScreen() {
           </dl>
         </div>
       </section>
-
-      <section className={track.field} style={{ "--span": span } as React.CSSProperties} aria-labelledby="liquidity-title">
-        <h2 id="liquidity-title" className="visually-hidden">
-          Liquidity on each chain
-        </h2>
-        <Ruler span={span} step={span / 5} unit="USDC" />
-        <ol className={track.lanes} data-last="true">
-          {(["base", "uni"] as const).map((key, i) => {
-            const held = pool ? Number(pool[key]) / 1e6 : 0;
-            const waiting = live?.waiting[key] ?? 0;
-            return (
-              <Lane
-                key={key}
-                number={i + 1}
-                name={LEGS[key].name}
-                detail={
-                  <>
-                    <span>
-                      {free[key] !== undefined ? `${formatUsdcCents(free[key]!)} free. ` : ""}
-                      {feeInto[key] !== undefined ? `Fee in: ${bpsPercent(feeInto[key]!)}` : "Reading"}
-                    </span>
-                    {waiting > 0 ? <span className={p.line}>{waiting} waiting to withdraw</span> : null}
-                  </>
-                }
-              >
-                <div className={track.run} data-landed="true" style={{ "--t": held, "--until": held } as React.CSSProperties}>
-                  <span className={track.bar} />
-                  <span className={track.mark} style={{ color: "var(--paint)" }}>
-                    <b style={{ fontSize: "2.5rem" }}>{pool ? formatUsdcCents(pool[key]) : "–"}</b>
-                    <span style={{ fontSize: "1.25rem" }}>USDC</span>
-                  </span>
-                </div>
-              </Lane>
-            );
-          })}
-        </ol>
-      </section>
-
-      <LiveSheet live={live} />
-
-      <WaitedThenPaid />
 
       <section className={`sheet ${w.work}`} aria-labelledby="provide-title">
         <div className="wrap">
@@ -606,6 +565,48 @@ export function PoolScreen() {
           </details>
         </div>
       </section>
+
+      <section className={track.field} style={{ "--span": span } as React.CSSProperties} aria-labelledby="liquidity-title">
+        <h2 id="liquidity-title" className="visually-hidden">
+          Liquidity on each chain
+        </h2>
+        <Ruler span={span} step={span / 5} unit="USDC" />
+        <ol className={track.lanes} data-last="true">
+          {(["base", "uni"] as const).map((key, i) => {
+            const held = pool ? Number(pool[key]) / 1e6 : 0;
+            const waiting = live?.waiting[key] ?? 0;
+            return (
+              <Lane
+                key={key}
+                number={i + 1}
+                name={LEGS[key].name}
+                detail={
+                  <>
+                    <span>
+                      {free[key] !== undefined ? `${formatUsdcCents(free[key]!)} free. ` : ""}
+                      {feeInto[key] !== undefined ? `Fee in: ${bpsPercent(feeInto[key]!)}` : "Reading"}
+                    </span>
+                    {waiting > 0 ? <span className={p.line}>{waiting} waiting to withdraw</span> : null}
+                  </>
+                }
+              >
+                <div className={track.run} data-landed="true" style={{ "--t": held, "--until": held } as React.CSSProperties}>
+                  <span className={track.bar} />
+                  <span className={track.mark} style={{ color: "var(--paint)" }}>
+                    <b style={{ fontSize: "2.5rem" }}>{pool ? formatUsdcCents(pool[key]) : "–"}</b>
+                    <span style={{ fontSize: "1.25rem" }}>USDC</span>
+                  </span>
+                </div>
+              </Lane>
+            );
+          })}
+        </ol>
+      </section>
+
+      <LiveSheet live={live} />
+
+      <WaitedThenPaid />
+
     </>
   );
 }
