@@ -14,7 +14,9 @@ export const spokeAbi = parseAbi([
   "function openWithPermit(uint256 dstChainId, address recipient, uint256 amount, uint64 fillDeadline, uint256 minAmountOut, Permit permit) returns (bytes32)",
   "function announce(Order order)",
   "function depositLiquidity(uint256 amount) returns (uint256 depositId)",
-  "function requestWithdrawal(uint256 shares) returns (uint256 requestId)",
+  "function requestWithdrawal(uint256 shares, uint16 maxFeeBps) returns (uint256 requestId)",
+  "function cancelWithdrawal(uint256 requestId)",
+  "function withdrawals(uint256 requestId) view returns (address lp, uint40 cancelRequestedAt)",
   "function feeFor(uint256 dstChainId) view returns (uint16)",
   "function paused() view returns (bool)",
   "function minAmount() view returns (uint256)",
@@ -30,7 +32,7 @@ export const spokeAbi = parseAbi([
   "event Queued(bytes32 indexed orderId, uint256 amountOut)",
   "event Expired(bytes32 indexed orderId)",
   "event LiquidityDeposited(address indexed lp, uint256 indexed depositId, uint256 amount)",
-  "event WithdrawalRequested(address indexed lp, uint256 indexed requestId, uint256 shares)",
+  "event WithdrawalRequested(address indexed lp, uint256 indexed requestId, uint256 shares, uint16 maxFeeBps)",
   "event LpPaid(address indexed lp, uint256 indexed requestId, uint256 amount)",
   "event LpQueued(address indexed lp, uint256 indexed requestId, uint256 amount)",
   "error Paused()",
@@ -62,8 +64,19 @@ export const hubAbi = parseAbi([
   "function depositCredited(uint256 chainId, uint256 depositId) view returns (bool)",
   "event StageChanged(bytes32 indexed orderId, uint8 stage, uint8 attempt)",
   "event SharesMinted(address indexed lp, uint256 indexed chainId, uint256 amount, uint256 shares)",
-  "event WithdrawalApproved(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint256 shares, uint256 amount)",
+  "function withdrawalFeeBps(uint256 chainId) view returns (uint16)",
+  "function previewWithdraw(uint256 chainId, uint256 shares) view returns (uint256 amount, uint256 fee)",
+  "function waitingCount(uint256 chainId) view returns (uint256)",
+  "function totalPendingDeposits() view returns (uint256)",
+  "function depositKey(uint256 chainId, uint256 depositId) pure returns (bytes32)",
+  "function pendingDeposits(bytes32 key) view returns (uint256 chainId, address lp, uint256 depositId, uint256 amount, uint64 seenAt, uint64 lastActionAt, uint8 attempts, bool open)",
+  "event WithdrawalApproved(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint256 shares, uint256 amount, uint256 fee)",
   "event WithdrawalRejected(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint8 reason)",
+  "event WithdrawalWaiting(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint256 shares)",
+  "event WithdrawalCancelled(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, uint256 shares)",
+  "event WithdrawalClosed(address indexed lp, uint256 indexed chainId, uint256 indexed requestId, bool paid)",
+  "event DepositSeen(address indexed lp, uint256 indexed chainId, uint256 indexed depositId, uint256 amount)",
+  "event DepositDropped(address indexed lp, uint256 indexed chainId, uint256 indexed depositId, uint256 amount)",
 ]);
 
 export const erc20Abi = parseAbi([
@@ -85,6 +98,7 @@ export const systemAbi = parseAbi([
 /** Hub stages, in the order of ClearlineHub.Stage. */
 export const STAGES = [
   "None", "Delayed", "Delivering", "Queued", "Expiring", "Settling", "Refunding", "Settled", "Refunded", "Stuck", "WrittenOff",
+  "Confirming", "Dropped",
 ] as const;
 export type Stage = (typeof STAGES)[number];
 
@@ -120,8 +134,9 @@ export const standingAbi = parseAbi([
 ]);
 
 export const hubStandingAbi = parseAbi([
-  "function standing(bytes32 standingId) view returns (address owner, address condition, uint256 remaining, bool cancelled, uint64 armedAt, uint32 releases)",
+  "function standing(bytes32 standingId) view returns (address owner, address condition, uint256 remaining, bool cancelled, uint64 armedAt, uint32 releases, bool confirmed)",
   "function finalityDelay() view returns (uint64)",
+  "event StandingConfirmed(bytes32 indexed standingId)",
 ]);
 
 export const guardAbi = parseAbi([
@@ -132,10 +147,15 @@ export const guardAbi = parseAbi([
   "function restTopic() view returns (uint256)",
   "function farSampleTopic() view returns (uint256)",
   "function maxRescue() view returns (uint128)",
+  "function borrowerCount() view returns (uint256)",
+  "function MAX_BORROWERS() view returns (uint256)",
+  "event PlanIgnored(bytes32 indexed standingId, uint8 reason)",
   "event RescueStarted(address indexed borrower, bytes32 indexed orderId, uint256 amount, uint256 healthBps, uint256 debt)",
 ]);
 
 /** RescueReceiver on the loan's chain: it repays the loan inside the payout's transaction. */
 export const receiverAbi = parseAbi([
   "event RescueApplied(address indexed borrower, bytes32 indexed orderId, uint256 repaid, uint256 returned)",
+  "function owed(address borrower) view returns (uint256)",
+  "function claim(address to)",
 ]);

@@ -5,6 +5,8 @@ import {Script, console} from "forge-std/Script.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
 import {ClearlineHub} from "../src/ClearlineHub.sol";
+import {ClearlineHubModule} from "../src/ClearlineHubModule.sol";
+import {IClearlineHub} from "../src/interfaces/IClearlineHub.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
 import {ClearlineResolver} from "../src/erc7683/ClearlineResolver.sol";
 
@@ -22,11 +24,16 @@ contract DeployHub is Script {
         uint256 cronTopic = vm.envOr("CRON_TOPIC", CRON10_TOPIC);
 
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
-        hub = new ClearlineHub{value: funding}(finalityDelay, retryAfter, maxAttempts, cronTopic);
+        ClearlineHubModule module = new ClearlineHubModule();
+        hub = new ClearlineHub{value: funding}(
+            finalityDelay, retryAfter, maxAttempts, cronTopic, address(module)
+        );
         vm.stopBroadcast();
 
         console.log("ClearlineHub", address(hub));
+        console.log("ClearlineHubModule", address(module));
         string memory tag = vm.envOr("DEPLOY_TAG", string(""));
+        vm.serializeAddress("hub", "module", address(module));
         vm.writeJson(
             vm.serializeAddress("hub", "hub", address(hub)), string.concat("deployments/", tag, "lasna.json")
         );
@@ -107,7 +114,7 @@ contract DeployResolver is Script {
 ///         and set the instant-delivery budgets.
 contract ConfigureHub is Script {
     function run() external {
-        ClearlineHub hub = ClearlineHub(payable(vm.envAddress("HUB")));
+        IClearlineHub hub = IClearlineHub(vm.envAddress("HUB"));
         uint256 baseChain = vm.envOr("BASE_CHAIN_ID", uint256(84_532));
         uint256 uniChain = vm.envOr("UNI_CHAIN_ID", uint256(1301));
         address baseSpoke = vm.envAddress("BASE_SPOKE");

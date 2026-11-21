@@ -4,6 +4,8 @@ pragma solidity ^0.8.29;
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReactiveSim} from "./utils/ReactiveSim.sol";
 import {ClearlineHub} from "../src/ClearlineHub.sol";
+import {ClearlineHubBase} from "../src/ClearlineHubBase.sol";
+import {ClearlineHubModule} from "../src/ClearlineHubModule.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
 
 /// @notice Input validation, admin controls and access checks on each contract.
@@ -76,7 +78,7 @@ contract ClearlineUnitTest is ReactiveSim {
         spokeBase.open(UNI, bob, 100e6, uint64(vm.getBlockTimestamp() + 300));
 
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled), "pausing never strands an order");
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled), "pausing never strands an order");
     }
 
     function test_open_recordsEscrowAndFee() public {
@@ -130,7 +132,7 @@ contract ClearlineUnitTest is ReactiveSim {
 
     function test_hub_registerSpokeOnce() public {
         vm.chainId(LASNA);
-        vm.expectRevert(abi.encodeWithSelector(ClearlineHub.AlreadyRegistered.selector, BASE));
+        vm.expectRevert(abi.encodeWithSelector(ClearlineHubBase.AlreadyRegistered.selector, BASE));
         hub.registerSpoke(BASE, mallory);
         assertEq(hub.chainCount(), 2);
         assertEq(sys.subscriptionCount(address(hub)), 2, "one wildcard subscription per spoke");
@@ -138,9 +140,9 @@ contract ClearlineUnitTest is ReactiveSim {
 
     function test_hub_timingValidated() public {
         vm.chainId(LASNA);
-        vm.expectRevert(ClearlineHub.BadTiming.selector);
+        vm.expectRevert(ClearlineHubBase.BadTiming.selector);
         hub.setTiming(60, 0, 5);
-        vm.expectRevert(ClearlineHub.BadTiming.selector);
+        vm.expectRevert(ClearlineHubBase.BadTiming.selector);
         hub.setTiming(60, 20, 0);
     }
 
@@ -153,7 +155,7 @@ contract ClearlineUnitTest is ReactiveSim {
         assertTrue(hub.cronActive());
         vm.chainId(LASNA);
         uint256 cron1 = hub.CRON1_TOPIC();
-        vm.expectRevert(ClearlineHub.CronActive.selector);
+        vm.expectRevert(ClearlineHubBase.CronActive.selector);
         hub.setCronTopic(cron1);
     }
 
@@ -171,9 +173,24 @@ contract ClearlineUnitTest is ReactiveSim {
         hub.withdrawReact(1 ether); // this test contract is no longer the owner
     }
 
+    function test_moduleActsOnTheHubOnlyThroughTheHub() public {
+        vm.chainId(LASNA);
+        ClearlineHubModule module = ClearlineHubModule(payable(hub.module()));
+        module.setBudget(BASE, 1, 1); // called directly it changes its own, unused storage
+        (uint128 capacity,,,) = hub.budgets(BASE);
+        assertEq(capacity, BUDGET_CAP, "the hub's budget is untouched");
+
+        hub.setBudget(BASE, 7e6, 1e6); // through the hub, on the hub's storage
+        (capacity,,,) = hub.budgets(BASE);
+        assertEq(capacity, 7e6);
+
+        (bool ok,) = address(hub).call(abi.encodeWithSignature("noSuchFunction()"));
+        assertFalse(ok, "a function neither contract has reverts");
+    }
+
     function test_hub_kickRejectsHealthyKeys() public {
         vm.chainId(LASNA);
-        vm.expectRevert(abi.encodeWithSelector(ClearlineHub.NotStuck.selector, bytes32(uint256(7))));
+        vm.expectRevert(abi.encodeWithSelector(ClearlineHubBase.NotStuck.selector, bytes32(uint256(7))));
         hub.kick(bytes32(uint256(7)));
     }
 

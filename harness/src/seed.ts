@@ -29,8 +29,11 @@ async function main() {
     await lp.client.waitForTransactionReceipt({ hash: h });
     console.log(`${leg.key}: deposited ${formatUnits(amount, 6)} USDC into ${leg.spoke} (tx ${h})`);
   }
-  await sleep(4000);
+  // Deposits become shares once their chain confirms them, after the hub's finality delay.
   const lasna = lasnaClient(net);
+  for (let i = 0; i < 120 && (await lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "totalPendingDeposits" })) > 0n; i++) {
+    await sleep(3000);
+  }
   const assets = await lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "totalAssets" });
   const shares = await lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "sharesOf", args: [legClients(net.base, net.keys[1]).account.address] });
   console.log(`hub totalAssets ${Number(assets) / 1e6} USDC, LP shares ${Number(shares) / 1e6}`);

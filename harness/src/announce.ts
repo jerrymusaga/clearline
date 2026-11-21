@@ -48,7 +48,7 @@ for (const c of legs) {
     const id = deposited.args.depositId;
     const credited = await ctx.lasna.readContract({ address: ctx.net.hub, abi: hubAbi, functionName: "depositCredited", args: [BigInt(c.leg.chain.id), id] });
     if (credited) {
-      console.log(`deposit ${id} on ${c.leg.key}: the hub already credited it, nothing to do`);
+      console.log(`deposit ${id} on ${c.leg.key}: the hub has already seen it, nothing to do`);
       continue;
     }
     console.log(`deposit ${id} on ${c.leg.key}: announced in ${await send("announceDeposit", [id])}`);

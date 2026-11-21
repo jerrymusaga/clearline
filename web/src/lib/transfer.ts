@@ -351,7 +351,7 @@ export function watchTransfer(initial: Transfer, onChange: (transfer: Transfer) 
       ]);
       if (debt > 0n || balance === 0n) patch.missed = true;
     }
-    if (stage === "Settled" || stage === "Refunded" || stage === "WrittenOff") {
+    if (stage === "Settled" || stage === "Refunded" || stage === "WrittenOff" || stage === "Dropped") {
       // The origin's own event carries the transaction; give it a moment, then stop either way.
       settleBy ??= Date.now() + 20_000;
     }

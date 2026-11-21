@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Hex } from "viem";
 import { LEGS, txUrl, type LegKey } from "@/lib/config";
 import { bpsPercent, formatUsdc, formatUsdcCents, parseUsdc } from "@/lib/format";
-import { deposit, depositCredited, followWithdrawal, readPosition, requestWithdrawal, type LpPosition, type PoolPhase } from "@/lib/pool";
+import { deposit, depositState, followWithdrawal, readPosition, requestWithdrawal, type LpPosition, type PoolPhase } from "@/lib/pool";
 import { refreshRoute, useRoute } from "@/lib/route";
 import { explain, SendError } from "@/lib/transfer";
 import { connect, switchTo, useWallet, walletClient } from "@/lib/wallet";
@@ -86,26 +86,31 @@ export function PoolScreen() {
       if (mode === "deposit") {
         const { tx, depositId } = await deposit(client, chain, amount, setPhase);
         setPhase("crediting");
-        let credited = false;
-        for (let i = 0; i < 40 && !credited; i++) {
-          await new Promise((r) => setTimeout(r, 750));
-          credited = await depositCredited(chain, depositId).catch(() => false);
+        // Shares are minted once the hub has confirmed the deposit on its chain, after finalityDelay.
+        const deadline = Date.now() + ((state?.finalityDelay ?? 60) + 60) * 1000;
+        let credit: Awaited<ReturnType<typeof depositState>> = "unseen";
+        while (credit !== "credited" && Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 2_000));
+          credit = await depositState(chain, depositId).catch(() => credit);
         }
         setResult(
-          credited
-            ? { tone: "done", text: `Deposited ${formatUsdc(amount)} USDC on ${leg.name}. The hub has credited your shares.`, tx: { chain, hash: tx } }
-            : { tone: "waiting", text: `Deposited on ${leg.name}. The hub has not credited the shares yet; check back shortly.`, tx: { chain, hash: tx } },
+          credit === "credited"
+            ? { tone: "done", text: `Deposited ${formatUsdc(amount)} USDC on ${leg.name}. ${leg.name} confirmed it, and your shares are minted.`, tx: { chain, hash: tx } }
+            : { tone: "waiting", text: `Deposited on ${leg.name}. Your shares are minted once ${leg.name} confirms the deposit; check back shortly.`, tx: { chain, hash: tx } },
         );
       } else {
         const shares = sharesFor(amount);
         if (shares === 0n) throw new SendError("You hold no shares in the pool.");
         setPhase("requesting");
-        const { tx, requestId, block } = await requestWithdrawal(client, chain, shares);
+        // The fee shown now is the most this withdrawal will pay; above it, the hub returns the shares.
+        const { tx, requestId, block } = await requestWithdrawal(client, chain, shares, feeInto[chain] ?? 0);
         setPhase("paying");
         const outcome = await followWithdrawal(chain, wallet.address!, requestId, block);
         if (!outcome) setResult({ tone: "waiting", text: "Requested. The payout has not been seen yet; check back shortly.", tx: { chain, hash: tx } });
         else if (outcome.state === "paid") setResult({ tone: "done", text: `Paid ${formatUsdc(outcome.amount)} USDC on ${leg.name}.`, tx: { chain, hash: outcome.tx } });
         else if (outcome.state === "queued") setResult({ tone: "waiting", text: `Queued on ${leg.name}: it pays as soon as liquidity is free.`, tx: { chain, hash: outcome.tx } });
+        else if (outcome.state === "waiting") setResult({ tone: "waiting", text: `Waiting in line on ${leg.name}: it is paid the moment liquidity frees up there. Your shares keep earning meanwhile.`, tx: { chain, hash: tx } });
+        else if (outcome.state === "cancelled") setResult({ tone: "waiting", text: `Not paid: the fee on ${leg.name} rose above the one you saw. Your shares are back.` });
         else setResult({ tone: "waiting", text: `Not approved. ${outcome.reason} Your shares are unchanged.` });
       }
       void refreshRoute();
@@ -204,9 +209,15 @@ export function PoolScreen() {
               {label}
             </button>
             {mode === "deposit" ? (
-              <p className={w.note}>Two transactions the first time on each chain: an approval, then the deposit.</p>
+              <p className={w.note}>
+                Two transactions the first time on each chain: an approval, then the deposit. Your shares are minted once the chain confirms
+                it, about a minute later.
+              </p>
             ) : (
-              <p className={w.note}>Paid from liquidity that is not promised to a transfer. If one chain is short, choose the other.</p>
+              <p className={w.note}>
+                Fee {feeInto[chain] !== undefined ? bpsPercent(feeInto[chain]!) : "–"}, the same a transfer into {LEGS[chain].name} pays now; it stays
+                in the pool. If {LEGS[chain].name} is short, your withdrawal waits in line and is paid the moment liquidity frees up.
+              </p>
             )}
             {error ? (
               <p className={w.problem} role="alert">
@@ -262,7 +273,7 @@ export function PoolScreen() {
             </dd>
             <dt>You earn</dt>
             <dd>
-              The fee on every transfer, in proportion to your share.
+              The fee on every transfer and every rescue, and on other LPs' withdrawals, in proportion to your share.
               <small>5 bps while the pool is balanced. Up to 40 bps into a chain that is running low, as little as 1 bp out of a chain holding more than its share.</small>
             </dd>
             <dt>Risk</dt>

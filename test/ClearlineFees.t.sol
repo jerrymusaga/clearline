@@ -4,6 +4,7 @@ pragma solidity ^0.8.29;
 import {console} from "forge-std/Test.sol";
 import {ReactiveSim} from "./utils/ReactiveSim.sol";
 import {ClearlineHub} from "../src/ClearlineHub.sol";
+import {ClearlineHubBase} from "../src/ClearlineHubBase.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
 import {IClearlineSpoke} from "../src/interfaces/IClearlineSpoke.sol";
 
@@ -139,7 +140,7 @@ contract ClearlineFeesTest is ReactiveSim {
     function test_feeSchedule_mustNotFallWithScarcity_andIsOwnerOnly() public {
         vm.chainId(LASNA);
         uint16[5] memory bad = [uint16(5), 5, 10, 8, 40];
-        vm.expectRevert(ClearlineHub.BadSchedule.selector);
+        vm.expectRevert(ClearlineHubBase.BadSchedule.selector);
         hub.setFeeSchedule(bad);
 
         vm.prank(alice);

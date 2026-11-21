@@ -32,6 +32,7 @@ function release(bytes32 standingId, uint256 amount) returns (bytes32 orderId);
 interface IClearlineCondition {
     function onArmed(bytes32 standingId, OrderLib.Standing calldata standing) external;
     function onReleaseClosed(bytes32 standingId, bytes32 orderId, bool paid, uint256 remaining) external;
+    function onConfirmed(bytes32 standingId) external;
     function onDisarmed(bytes32 standingId) external;
 }
 
@@ -56,6 +57,7 @@ const EXAMPLE = `contract MyCondition is AbstractReactive, IClearlineCondition {
     }
 
     function onReleaseClosed(bytes32, bytes32, bool paid, uint256 remaining) external { /* ... */ }
+    function onConfirmed(bytes32) external { /* releases are accepted from now on */ }
     function onDisarmed(bytes32) external { standingId = bytes32(0); }
 }`;
 
@@ -93,8 +95,9 @@ export function BuildScreen() {
               <p>
                 From inside its <code className="code">react()</code>, your condition calls <code className="code">hub.release(standingId, amount)</code>.
                 The payout callback goes out in that same Lasna transaction, so the recipient is paid about two seconds after the event your
-                condition reacted to. A release is allowed once the escrow is final, <code className="code">finalityDelay</code> after arming
-                (about 60 s), so it needs no instant budget.
+                condition reacted to. A release is allowed once the hub has confirmed the escrow on its origin, after{" "}
+                <code className="code">finalityDelay</code> (about 60 s), and it calls <code className="code">onConfirmed</code> then. So a release
+                needs no instant budget, and nothing a reorg removed is ever paid.
               </p>
             </li>
             <li>

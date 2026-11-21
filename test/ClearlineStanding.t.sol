@@ -3,6 +3,7 @@ pragma solidity ^0.8.29;
 
 import {console} from "forge-std/Test.sol";
 import {ClearlineHub} from "../src/ClearlineHub.sol";
+import {ClearlineHubBase} from "../src/ClearlineHubBase.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
 import {OrderLib} from "../src/libraries/OrderLib.sol";
 import {MockCondition, MockPayoutRecipient, IReleaser} from "./mocks/MockCondition.sol";
@@ -122,7 +123,7 @@ contract ClearlineStandingTest is ReactiveSim {
 
         assertEq(_remaining(id), 300e6);
         assertEq(_held(id), 300e6, "the released part settled into Unichain's pool");
-        assertEq(uint8(_stage(orderId)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(orderId)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(cond.closedCount(), 1);
         assertTrue(cond.lastPaid());
         assertEq(cond.lastRemaining(), 300e6);
@@ -142,7 +143,7 @@ contract ClearlineStandingTest is ReactiveSim {
         assertEq(rcpt.calls(), 3);
         assertEq(usdcBase.balanceOf(address(rcpt)), 3 * (100e6 - (100e6 * 5) / 10_000));
         vm.chainId(LASNA);
-        vm.expectRevert(ClearlineHub.NotReleasable.selector);
+        vm.expectRevert(ClearlineHubBase.NotReleasable.selector);
         cond.fire(id, 1);
         _settled();
     }
@@ -165,17 +166,17 @@ contract ClearlineStandingTest is ReactiveSim {
         (bytes32 id,) = _standing(500e6, PAYOUT_DATA);
         _armed(id);
         vm.chainId(LASNA);
-        vm.expectRevert(ClearlineHub.NotCondition.selector);
+        vm.expectRevert(ClearlineHubBase.NotCondition.selector);
         hub.release(id, 100e6);
         vm.prank(owner);
-        vm.expectRevert(ClearlineHub.NotCondition.selector);
+        vm.expectRevert(ClearlineHubBase.NotCondition.selector);
         hub.release(id, 100e6);
     }
 
     function test_nothingIsReleasedBeforeTheEscrowIsFinal() public {
         (bytes32 id,) = _standing(500e6, PAYOUT_DATA);
         vm.chainId(LASNA);
-        vm.expectRevert(ClearlineHub.NotReleasable.selector);
+        vm.expectRevert(ClearlineHubBase.NotReleasable.selector);
         cond.fire(id, 100e6);
         _armed(id);
         cond.fire(id, 100e6); // now it can
@@ -185,9 +186,9 @@ contract ClearlineStandingTest is ReactiveSim {
         (bytes32 id,) = _standing(500e6, PAYOUT_DATA);
         _armed(id);
         vm.chainId(LASNA);
-        vm.expectRevert(ClearlineHub.NotReleasable.selector);
+        vm.expectRevert(ClearlineHubBase.NotReleasable.selector);
         cond.fire(id, 500e6 + 1);
-        vm.expectRevert(ClearlineHub.NotReleasable.selector);
+        vm.expectRevert(ClearlineHubBase.NotReleasable.selector);
         cond.fire(id, 0);
     }
 
@@ -222,7 +223,7 @@ contract ClearlineStandingTest is ReactiveSim {
         _pump();
         assertEq(usdcBase.balanceOf(address(rcpt)), 100e6 - (100e6 * 5) / 10_000, "paid all the same");
         assertEq(uint8(_payout(BASE, orderId)), uint8(ClearlineSpoke.PayoutStatus.Paid));
-        assertEq(uint8(_stage(orderId)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(orderId)), uint8(ClearlineHubBase.Stage.Settled));
         _settled();
     }
 
@@ -293,7 +294,7 @@ contract ClearlineStandingTest is ReactiveSim {
         _pump();
         _ticks(8, hub.RELEASE_WINDOW() / 4); // the window passes; Base expires the part
         _ticks(3, 30);
-        assertEq(uint8(_stage(orderId)), uint8(ClearlineHub.Stage.Refunded));
+        assertEq(uint8(_stage(orderId)), uint8(ClearlineHubBase.Stage.Refunded));
         assertEq(_remaining(id), 500e6, "back in full: nothing left Unichain");
         assertEq(_held(id), 500e6);
         assertEq(cond.closedCount(), 1);
@@ -318,7 +319,7 @@ contract ClearlineStandingTest is ReactiveSim {
         assertEq(_held(id), 0);
         assertTrue(cond.disarmed());
         vm.chainId(LASNA);
-        vm.expectRevert(ClearlineHub.NotReleasable.selector);
+        vm.expectRevert(ClearlineHubBase.NotReleasable.selector);
         cond.fire(id, 1);
         _settled();
     }

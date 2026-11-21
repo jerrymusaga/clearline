@@ -241,7 +241,7 @@ export type Entry = { chain: Chain; label: string; tx: Hex; block: number; ts: n
 
 /** Logical order of steps, to break ties between entries in the same second. */
 const HUB_RANK: Record<string, number> = {
-  Delayed: 1, Delivering: 2, Queued: 4, Expiring: 5, Settling: 8, Refunding: 8, Settled: 10, Refunded: 10, Stuck: 11, WrittenOff: 12,
+  Delayed: 1, Confirming: 1.4, Delivering: 2, Queued: 4, Expiring: 5, Settling: 8, Refunding: 8, Settled: 10, Refunded: 10, Stuck: 11, WrittenOff: 12,
 };
 
 const blockTs = new Map<string, number>();
@@ -276,10 +276,11 @@ export async function waitHubStage(ctx: Ctx, orderId: Hex, stage: number, timeou
 export async function orderTimeline(ctx: Ctx, orderId: Hex, o: LegClients, d: LegClients, op: Opened): Promise<Entry[]> {
   const q = (c: LegClients, name: string, from: bigint) =>
     logsSince(c.client, { address: c.leg.spoke, event: ev(spokeAbi, name), args: { orderId } as any }, from);
-  const [opened, settled, refunded, queued, delivered, expired, stages] = await Promise.all([
+  const [opened, settled, refunded, queued, delivered, expired, stages, confirmed] = await Promise.all([
     q(o, "OrderOpened", op.originFrom), q(o, "Settled", op.originFrom), q(o, "Refunded", op.originFrom),
     q(d, "Queued", op.destFrom), q(d, "Delivered", op.destFrom), q(d, "Expired", op.destFrom),
     logsSince(ctx.lasna, { address: ctx.net.hub, event: ev(hubAbi, "StageChanged"), args: { orderId } }, op.lasnaFrom),
+    logsSince(o.client, { address: o.leg.spoke, event: ev(spokeAbi, "Confirmed"), args: { key: orderId } as any }, op.originFrom),
   ]);
   const o_ = o.leg.key, d_ = d.leg.key;
   const bySolver = delivered.length > 0 && BigInt((delivered[0] as any).args.filler) !== 0n;
@@ -291,7 +292,9 @@ export async function orderTimeline(ctx: Ctx, orderId: Hex, o: LegClients, d: Le
     const retry = Number(l.args.attempt) > 1;
     const label =
       st === "Delayed" ? "hub reacts: over the instant budget, holds for the finality delay"
+      : st === "Confirming" ? "hub: finality delay over, asks the origin to confirm the escrow"
       : st === "Delivering" && retry ? "hub: re-sends the payout request (retry)"
+      : st === "Delivering" && prev === "Confirming" ? "hub reacts: escrow confirmed, requests the payout"
       : st === "Delivering" && prev === "Delayed" ? "hub: finality delay over, requests the payout"
       : st === "Delivering" ? "hub reacts: requests the payout on the destination"
       : st === "Queued" ? "hub: notes the payout is queued"
@@ -310,6 +313,7 @@ export async function orderTimeline(ctx: Ctx, orderId: Hex, o: LegClients, d: Le
     ...(await entriesFrom(ctx.lasna, "lasna", stages,
       (l) => stageLabel.get(`${l.transactionHash}:${l.logIndex}`)!,
       (l) => HUB_RANK[STAGES[Number(l.args.stage)]] ?? 6)),
+    ...(await entriesFrom(o.client, o_, confirmed.slice(0, 1), () => "Confirmed: the origin still holds the escrow", () => 1.6)),
     ...(await entriesFrom(d.client, d_, queued.slice(0, 1), () => "Queued: destination short of liquidity", () => 3)),
     ...(await entriesFrom(d.client, d_, delivered.slice(0, 1), () => bySolver ? "Delivered: a solver paid the recipient from its own funds" : "Delivered: recipient paid on destination", () => 7)),
     ...(await entriesFrom(d.client, d_, expired.slice(0, 1), () => "Expired: destination will never pay", () => 7)),

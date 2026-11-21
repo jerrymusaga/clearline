@@ -4,6 +4,7 @@ pragma solidity ^0.8.29;
 import {console} from "forge-std/Test.sol";
 
 import {ClearlineHub} from "../src/ClearlineHub.sol";
+import {ClearlineHubBase} from "../src/ClearlineHubBase.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
 import {IMorphoBlue, MarketParams} from "../src/rescue/IMorphoBlue.sol";
 import {RescueGuard} from "../src/rescue/RescueGuard.sol";
@@ -536,7 +537,7 @@ contract RescueTest is ReactiveSim {
         bytes32 id = _protect(borrower, 500e6);
         vm.chainId(LASNA);
         vm.prank(borrower);
-        vm.expectRevert(ClearlineHub.NotCondition.selector);
+        vm.expectRevert(ClearlineHubBase.NotCondition.selector);
         hub.release(id, 100e6);
 
         vm.chainId(BASE);

@@ -50,12 +50,13 @@ export async function deposit(wallet: WalletClient, chain: LegKey, amount: bigin
   }
 }
 
-/** Ask for `shares` to be redeemed and paid on `chain`. Resolves with the request's id once it is in a block. */
-export async function requestWithdrawal(wallet: WalletClient, chain: LegKey, shares: bigint) {
+/** Ask for `shares` to be redeemed and paid on `chain`, at a fee of at most `maxFeeBps` (above it, the
+ *  hub cancels the request and returns the shares). Resolves with the request's id once it is in a block. */
+export async function requestWithdrawal(wallet: WalletClient, chain: LegKey, shares: bigint, maxFeeBps: number) {
   const leg = LEGS[chain];
   const client = clients[chain];
   try {
-    const request = { address: leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [shares], account: wallet.account!, chain: leg.chain } as const;
+    const request = { address: leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [shares, maxFeeBps], account: wallet.account!, chain: leg.chain } as const;
     await client.simulateContract(request);
     const hash = await wallet.writeContract(request);
     const receipt = await client.waitForTransactionReceipt({ hash, pollingInterval: 300 });
@@ -66,13 +67,28 @@ export async function requestWithdrawal(wallet: WalletClient, chain: LegKey, sha
   }
 }
 
-export async function depositCredited(chain: LegKey, depositId: bigint): Promise<boolean> {
-  return lasnaClient.readContract({ address: HUB, abi: hubAbi, functionName: "depositCredited", args: [BigInt(LEGS[chain].chain.id), depositId] });
+/** unseen: the hub has not seen the deposit yet. pending: seen; shares follow once its chain confirms it
+ *  (about `finalityDelay` plus a few seconds). credited: shares minted. */
+export type DepositState = "unseen" | "pending" | "credited";
+
+export async function depositState(chain: LegKey, depositId: bigint): Promise<DepositState> {
+  const chainId = BigInt(LEGS[chain].chain.id);
+  const read = <T,>(functionName: string, args: readonly unknown[]) =>
+    lasnaClient.readContract({ address: HUB, abi: hubAbi, functionName, args } as never) as Promise<T>;
+  const [seen, key] = await Promise.all([read<boolean>("depositCredited", [chainId, depositId]), read<Hex>("depositKey", [chainId, depositId])]);
+  if (!seen) return "unseen";
+  const pending = await read<readonly [bigint, Address, bigint, bigint, bigint, bigint, number, boolean]>("pendingDeposits", [key]);
+  return pending[7] ? "pending" : "credited";
 }
 
-export type WithdrawalOutcome = { state: "paid"; tx: Hex; amount: bigint } | { state: "queued"; tx: Hex } | { state: "rejected"; reason: string };
+export type WithdrawalOutcome =
+  | { state: "paid"; tx: Hex; amount: bigint }
+  | { state: "queued"; tx: Hex }
+  | { state: "waiting" }
+  | { state: "cancelled" }
+  | { state: "rejected"; reason: string };
 
-/** Follow a withdrawal request until it is paid, queued or rejected. Gives up after `timeoutMs`. */
+/** Follow a withdrawal request until it is paid, queued, waiting, cancelled or rejected. Gives up after `timeoutMs`. */
 export async function followWithdrawal(chain: LegKey, lp: Address, requestId: bigint, fromBlock: bigint, timeoutMs = 120_000): Promise<WithdrawalOutcome | undefined> {
   const client = clients[chain];
   const lasnaFrom = (await lasnaClient.getBlockNumber()) - 120n;
@@ -92,19 +108,15 @@ export async function followWithdrawal(chain: LegKey, lp: Address, requestId: bi
         }
         cursor = toBlock === head ? (head > cursor + 3n ? head - 3n : cursor) : toBlock + 1n;
       }
-      const rejected = await lasnaClient.getContractEvents({
-        address: HUB,
-        abi: hubAbi,
-        eventName: "WithdrawalRejected",
-        args: { lp, chainId: BigInt(LEGS[chain].chain.id), requestId },
-        fromBlock: lasnaFrom > 0n ? lasnaFrom : 0n,
-      });
-      if (rejected.length > 0) {
-        const reason = rejected[0].args.reason === 2
-          ? "You asked for more shares than you hold."
-          : `${LEGS[chain].name} does not have that much liquidity free right now. Try a smaller amount or the other chain.`;
-        return { state: "rejected", reason };
-      }
+      const filter = { address: HUB, abi: hubAbi, args: { lp, chainId: BigInt(LEGS[chain].chain.id), requestId }, fromBlock: lasnaFrom > 0n ? lasnaFrom : 0n } as const;
+      const [rejected, cancelled, waiting] = await Promise.all([
+        lasnaClient.getContractEvents({ ...filter, eventName: "WithdrawalRejected" }),
+        lasnaClient.getContractEvents({ ...filter, eventName: "WithdrawalCancelled" }),
+        lasnaClient.getContractEvents({ ...filter, eventName: "WithdrawalWaiting" }),
+      ]);
+      if (rejected.length) return { state: "rejected", reason: "You asked for more shares than you hold, or for less than one unit." };
+      if (cancelled.length) return { state: "cancelled" };
+      if (waiting.length) return { state: "waiting" };
     } catch {
       // Retry on the next turn.
     }

@@ -6,7 +6,8 @@
  *   delayed    over budget: waits finalityDelay, then paid
  *   expired    destination short of liquidity, deadline passes: expired there, refunded in full
  *   drained    destination short of liquidity, an LP deposit arrives: paid in that same transaction
- *   lp         LP deposits, shares minted on the hub, withdrawal approved and paid
+ *   lp         LP deposits, the deposit is confirmed, shares minted on the hub, withdrawal approved and paid
+ *   lpwait     a withdrawal on a short chain waits in line; a transfer's escrow settles there and pays it
  *
  *   npm run paths -- --network testnet
  *   npm run paths -- --network testnet --only instant,lp
@@ -18,7 +19,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createWalletClient, http, maxUint256, parseEventLogs, parseUnits, type Address, type Hex } from "viem";
+import { createWalletClient, http, maxUint256, parseEventLogs, parseUnits, toHex, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { erc20Abi, hubAbi, payableAbi, spokeAbi } from "./abi.js";
 import { solve } from "./solver.js";
@@ -42,12 +43,14 @@ export type PathResult = {
   amount?: number;
   entries: Entry[];
   skipped?: string;
+  /** One measured interval inside the flow, block timestamps apart. */
+  measured?: { label: string; seconds: number };
 };
 
 const net = loadNetwork();
 const ctx: Ctx = makeCtx(net);
 const amount = parseUnits(arg("amount", "0.5"), 6);
-const only = arg("only", "instant,delayed,solver,missed,expired,drained,lp").split(",");
+const only = arg("only", "instant,delayed,solver,missed,expired,drained,lpwait,lp").split(",");
 const owner = privateKeyToAccount(net.keys[0]);
 const lasnaWallet = createWalletClient({
   account: owner,
@@ -122,7 +125,7 @@ async function delayed(): Promise<PathResult> {
     await waitHubStage(ctx, op.orderId, SETTLED);
     return {
       id: "delayed", title: "Over the instant budget: waits for finality (Unichain Sepolia → Base Sepolia)",
-      proves: `An order larger than the destination's instant budget is held for the ${finality}s finality delay before payout, bounding what an origin reorg could cost the pool.`,
+      proves: `An order larger than the destination's instant budget is held for the ${finality}s finality delay, then the hub asks the origin to confirm the escrow is still there, and only then pays. A deposit a reorg removed is never paid for.`,
       orderId: op.orderId, amount: Number(amount) / 1e6, entries: await orderTimeline(ctx, op.orderId, o, d, op),
     };
   });
@@ -190,7 +193,7 @@ async function putHubInDebt(lp: LegClients): Promise<bigint> {
   const h = await lasnaWallet.writeContract({ address: net.hub, abi: hubAbi, functionName: "withdrawReact", args: [balance], ...LASNA_TIP });
   await ctx.lasna.waitForTransactionReceipt({ hash: h });
   // Any event will do. A withdrawal request for more shares than exist is rejected by the hub and moves nothing.
-  const h2 = await lp.wallet.writeContract({ chain: null, account: lp.account, address: lp.leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [maxUint256] });
+  const h2 = await lp.wallet.writeContract({ chain: null, account: lp.account, address: lp.leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [maxUint256, 10_000] });
   await lp.client.waitForTransactionReceipt({ hash: h2 });
   for (const started = Date.now(); Date.now() - started < 60_000; ) {
     if ((await debt()) > 0n) return balance;
@@ -276,15 +279,18 @@ async function makeDestinationShort(d: LegClients): Promise<string | undefined> 
   if (shares > mine) shares = mine;
   if (shares === 0n) return "the LP key holds no shares to withdraw";
   const lasnaFrom = await ctx.lasna.getBlockNumber();
-  const h = await lp.wallet.writeContract({ chain: null, account: lp.account, address: d.leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [shares] });
+  const h = await lp.wallet.writeContract({ chain: null, account: lp.account, address: d.leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [shares, 10_000] });
   const r = await lp.client.waitForTransactionReceipt({ hash: h });
   const requestId = parseEventLogs({ abi: spokeAbi, logs: r.logs, eventName: "WithdrawalRequested" })[0].args.requestId;
   const started = Date.now();
-  const rejectedLogs = watchLogs(ctx.lasna, { address: net.hub, event: ev(hubAbi, "WithdrawalRejected"), args: { lp: lp.account.address, requestId } }, lasnaFrom);
+  const hubLogs = (name: string) => watchLogs(ctx.lasna, { address: net.hub, event: ev(hubAbi, name), args: { lp: lp.account.address, requestId } }, lasnaFrom);
+  const rejectedLogs = hubLogs("WithdrawalRejected");
+  const waitingLogs = hubLogs("WithdrawalWaiting");
   const paidLogs = watchLogs(lp.client, { address: d.leg.spoke, event: ev(spokeAbi, "LpPaid"), args: { lp: lp.account.address, requestId } }, r.blockNumber);
   while (Date.now() - started < 120_000) {
-    const [rejected, paid] = await Promise.all([rejectedLogs(), paidLogs()]);
-    if (rejected.length) return "the hub rejected the LP withdrawal (liquidity committed to orders in flight; pause the bot)";
+    const [rejected, waiting, paid] = await Promise.all([rejectedLogs(), waitingLogs(), paidLogs()]);
+    if (rejected.length) return "the hub rejected the LP withdrawal";
+    if (waiting.length) return "the LP withdrawal is waiting for liquidity (committed to orders in flight; pause the bot)";
     if (paid.length) {
       withdrawn = (paid[0] as any).args.amount as bigint;
       log(`destination made short: LP withdrew ${Number(withdrawn) / 1e6} USDC from ${d.leg.key}`);
@@ -362,40 +368,110 @@ async function drained(): Promise<PathResult> {
 async function lpFlow(): Promise<PathResult> {
   const c = legClients(net.base, net.keys[1]);
   const amt = parseUnits(arg("lp-amount", "1"), 6);
+  const chainId = BigInt(c.leg.chain.id);
+  const finality = Number(await ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "finalityDelay" }));
   await ensureFunds(ctx, c, amt);
   const lasnaFrom = await ctx.lasna.getBlockNumber();
   const h1 = await c.wallet.writeContract({ chain: null, account: c.account, address: c.leg.spoke, abi: spokeAbi, functionName: "depositLiquidity", args: [amt] });
   const r1 = await c.client.waitForTransactionReceipt({ hash: h1 });
-  const minted = (await waitHubLog("SharesMinted", { lp: c.account.address }, lasnaFrom, 120)) as any;
+  const depositId = parseEventLogs({ abi: spokeAbi, logs: r1.logs, eventName: "LiquidityDeposited" })[0].args.depositId;
+  const seen = (await waitHubLog("DepositSeen", { lp: c.account.address, depositId }, lasnaFrom, 120)) as any;
+  log(`lp: deposit seen, confirmed after the ~${finality}s finality delay`);
+  const minted = (await waitHubLog("SharesMinted", { lp: c.account.address, chainId }, lasnaFrom, finality + 240)) as any;
+  const confirmed = await waitLog(c, "Confirmed", { key: toHex(depositId, { size: 32 }) }, r1.blockNumber, 120);
   const shares = minted.args.shares as bigint;
 
-  const h2 = await c.wallet.writeContract({ chain: null, account: c.account, address: c.leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [shares] });
+  // The fee shown now is the most this withdrawal may pay; above it, the hub returns the shares.
+  const feeBps = await ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "withdrawalFeeBps", args: [chainId] });
+  const h2 = await c.wallet.writeContract({ chain: null, account: c.account, address: c.leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [shares, feeBps] });
   const r2 = await c.client.waitForTransactionReceipt({ hash: h2 });
   const requestId = parseEventLogs({ abi: spokeAbi, logs: r2.logs, eventName: "WithdrawalRequested" })[0].args.requestId;
   const approved = (await waitHubLog("WithdrawalApproved", { lp: c.account.address, requestId }, lasnaFrom, 120)) as any;
   const paid = await waitLog(c, "LpPaid", { lp: c.account.address, requestId }, r2.blockNumber, 120);
   const closed = (await waitHubLog("WithdrawalClosed", { lp: c.account.address, requestId }, lasnaFrom, 120)) as any;
+  const fee = Number(approved.args.fee as bigint) / 1e6;
 
   const lasnaEntry = (l: any, label: string, rank: number) => entry({ client: ctx.lasna }, "lasna", label, l.transactionHash, l.blockNumber, rank);
   const entries = [
     await entry(c, "base", "LiquidityDeposited: LP deposits on Base Sepolia", h1, r1.blockNumber, 0),
-    await lasnaEntry(minted, `hub: shares minted (${Number(shares) / 1e6})`, 1),
-    await entry(c, "base", "WithdrawalRequested: LP redeems those shares on Base Sepolia", h2, r2.blockNumber, 2),
-    await lasnaEntry(approved, "hub: withdrawal approved against uncommitted liquidity", 3),
-    await entry(c, "base", "LpPaid: LP paid on Base Sepolia", paid.transactionHash!, paid.blockNumber!, 4),
-    await lasnaEntry(closed, "hub: withdrawal closed", 5),
+    await lasnaEntry(seen, "hub: deposit seen, usable on Base at once, shares once it is confirmed", 1),
+    await entry(c, "base", "Confirmed: after the finality delay, Base still holds the deposit", confirmed.transactionHash!, confirmed.blockNumber!, 2),
+    await lasnaEntry(minted, `hub: shares minted (${Number(shares) / 1e6})`, 3),
+    await entry(c, "base", "WithdrawalRequested: LP redeems those shares on Base Sepolia", h2, r2.blockNumber, 4),
+    await lasnaEntry(approved, `hub: withdrawal approved against uncommitted liquidity, fee ${fee} USDC kept by the pool`, 5),
+    await entry(c, "base", "LpPaid: LP paid on Base Sepolia", paid.transactionHash!, paid.blockNumber!, 6),
+    await lasnaEntry(closed, "hub: withdrawal closed", 7),
   ].sort((a, b) => a.ts - b.ts || a.rank - b.rank);
   return {
-    id: "lp", title: "Liquidity provider: deposit, shares on the hub, withdrawal",
-    proves: "LP shares live on the hub, the only contract that sees the pool on both chains; withdrawals are approved only against liquidity not promised to orders.",
+    id: "lp", title: "Liquidity provider: deposit confirmed, shares on the hub, withdrawal",
+    proves: "LP shares live on the hub, the only contract that sees the pool on both chains. A deposit becomes shares only once its chain confirms it after the finality delay, and a withdrawal pays the fee a transfer into that chain pays, which stays in the pool.",
     amount: Number(amt) / 1e6, entries,
+  };
+}
+
+/**
+ * A withdrawal on a chain without free liquidity waits in line on the hub. A transfer from that chain
+ * is paid on the other, its escrow settles into this chain's pool, and the hub approves the waiting
+ * withdrawal in the reaction to that settlement.
+ */
+async function lpWaitingFlow(): Promise<PathResult> {
+  const [uni, base] = [ctx.uni, ctx.base];
+  const meta = {
+    id: "lpwait", title: "LP withdrawal waits for liquidity, paid the moment a transfer settles (Unichain Sepolia)",
+    proves: "A withdrawal that the chain cannot cover is not refused: it waits in line on the hub, its shares still earning. When a transfer from Unichain settles its escrow into Unichain's pool, the hub approves the withdrawal in its reaction to that settlement, and the LP is paid one hop later.",
+  };
+  const why = withdrawn === 0n ? await makeDestinationShort(uni) : undefined;
+  if (why) return { ...meta, entries: [], skipped: why };
+  const lp = legClients(uni.leg, net.keys[1]);
+  const chainId = BigInt(uni.leg.chain.id);
+  const want = (await liquidity(uni)) + parseUnits("0.3", 6); // more than Unichain holds now
+  const [assets, total, mine] = await Promise.all([
+    ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "totalAssets" }),
+    ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "totalShares" }),
+    ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "sharesOf", args: [lp.account.address] }),
+  ]);
+  const shares = (want * total) / assets + 1n;
+  if (shares > mine) return { ...meta, entries: [], skipped: "the LP key holds too few shares" };
+  const lasnaFrom = await ctx.lasna.getBlockNumber();
+  // 1%, the most any fee can be: this flow shows the wait, not the fee limit
+  const h1 = await lp.wallet.writeContract({ chain: null, account: lp.account, address: uni.leg.spoke, abi: spokeAbi, functionName: "requestWithdrawal", args: [shares, 100] });
+  const r1 = await lp.client.waitForTransactionReceipt({ hash: h1 });
+  const requestId = parseEventLogs({ abi: spokeAbi, logs: r1.logs, eventName: "WithdrawalRequested" })[0].args.requestId;
+  const waiting = (await waitHubLog("WithdrawalWaiting", { lp: lp.account.address, chainId, requestId }, lasnaFrom, 120)) as any;
+  log("lpwait: the withdrawal waits in line; a transfer from Unichain brings liquidity");
+
+  const transfer = want + parseUnits("0.5", 6);
+  await ensureFunds(ctx, uni, transfer);
+  const op = await openOrder(ctx, uni, base, transfer, 900);
+  const out = await waitOutcome(base, op.orderId, op.destFrom, op.submitMs, 180);
+  if (out.outcome !== "delivered") throw new Error(`lpwait transfer ${out.outcome}`);
+  const settled = await waitLog(uni, "Settled", { orderId: op.orderId }, op.originFrom, 180);
+  const approved = (await waitHubLog("WithdrawalApproved", { lp: lp.account.address, requestId }, lasnaFrom, 180)) as any;
+  const paid = await waitLog(lp, "LpPaid", { lp: lp.account.address, requestId }, r1.blockNumber, 180);
+  const delivered = (await orderTimeline(ctx, op.orderId, uni, base, op)).find((e) => e.label.startsWith("Delivered"));
+
+  const lasnaEntry = (l: any, label: string, rank: number) => entry({ client: ctx.lasna }, "lasna", label, l.transactionHash, l.blockNumber, rank);
+  const settledEntry = await entry(uni, "uni", "Settled: a transfer's escrow joins Unichain's pool", settled.transactionHash!, settled.blockNumber!, 5);
+  const paidEntry = await entry(lp, "uni", "LpPaid: the waiting LP is paid on Unichain Sepolia", paid.transactionHash!, paid.blockNumber!, 7);
+  const entries = [
+    await entry(lp, "uni", "WithdrawalRequested: LP asks to withdraw on Unichain, which is short", h1, r1.blockNumber, 0),
+    await lasnaEntry(waiting, "hub: not enough free liquidity on Unichain; the withdrawal waits in line", 1),
+    await entry(uni, "uni", "OrderOpened: a user sends from Unichain to Base", op.openTx, op.openBlock, 2),
+    ...(delivered ? [delivered] : []),
+    settledEntry,
+    await lasnaEntry(approved, "hub reacts to the settlement: approves the waiting withdrawal", 6),
+    paidEntry,
+  ].sort((a, b) => a.ts - b.ts || a.rank - b.rank);
+  return {
+    ...meta, amount: Number(want) / 1e6, entries,
+    measured: { label: "from the settlement that freed liquidity to the LP's payout", seconds: paidEntry.ts - settledEntry.ts },
   };
 }
 
 // ------------------------------------------------------------------------------ main
 
 const FLOWS: Record<string, () => Promise<PathResult>> = {
-  instant, delayed, solver: solverFlow, missed: missedFlow, expired, drained, lp: lpFlow,
+  instant, delayed, solver: solverFlow, missed: missedFlow, expired, drained, lpwait: lpWaitingFlow, lp: lpFlow,
 };
 
 async function main() {

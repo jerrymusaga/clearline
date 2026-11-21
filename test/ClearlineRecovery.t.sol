@@ -3,6 +3,7 @@ pragma solidity ^0.8.29;
 
 import {ReactiveSim} from "./utils/ReactiveSim.sol";
 import {ClearlineHub} from "../src/ClearlineHub.sol";
+import {ClearlineHubBase} from "../src/ClearlineHubBase.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
 import {OrderLib} from "../src/libraries/OrderLib.sol";
 
@@ -36,7 +37,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _putHubInDebt();
         (bytes32 id, OrderLib.Order memory order) = _openOrder(BASE, alice, bob, 100e6, 600);
         _ticks(3, 10);
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.None), "the hub never saw it");
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.None), "the hub never saw it");
         assertEq(usdcUni.balanceOf(bob), 0);
         assertGt(logsLost, 0);
 
@@ -45,14 +46,16 @@ contract ClearlineRecoveryTest is ReactiveSim {
         hub.coverDebt();
         _ticks(3, 10);
         assertEq(
-            uint8(_stage(id)), uint8(ClearlineHub.Stage.None), "paying the debt does not bring the event back"
+            uint8(_stage(id)),
+            uint8(ClearlineHubBase.Stage.None),
+            "paying the debt does not bring the event back"
         );
 
         vm.prank(carol); // and so is announcing the order again
         _announce(order);
         _pump();
         assertEq(usdcUni.balanceOf(bob), order.amountOut);
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         _assertSpokeSolvent(BASE);
         _assertSpokeSolvent(UNI);
         _assertHubMatchesSpokes();
@@ -69,7 +72,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _announce(order);
         _pump();
         _ticks(6, 10);
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Refunded));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Refunded));
         assertEq(usdcBase.balanceOf(alice), 100e6, "refunded in full");
         assertEq(usdcUni.balanceOf(bob), 0, "never paid after its deadline");
         _assertSpokeSolvent(BASE);
@@ -90,7 +93,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _pump();
         assertEq(usdcBase.balanceOf(solver), 100e6, "the escrow, fee included");
         assertEq(usdcUni.balanceOf(bob), order.amountOut, "not paid a second time by the pool");
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(spokeUni.liquidity(), 1000e6, "the pool's money did not move");
         _assertHubMatchesSpokes();
     }
@@ -99,18 +102,18 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _seed(10_000e6, 10_000e6);
         (bytes32 id, OrderLib.Order memory order) = _openOrder(BASE, alice, bob, 1500e6, 600);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Delayed), "over the instant budget");
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Delayed), "over the instant budget");
         uint256 committed = hub.committed(UNI);
         uint256 live = hub.liveCount();
 
         _announce(order);
         _relayLogs(); // the hub is handed OrderOpened a second time
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Delayed));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Delayed));
         assertEq(hub.committed(UNI), committed, "not committed twice");
         assertEq(hub.liveCount(), live);
 
         _ticks(8, 10);
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(usdcUni.balanceOf(bob), order.amountOut, "paid once");
         _assertHubMatchesSpokes();
     }
@@ -163,7 +166,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _coverHubDebt();
         _announce(order);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         vm.chainId(BASE);
         vm.warp(vm.getBlockTimestamp() + cooldown);
         vm.expectRevert(
@@ -186,7 +189,9 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _announce(order);
         _pump();
         assertEq(
-            uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled), "an order already in escrow still completes"
+            uint8(_stage(id)),
+            uint8(ClearlineHubBase.Stage.Settled),
+            "an order already in escrow still completes"
         );
     }
 
@@ -248,7 +253,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
         _seed(1000e6, 0);
         (bytes32 id, OrderLib.Order memory order) = _openOrder(BASE, alice, bob, 100e6, 600);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Queued), "Unichain holds nothing");
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Queued), "Unichain holds nothing");
 
         _putHubInDebt();
         _deposit(UNI, lp2, 500e6); // this transaction also pays the queued order
@@ -258,7 +263,7 @@ contract ClearlineRecoveryTest is ReactiveSim {
 
         _coverHubDebt();
         _ticks(8, 20); // the hub asks again, the spoke repeats Delivered, the order settles
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(hub.inventory(UNI), 0);
         assertEq(hub.inventoryShortfall(UNI), order.amountOut, "paid from liquidity the hub has not heard of");
         assertEq(
@@ -306,9 +311,11 @@ contract ClearlineRecoveryTest is ReactiveSim {
 
         uint256 owedToBob;
         for (uint256 i; i < 5; ++i) {
-            ClearlineHub.Stage s = _stage(ids[i]);
-            assertTrue(s == ClearlineHub.Stage.Settled || s == ClearlineHub.Stage.Refunded, "resolved");
-            if (s == ClearlineHub.Stage.Settled) owedToBob += orders[i].amountOut;
+            ClearlineHubBase.Stage s = _stage(ids[i]);
+            assertTrue(
+                s == ClearlineHubBase.Stage.Settled || s == ClearlineHubBase.Stage.Refunded, "resolved"
+            );
+            if (s == ClearlineHubBase.Stage.Settled) owedToBob += orders[i].amountOut;
         }
         assertEq(usdcBase.balanceOf(bob) + usdcUni.balanceOf(bob), owedToBob, "each paid exactly once");
         assertEq(hub.liveCount(), 0);
@@ -355,9 +362,11 @@ contract ClearlineRecoveryTest is ReactiveSim {
 
         uint256 owedToBob;
         for (uint256 i; i < 5; ++i) {
-            ClearlineHub.Stage s = _stage(ids[i]);
-            assertTrue(s == ClearlineHub.Stage.Settled || s == ClearlineHub.Stage.Refunded, "resolved");
-            if (s == ClearlineHub.Stage.Settled) owedToBob += orders[i].amountOut;
+            ClearlineHubBase.Stage s = _stage(ids[i]);
+            assertTrue(
+                s == ClearlineHubBase.Stage.Settled || s == ClearlineHubBase.Stage.Refunded, "resolved"
+            );
+            if (s == ClearlineHubBase.Stage.Settled) owedToBob += orders[i].amountOut;
         }
         assertEq(usdcBase.balanceOf(bob) + usdcUni.balanceOf(bob), owedToBob, "each paid exactly once");
         assertGt(hub.sharesOf(lp2), 0, "the missed deposit got its shares");

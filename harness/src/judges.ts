@@ -278,7 +278,7 @@ ${rescueSection()}
 
 ## 4. Every flow, on-chain
 
-${others.length ? others.map((x) => (x.skipped ? skippedFlow(x) : `### ${x.title}\n\n${x.proves}${x.id === "missed" ? missedTiming(x) : ""}\n\n${timelineTable(x.entries)}`)).join("\n\n") : PENDING("npm run paths -- --network testnet")}
+${others.length ? others.map((x) => (x.skipped ? skippedFlow(x) : `### ${x.title}\n\n${x.proves}${x.id === "missed" ? missedTiming(x) : ""}${x.measured ? ` **${x.measured.seconds} s** ${x.measured.label}, by block timestamps.` : ""}\n\n${timelineTable(x.entries)}`)).join("\n\n") : PENDING("npm run paths -- --network testnet")}
 
 ## 5. Latency
 
@@ -364,9 +364,14 @@ function trackSection(): string {
   const queue = drained
     ? ` On testnet a queued payout was paid in ${txLink(drained.chain, drained.tx)}, the transaction that deposited the missing liquidity.`
     : "";
-  const lp = requested && lpPaid
-    ? ` LP withdrawals take the same path: one requested on ${CHAIN_NAME[requested.chain]} (${txLink(requested.chain, requested.tx)}) was approved by the hub and paid ${lpPaid.ts - requested.ts} s later (${txLink(lpPaid.chain, lpPaid.tx)}).`
-    : " LP withdrawals take the same path.";
+  const waited = paths.find((x) => x.id === "lpwait" && x.entries.length && x.measured);
+  const waitSettled = step("lpwait", "Settled");
+  const waitPaid = step("lpwait", "LpPaid");
+  const lp = waited && waitSettled && waitPaid
+    ? ` LP withdrawals wait in a line of their own: one that ${CHAIN_NAME[waitPaid.chain]} could not cover waited on the hub, and was paid ${waited.measured!.seconds} s after a transfer's escrow settled there and freed the liquidity (${txLink(waitSettled.chain, waitSettled.tx)}, then ${txLink(waitPaid.chain, waitPaid.tx)}).`
+    : requested && lpPaid
+      ? ` LP withdrawals take the same path: one requested on ${CHAIN_NAME[requested.chain]} (${txLink(requested.chain, requested.tx)}) was approved by the hub and paid ${lpPaid.ts - requested.ts} s later (${txLink(lpPaid.chain, lpPaid.tx)}).`
+      : " LP withdrawals wait in a line of their own and are paid when liquidity frees up.";
   const priced = fees.length
     ? ` On testnet it requoted ${fees.length} times as liquidity left and returned, between ${Math.min(...fees)} and ${Math.max(...fees)} bps ([JUDGES.md, section 6](${repoUrl}/blob/main/JUDGES.md#6-fees-that-followed-inventory)).`
     : "";
@@ -441,7 +446,8 @@ function submissionMd(settings: Awaited<ReturnType<typeof hubSettings>>): string
   const missedNote = missed ? ` On testnet: an order the hub missed, announced in ${txLink(missed.chain, missed.tx)} and then paid.` : "";
   const FLOW_NAMES: Record<string, string> = {
     delayed: "held for finality", solver: "filled by an ERC-7683 solver", missed: "missed by a hub in debt and announced again",
-    drained: "queued then paid", expired: "expired then refunded", lp: "an LP deposit and withdrawal",
+    drained: "queued then paid", expired: "expired then refunded", lpwait: "an LP withdrawal that waited for liquidity",
+    lp: "an LP deposit and withdrawal",
   };
   const others = paths.filter((x) => x.id !== "instant" && x.entries.length && FLOW_NAMES[x.id]).map((x) => FLOW_NAMES[x.id]);
   const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];

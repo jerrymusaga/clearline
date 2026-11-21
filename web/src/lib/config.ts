@@ -49,6 +49,8 @@ const env = (name: string): Address => {
 const c = recorded.contracts;
 
 export const HUB: Address = LOCAL ? env("NEXT_PUBLIC_HUB") : (c.hub as Address);
+/** Where the hub's owner functions and reads run from (delegatecall); listed with the contracts. */
+export const HUB_MODULE = (c as { hubModule?: Address }).hubModule;
 /** Reactive's system contract on Lasna: it holds each reactive contract's debt. */
 export const SYSTEM: Address = "0x8888888888888888888888888888888888888888";
 

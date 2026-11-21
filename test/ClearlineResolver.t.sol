@@ -3,6 +3,7 @@ pragma solidity ^0.8.29;
 
 import {ReactiveSim} from "./utils/ReactiveSim.sol";
 import {ClearlineHub} from "../src/ClearlineHub.sol";
+import {ClearlineHubBase} from "../src/ClearlineHubBase.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
 import {OrderLib} from "../src/libraries/OrderLib.sol";
 import {MockUSDC} from "./mocks/MockUSDC.sol";
@@ -197,7 +198,7 @@ contract ClearlineResolverTest is ReactiveSim {
         assertLe(vm.getBlockTimestamp() - filledAt, delay, "within the estimated delay");
 
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         _assertHubMatchesSpokes();
     }
 

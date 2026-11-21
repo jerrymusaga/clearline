@@ -90,7 +90,7 @@ export async function readPlan(borrower: Address) {
     lasnaClient.readContract({ address: rescue.guard, abi: guardAbi, functionName: "plans", args: [borrower] }),
     lasnaClient.readContract({ address: rescue.guard, abi: guardAbi, functionName: "rescues", args: [borrower] }),
   ]);
-  const [standingId, remaining, triggerBps, targetBps, feeBps, active] = plan;
+  const [standingId, remaining, triggerBps, targetBps, feeBps, active, listed] = plan;
   const standing = active
     ? await lasnaClient.readContract({ address: HUB, abi: hubStandingAbi, functionName: "standing", args: [standingId] })
     : null;
@@ -103,6 +103,10 @@ export async function readPlan(borrower: Address) {
     active,
     inFlight: inFlight[0] !== `0x${"0".repeat(64)}`,
     armedAt: standing ? Number(standing[4]) : 0,
+    /** Clearline has confirmed the reserve on Unichain; releases are accepted from now on. */
+    confirmed: standing ? standing[6] : false,
+    /** The plan holds one of the guard's places (it needs a loan, and a free place). */
+    listed,
   };
 }
 

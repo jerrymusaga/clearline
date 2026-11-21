@@ -7,6 +7,9 @@ import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
 import {ISystemContract} from "@reactive/src/interfaces/ISystemContract.sol";
 
 import {ClearlineHub} from "../../src/ClearlineHub.sol";
+import {ClearlineHubBase} from "../../src/ClearlineHubBase.sol";
+import {ClearlineHubModule} from "../../src/ClearlineHubModule.sol";
+import {IClearlineHub} from "../../src/interfaces/IClearlineHub.sol";
 import {ClearlineSpoke} from "../../src/ClearlineSpoke.sol";
 import {IClearlineSpoke} from "../../src/interfaces/IClearlineSpoke.sol";
 import {OrderLib} from "../../src/libraries/OrderLib.sol";
@@ -38,7 +41,7 @@ abstract contract ReactiveSim is Test {
     uint128 internal constant BUDGET_REFILL = 10e6; // per second
 
     MockSystemContract internal sys;
-    ClearlineHub internal hub;
+    IClearlineHub internal hub;
     ClearlineSpoke internal spokeBase;
     ClearlineSpoke internal spokeUni;
     MockUSDC internal usdcBase;
@@ -78,11 +81,16 @@ abstract contract ReactiveSim is Test {
         vm.etch(SYSTEM, address(impl).code);
         sys = MockSystemContract(payable(SYSTEM));
         vm.deal(address(this), 1000 ether);
-        hub = new ClearlineHub{value: 10 ether}(
-            FINALITY_DELAY,
-            RETRY_AFTER,
-            MAX_ATTEMPTS,
-            0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687
+        hub = IClearlineHub(
+            address(
+                new ClearlineHub{value: 10 ether}(
+                    FINALITY_DELAY,
+                    RETRY_AFTER,
+                    MAX_ATTEMPTS,
+                    0x04463f7c1651e6b9774d7f85c85bb94654e3c46ca79b0c16fb16d4183307b687,
+                    address(new ClearlineHubModule())
+                )
+            )
         );
 
         vm.chainId(BASE);
@@ -476,7 +484,7 @@ abstract contract ReactiveSim is Test {
         return amount - (amount * FEE_BPS) / 10_000;
     }
 
-    function _stage(bytes32 orderId) internal view returns (ClearlineHub.Stage) {
+    function _stage(bytes32 orderId) internal view returns (ClearlineHubBase.Stage) {
         return hub.stageOf(orderId);
     }
 

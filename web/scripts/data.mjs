@@ -19,6 +19,8 @@ const deployment = (name) => json(resolve(root, "deployments", `${prefix}${name}
 const optional = (path) => (existsSync(path) ? json(path) : undefined);
 
 const hub = deployment("lasna").hub;
+// The hub's owner functions and reads run from this module (v5 on); older deployments had none.
+const hubModule = deployment("lasna").module;
 const leg = (chainId) => {
   const d = deployment(String(chainId));
   const resolver = optional(resolve(root, "deployments", `${prefix}resolver-${chainId}.json`))?.resolver;
@@ -82,6 +84,7 @@ const flows = (pathsFile?.hub === hub ? pathsFile.paths : [])
       title: p.title,
       orderId: p.orderId,
       amount: p.amount,
+      ...(p.measured ? { measured: p.measured } : {}),
       steps: ordered.map((e) => ({ chain: e.chain, label: e.label, tx: e.tx, t: Math.max(0, e.ts - t0) })),
     };
   });
@@ -150,7 +153,7 @@ const rescue =
 // No generation time: the file must come out identical from the same evidence, so CI can check it is current.
 const out = {
   network,
-  contracts: { hub, base: leg(84532), uni: leg(1301) },
+  contracts: { hub, ...(hubModule ? { hubModule } : {}), base: leg(84532), uni: leg(1301) },
   timed,
   stats,
   flows,

@@ -7,6 +7,7 @@ import {AbstractCallback} from "@reactive/src/base/AbstractCallback.sol";
 
 import {ReactiveSim} from "./utils/ReactiveSim.sol";
 import {ClearlineHub} from "../src/ClearlineHub.sol";
+import {ClearlineHubBase} from "../src/ClearlineHubBase.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
 import {IClearlineSpoke} from "../src/interfaces/IClearlineSpoke.sol";
 import {OrderLib} from "../src/libraries/OrderLib.sol";
@@ -40,7 +41,7 @@ contract ClearlineE2ETest is ReactiveSim {
         _pump();
 
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6), "recipient paid");
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(uint8(_escrowStatus(BASE, id)), uint8(ClearlineSpoke.EscrowStatus.Settled));
         assertEq(uint8(_payout(UNI, id)), uint8(ClearlineSpoke.PayoutStatus.Paid));
         // The user-felt loop is two hops: origin block -> Lasna block -> destination block.
@@ -58,7 +59,7 @@ contract ClearlineE2ETest is ReactiveSim {
         bytes32 id = _open(UNI, alice, bob, 250e6, 300);
         _pump();
         assertEq(usdcBase.balanceOf(bob), _amountOut(250e6));
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         _assertHubMatchesSpokes();
     }
 
@@ -88,7 +89,7 @@ contract ClearlineE2ETest is ReactiveSim {
         _seed(10_000e6, 10_000e6);
         bytes32 id = _open(BASE, alice, bob, 1500e6, 600); // budget cap is 1000
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Delayed));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Delayed));
         assertEq(usdcUni.balanceOf(bob), 0, "not paid before finality delay");
 
         _tick(30);
@@ -96,7 +97,7 @@ contract ClearlineE2ETest is ReactiveSim {
 
         _ticks(4, 10); // past the 60s finality delay
         assertEq(usdcUni.balanceOf(bob), _amountOut(1500e6));
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         _assertHubMatchesSpokes();
     }
 
@@ -104,18 +105,20 @@ contract ClearlineE2ETest is ReactiveSim {
         _seed(10_000e6, 10_000e6);
         bytes32 a = _open(BASE, alice, bob, 900e6, 600);
         _pump();
-        assertEq(uint8(_stage(a)), uint8(ClearlineHub.Stage.Settled), "first fits the budget");
+        assertEq(uint8(_stage(a)), uint8(ClearlineHubBase.Stage.Settled), "first fits the budget");
 
         bytes32 b = _open(BASE, alice, bob, 900e6, 600);
         _pump();
-        assertEq(uint8(_stage(b)), uint8(ClearlineHub.Stage.Delayed), "second exceeds what is left");
+        assertEq(uint8(_stage(b)), uint8(ClearlineHubBase.Stage.Delayed), "second exceeds what is left");
 
         _ticks(8, 10); // finality delay passes; budget refills meanwhile
-        assertEq(uint8(_stage(b)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(b)), uint8(ClearlineHubBase.Stage.Settled));
 
         bytes32 c = _open(BASE, alice, bob, 900e6, 600);
         _pump();
-        assertEq(uint8(_stage(c)), uint8(ClearlineHub.Stage.Settled), "refilled budget allows instant again");
+        assertEq(
+            uint8(_stage(c)), uint8(ClearlineHubBase.Stage.Settled), "refilled budget allows instant again"
+        );
     }
 
     // =====================================================================================
@@ -126,14 +129,14 @@ contract ClearlineE2ETest is ReactiveSim {
         _seed(1000e6, 50e6);
         bytes32 id = _open(BASE, alice, bob, 100e6, 600);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Queued));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Queued));
         assertEq(uint8(_payout(UNI, id)), uint8(ClearlineSpoke.PayoutStatus.Queued));
         assertEq(spokeUni.queuedTotal(), _amountOut(100e6));
 
         _deposit(UNI, lp2, 100e6); // liquidity returns -> paid in the same transaction
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6));
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(spokeUni.queuedTotal(), 0);
         _finalize();
         _assertHubMatchesSpokes();
@@ -143,14 +146,14 @@ contract ClearlineE2ETest is ReactiveSim {
         _seed(1000e6, 0);
         bytes32 waiting = _open(BASE, alice, bob, 100e6, 600);
         _pump();
-        assertEq(uint8(_stage(waiting)), uint8(ClearlineHub.Stage.Queued));
+        assertEq(uint8(_stage(waiting)), uint8(ClearlineHubBase.Stage.Queued));
 
         // Carol goes the other way: her escrow on Unichain becomes liquidity when it settles.
         _open(UNI, carol, carol, 200e6, 600);
         _pump();
         assertEq(usdcBase.balanceOf(carol), _amountOut(200e6));
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6), "queued order paid by the reverse flow");
-        assertEq(uint8(_stage(waiting)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(waiting)), uint8(ClearlineHubBase.Stage.Settled));
         _assertHubMatchesSpokes();
     }
 
@@ -158,12 +161,12 @@ contract ClearlineE2ETest is ReactiveSim {
         _seed(1000e6, 0);
         bytes32 id = _open(BASE, alice, bob, 100e6, 60);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Queued));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Queued));
         assertEq(usdcBase.balanceOf(alice), 0);
 
         _ticks(8, 10);
         assertEq(uint8(_payout(UNI, id)), uint8(ClearlineSpoke.PayoutStatus.Expired));
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Refunded));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Refunded));
         assertEq(usdcBase.balanceOf(alice), 100e6, "full refund, fee included");
         assertEq(usdcUni.balanceOf(bob), 0);
         assertEq(spokeUni.queuedTotal(), 0);
@@ -181,7 +184,7 @@ contract ClearlineE2ETest is ReactiveSim {
         _pump();
         assertEq(usdcUni.balanceOf(bob), 0);
         assertEq(uint8(_payout(UNI, id)), uint8(ClearlineSpoke.PayoutStatus.Expired));
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Refunded));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Refunded));
         assertEq(usdcBase.balanceOf(alice), 100e6);
     }
 
@@ -194,7 +197,7 @@ contract ClearlineE2ETest is ReactiveSim {
         assertEq(uint8(_payout(UNI, id)), uint8(ClearlineSpoke.PayoutStatus.Expired));
         assertEq(usdcUni.balanceOf(bob), 0);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Refunded));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Refunded));
         assertEq(usdcBase.balanceOf(alice), 100e6);
     }
 
@@ -207,12 +210,12 @@ contract ClearlineE2ETest is ReactiveSim {
         dropNextCallbacks = 1;
         bytes32 id = _open(BASE, alice, bob, 100e6, 600);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Delivering));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Delivering));
         assertEq(usdcUni.balanceOf(bob), 0);
 
         _ticks(3, 10); // retryAfter = 20s
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6));
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(callbacksDropped, 1);
     }
 
@@ -224,11 +227,11 @@ contract ClearlineE2ETest is ReactiveSim {
         _relayCallbacks(); // deliver lands on Unichain
         dropNextCallbacks = 1;
         _pump(); // hub sees Delivered, requests settle -> dropped
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settling));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settling));
         assertEq(hub.pendingCredit(), 100e6);
 
         _ticks(3, 10);
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         _assertHubMatchesSpokes();
     }
 
@@ -238,7 +241,7 @@ contract ClearlineE2ETest is ReactiveSim {
         bytes32 id = _open(BASE, alice, bob, 100e6, 1 days);
         _pump();
         _ticks(15, 20);
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Stuck));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Stuck));
         assertEq(hub.liveCount(), 0);
         _tick(10);
         assertFalse(_cronSubscribed(), "no cron while nothing is live");
@@ -248,7 +251,7 @@ contract ClearlineE2ETest is ReactiveSim {
         hub.kick(id);
         _tick(10);
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6));
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
     }
 
     function test_replayedCallbackIsIdempotent() public {
@@ -271,7 +274,7 @@ contract ClearlineE2ETest is ReactiveSim {
         _pump();
 
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6), "paid exactly once");
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         _assertSpokeSolvent(BASE);
         _assertSpokeSolvent(UNI);
         _assertHubMatchesSpokes();
@@ -287,10 +290,12 @@ contract ClearlineE2ETest is ReactiveSim {
         bytes32 id = _open(BASE, alice, bob, 100e6, 600);
         _pump();
         assertEq(uint8(_payout(UNI, id)), uint8(ClearlineSpoke.PayoutStatus.Expired));
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Refunding), "waits for the deadline to refund");
+        assertEq(
+            uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Refunding), "waits for the deadline to refund"
+        );
 
         _ticks(62, 10);
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Refunded));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Refunded));
         assertEq(usdcBase.balanceOf(alice), 100e6);
         assertEq(spokeUni.liquidity(), 1000e6, "liquidity untouched");
     }
@@ -301,7 +306,7 @@ contract ClearlineE2ETest is ReactiveSim {
         _pump();
         usdcBase.setBlocked(alice, true);
         _ticks(8, 10);
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Refunded));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Refunded));
         assertEq(spokeBase.unclaimed(alice), 100e6);
         _assertSpokeSolvent(BASE);
 
@@ -383,7 +388,7 @@ contract ClearlineE2ETest is ReactiveSim {
         rec.opCode = 2;
         _react(rec);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.None));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.None));
         assertEq(usdcUni.balanceOf(carol), 0);
     }
 
@@ -408,7 +413,7 @@ contract ClearlineE2ETest is ReactiveSim {
         rec.data = abi.encode(o);
         rec.opCode = 2;
         vm.expectEmit(true, true, false, true, address(hub));
-        emit ClearlineHub.LogRejected(BASE, bytes32(rec.topic1), 1);
+        emit ClearlineHubBase.LogRejected(BASE, bytes32(rec.topic1), 1);
         _react(rec);
         _pump();
         assertEq(usdcUni.balanceOf(carol), 0);
@@ -574,10 +579,10 @@ contract ClearlineE2ETest is ReactiveSim {
         _seed(10_000e6, 10_000e6);
         bytes32 id = _reportPhantomOrderOver(1500e6); // over the 1000 USDC instant budget
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Delayed));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Delayed));
 
         _finalize();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Dropped));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Dropped));
         assertEq(usdcUni.balanceOf(bob), 0, "nothing paid for a deposit that is gone");
         assertEq(hub.committed(UNI), 0);
         assertEq(hub.totalAssets(), 20_000e6, "the pool lost nothing");
@@ -603,7 +608,7 @@ contract ClearlineE2ETest is ReactiveSim {
         assertEq(usdcUni.balanceOf(lp1), 0);
 
         _ticks(6, 10); // the order expires and is refunded; its expiry unblocks the queue
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Refunded));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Refunded));
         assertEq(usdcBase.balanceOf(alice), 1000e6);
         assertEq(usdcUni.balanceOf(lp1), 400e6, "LP paid once the blocker expired");
         _tick(10);
@@ -622,12 +627,12 @@ contract ClearlineE2ETest is ReactiveSim {
         }
         _deposit(UNI, lp2, 1000e6); // pays five inline, leaves two payable
         _pump();
-        assertEq(uint8(_stage(ids[5])), uint8(ClearlineHub.Stage.Queued));
-        assertEq(uint8(_stage(ids[6])), uint8(ClearlineHub.Stage.Queued));
+        assertEq(uint8(_stage(ids[5])), uint8(ClearlineHubBase.Stage.Queued));
+        assertEq(uint8(_stage(ids[6])), uint8(ClearlineHubBase.Stage.Queued));
 
         _ticks(7, 10); // nudge after 3 * retryAfter
-        assertEq(uint8(_stage(ids[5])), uint8(ClearlineHub.Stage.Settled));
-        assertEq(uint8(_stage(ids[6])), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(ids[5])), uint8(ClearlineHubBase.Stage.Settled));
+        assertEq(uint8(_stage(ids[6])), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(usdcUni.balanceOf(bob), 7 * _amountOut(100e6));
         _assertHubMatchesSpokes();
     }
@@ -731,8 +736,10 @@ contract ClearlineE2ETest is ReactiveSim {
         _ticks(40, 10);
 
         for (uint256 i; i < 6; ++i) {
-            ClearlineHub.Stage s = _stage(ids[i]);
-            assertTrue(s == ClearlineHub.Stage.Settled || s == ClearlineHub.Stage.Refunded, "resolved");
+            ClearlineHubBase.Stage s = _stage(ids[i]);
+            assertTrue(
+                s == ClearlineHubBase.Stage.Settled || s == ClearlineHubBase.Stage.Refunded, "resolved"
+            );
             uint256 dst = _other(origins[i]);
             bool paid = _payout(dst, ids[i]) == ClearlineSpoke.PayoutStatus.Paid;
             ClearlineSpoke.EscrowStatus e = _escrowStatus(origins[i], ids[i]);
@@ -780,7 +787,7 @@ contract ClearlineE2ETest is ReactiveSim {
         _pump();
 
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6));
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(usdcBase.allowance(dave, address(spokeBase)), 0, "allowance fully used");
     }
 
@@ -800,7 +807,7 @@ contract ClearlineE2ETest is ReactiveSim {
         bytes32 id =
             spokeBase.openWithPermit(UNI, bob, 100e6, uint64(vm.getBlockTimestamp()) + 300, 0, permit);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
     }
 
     function test_openWithPermit_badSignatureAndNoAllowance_reverts() public {
@@ -867,7 +874,7 @@ contract ClearlineE2ETest is ReactiveSim {
         bytes32 id = _reportPhantomOrder(100e6);
         _pump(); // paid on Unichain, settle rejected on Base, hub writes it off: no cron tick needed
         assertEq(usdcUni.balanceOf(bob), _amountOut(100e6), "paid within the instant budget");
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.WrittenOff));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.WrittenOff));
         assertEq(hub.liveCount(), 0);
 
         uint256 loss = _amountOut(100e6);
@@ -889,19 +896,19 @@ contract ClearlineE2ETest is ReactiveSim {
         bytes32 fromBase = _open(BASE, alice, bob, 50e6, 600);
         bytes32 fromUni = _open(UNI, alice, carol, 50e6, 600);
         _pump();
-        assertEq(uint8(_stage(fromBase)), uint8(ClearlineHub.Stage.Delayed), "Base deposits now wait");
-        assertEq(uint8(_stage(fromUni)), uint8(ClearlineHub.Stage.Settled), "Unichain is unaffected");
+        assertEq(uint8(_stage(fromBase)), uint8(ClearlineHubBase.Stage.Delayed), "Base deposits now wait");
+        assertEq(uint8(_stage(fromUni)), uint8(ClearlineHubBase.Stage.Settled), "Unichain is unaffected");
 
         _ticks(8, 10);
         assertEq(
-            uint8(_stage(fromBase)), uint8(ClearlineHub.Stage.Settled), "still delivered, after the delay"
+            uint8(_stage(fromBase)), uint8(ClearlineHubBase.Stage.Settled), "still delivered, after the delay"
         );
 
         vm.chainId(LASNA);
         hub.resumeInstant(BASE);
         bytes32 again = _open(BASE, alice, bob, 50e6, 600);
         _pump();
-        assertEq(uint8(_stage(again)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(again)), uint8(ClearlineHubBase.Stage.Settled));
     }
 
     function test_retrySettle_recoversADepositThatWasIncludedAgain() public {
@@ -921,7 +928,7 @@ contract ClearlineE2ETest is ReactiveSim {
         });
         bytes32 id = _reportOrder(order);
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.WrittenOff));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.WrittenOff));
 
         // After the reorg the same transaction lands again and creates the same order.
         vm.chainId(BASE);
@@ -937,7 +944,7 @@ contract ClearlineE2ETest is ReactiveSim {
         hub.retrySettle(id);
         _collectCallbacks();
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(hub.totalAssets(), 2000e6 + 100e6 - _amountOut(100e6), "loss reversed, fee kept");
         _assertHubMatchesSpokes();
     }
@@ -947,7 +954,7 @@ contract ClearlineE2ETest is ReactiveSim {
         bytes32 id = _open(BASE, alice, bob, 100e6, 600);
         _pump();
         vm.chainId(LASNA);
-        vm.expectRevert(abi.encodeWithSelector(ClearlineHub.NotStuck.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(ClearlineHubBase.NotStuck.selector, id));
         hub.writeOff(id);
 
         vm.prank(alice);
@@ -963,7 +970,7 @@ contract ClearlineE2ETest is ReactiveSim {
         _relayLogs(); // hub sees Delivered and asks the origin to settle
         dropNextCallbacks = 1000;
         _ticks(8, 20);
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Stuck));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Stuck));
 
         vm.chainId(LASNA);
         hub.writeOff(id);
@@ -979,7 +986,7 @@ contract ClearlineE2ETest is ReactiveSim {
             )
         );
         _pump();
-        assertEq(uint8(_stage(id)), uint8(ClearlineHub.Stage.Settled));
+        assertEq(uint8(_stage(id)), uint8(ClearlineHubBase.Stage.Settled));
         assertEq(hub.totalAssets(), 2000e6 + 100e6 - _amountOut(100e6), "fee kept, nothing lost");
         _assertHubMatchesSpokes();
     }

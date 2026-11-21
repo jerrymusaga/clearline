@@ -1,9 +1,10 @@
-import { HUB, LEGS, REPO, addressUrl } from "@/lib/config";
+import { HUB, HUB_MODULE, LEGS, REPO, addressUrl } from "@/lib/config";
 import { rescue } from "@/lib/recorded";
 import styles from "./Footer.module.css";
 
 const CONTRACTS = [
   { role: "Hub", chain: "Reactive Lasna", key: "lasna" as const, address: HUB },
+  { role: "Hub module (owner functions, reads)", chain: "Reactive Lasna", key: "lasna" as const, address: HUB_MODULE },
   { role: "Vault", chain: LEGS.base.name, key: "base" as const, address: LEGS.base.spoke },
   { role: "Vault", chain: LEGS.uni.name, key: "uni" as const, address: LEGS.uni.spoke },
   { role: "Resolver (ERC-7683)", chain: LEGS.base.name, key: "base" as const, address: LEGS.base.resolver },

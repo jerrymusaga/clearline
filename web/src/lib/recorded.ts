@@ -19,7 +19,15 @@ export type TimedTransfer = {
 };
 
 export type FlowStep = { chain: LegKey | "lasna"; label: string; tx: string; t: number };
-export type Flow = { id: string; title: string; orderId?: string; amount?: number; steps: FlowStep[] };
+export type Flow = {
+  id: string;
+  title: string;
+  orderId?: string;
+  amount?: number;
+  /** One interval inside the flow, block timestamps apart (lpwait: settlement to the LP's payout). */
+  measured?: { label: string; seconds: number };
+  steps: FlowStep[];
+};
 
 export const timed = data.timed as TimedTransfer[];
 export const flows = data.flows as Flow[];

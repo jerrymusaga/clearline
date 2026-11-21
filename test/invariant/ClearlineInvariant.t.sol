@@ -4,6 +4,8 @@ pragma solidity ^0.8.29;
 import {Test} from "forge-std/Test.sol";
 import {ReactiveSim} from "../utils/ReactiveSim.sol";
 import {ClearlineHub} from "../../src/ClearlineHub.sol";
+import {ClearlineHubBase} from "../../src/ClearlineHubBase.sol";
+import {IClearlineHub} from "../../src/interfaces/IClearlineHub.sol";
 import {ClearlineSpoke} from "../../src/ClearlineSpoke.sol";
 import {OrderLib} from "../../src/libraries/OrderLib.sol";
 
@@ -90,7 +92,7 @@ contract ClearlineHandler is ReactiveSim {
     function sharesAddUp() external view returns (bool) {
         uint256 held;
         for (uint256 i; i < reqs.length; ++i) {
-            ClearlineHub.LpRequest memory r =
+            ClearlineHubBase.LpRequest memory r =
                 hub.lpRequestOf(hub.lpRequestKey(reqs[i].chainId, reqs[i].requestId));
             if (r.waiting) held += r.shares;
         }
@@ -166,7 +168,7 @@ contract ClearlineHandler is ReactiveSim {
         for (uint256 round; round < 5; ++round) {
             vm.chainId(LASNA);
             for (uint256 i; i < orderIds.length; ++i) {
-                if (hub.stageOf(orderIds[i]) == ClearlineHub.Stage.Stuck) hub.kick(orderIds[i]);
+                if (hub.stageOf(orderIds[i]) == ClearlineHubBase.Stage.Stuck) hub.kick(orderIds[i]);
             }
             for (uint256 i; i < lpKeys.length; ++i) {
                 try hub.kick(lpKeys[i]) {} catch {}
@@ -187,7 +189,7 @@ contract ClearlineHandler is ReactiveSim {
         return (spokeBase, spokeUni);
     }
 
-    function theHub() external view returns (ClearlineHub) {
+    function theHub() external view returns (IClearlineHub) {
         return hub;
     }
 
@@ -263,14 +265,16 @@ contract ClearlineInvariantTest is Test {
     ///         matches the spokes exactly.
     function afterInvariant() public {
         handler.quiesce();
-        ClearlineHub hub = handler.theHub();
+        IClearlineHub hub = handler.theHub();
         assertEq(hub.liveCount(), 0, "nothing left in flight");
         assertTrue(handler.hubMatchesSpokes(), "hub books == spokes");
         uint256 n = handler.orderCount();
         for (uint256 i; i < n; ++i) {
             bytes32 id = handler.orderIds(i);
-            ClearlineHub.Stage s = hub.stageOf(id);
-            assertTrue(s == ClearlineHub.Stage.Settled || s == ClearlineHub.Stage.Refunded, "order resolved");
+            ClearlineHubBase.Stage s = hub.stageOf(id);
+            assertTrue(
+                s == ClearlineHubBase.Stage.Settled || s == ClearlineHubBase.Stage.Refunded, "order resolved"
+            );
             (bool paid, ClearlineSpoke.EscrowStatus escrow) = handler.resolution(id);
             if (paid) assertEq(uint8(escrow), uint8(ClearlineSpoke.EscrowStatus.Settled));
             else assertEq(uint8(escrow), uint8(ClearlineSpoke.EscrowStatus.Refunded));

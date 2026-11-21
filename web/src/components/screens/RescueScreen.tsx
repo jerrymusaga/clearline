@@ -150,7 +150,8 @@ export function RescueScreen() {
   const measured = recorded?.rescues[0]?.seconds;
 
   const planOn = !!myPlan?.active;
-  const finalIn = planOn && delay !== undefined ? Math.max(0, myPlan!.armedAt + delay - now) : undefined;
+  // Not protected until Clearline has confirmed the reserve on Unichain: about finalityDelay, then a check.
+  const finalIn = planOn && !myPlan!.confirmed && delay !== undefined ? Math.max(1, myPlan!.armedAt + delay - now) : planOn ? 0 : undefined;
   const steps = [!!me, hasLoan, planOn || !!opened, planOn && finalIn === 0];
 
   const valid = act > 1 && restore > act + 0.0001 && reserve >= 1;
@@ -334,7 +335,8 @@ export function RescueScreen() {
                 ) : null}
                 {hasLoan && health(myLoan!) < act ? (
                   <p className={s.after}>
-                    Your loan is already under {fixed(act)}: the first rescue starts about {delay ?? 60} s after the plan opens, once its reserve is final.
+                    Your loan is already under {fixed(act)}: the first rescue starts about {delay ?? 60} s after the plan opens, once Clearline
+                    has confirmed the reserve.
                   </p>
                 ) : null}
               </>
@@ -515,7 +517,7 @@ function Protected(props: { plan: Plan; finalIn?: number; busy: { flow: string; 
         </p>
       ) : finalIn ? (
         <p className={s.status} data-kind="warn">
-          Protected in about {finalIn} s: Clearline releases a reserve only once it is final on Unichain Sepolia.
+          Protected in about {finalIn} s: Clearline releases a reserve only once Unichain Sepolia has confirmed it, after it is final.
         </p>
       ) : (
         <p className={s.status}>Protected. The guard watches your loan from here.</p>
