@@ -1,0 +1,18 @@
+{
+  "note": "v4 retired after the site moved to v5. Its contracts stay deployed; both spokes are paused and hold 1 wei of USDC each (one share of rounding dust). The hub keeps 0.1 lREACT so it never falls into debt.",
+  "standingCancelled": { "chain": "uni", "standingId": "0x0d6fa70c77805a3bdcfb52e7d8cc8d1cfb94cb04b1da152b071150253eaf0143", "tx": "0x5972b5eb6b9f6e117d0ab2b22bdd65ded6d60e5a0d70e25f9fec7651609724dc", "refundedUsdc": "10" },
+  "morpho": {
+    "chain": "base",
+    "marketId": "0xce9fe69b98d05d294abda668efac5346edbdfe32b9dcabb255aadb83aff04abd",
+    "repay": "0x7745736b2fb1f59497dc1a71746c6bc38eb93fe8bda22a35367e1340aa3e7342",
+    "withdrawCollateral": "0x1f519093940e0332277ba8c9a78251bb4ab92d2f479cbbf5df93c3b79cba6656",
+    "withdrawSupply": "0x1bbfefeaf9dfa6b4730ae07e84d0b57916fe1fd0439df346b39950782c441a6a"
+  },
+  "lpWithdrawals": [
+    { "chain": "base", "tx": "0x13b272de700f7d234b3bcd93c615b0ea6617d10d66d4517d825ac21a3784945d", "usdc": "43.889609" },
+    { "chain": "uni", "tx": "0x0219a8e1aff0fc2f9ca0e49b1f7743cf0b4855c604f149739f29b30bd22f7a4b", "usdc": "46.125451" }
+  ],
+  "paused": { "base": "0xd1619bdc54d7ce96a271160a90692e0e570c1ab5b9ce629304303f63d517f3e4", "uni": "0xe4d4d7a5254027fc380c9e57fe8fd188f9dd0498fc4cf43d3768108e589c355f" },
+  "hubWithdrawReact": { "chain": "lasna", "tx": "0x0c578a5fee62325eafb6dc697a4152ca64d27f550632b7fd0197a99741bf0e40", "lreact": "0.9" },
+  "guard": "The v4 guard (0xC6E074F7bb6da83D5EB2368a284bb1Fa225aE321) has no withdrawReact; its 1.9 lREACT stays with it."
+}
