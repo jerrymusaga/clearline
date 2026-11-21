@@ -161,7 +161,7 @@ export function RescueScreen() {
   // Clearline's hub has to react too: out of lREACT, or paused, no release can be paid.
   const hubDown = route.state?.status === "closed";
   const cannot = stopped
-    ? "Rescue cannot act right now: the guard is out of lREACT."
+    ? "Rescue is paused: the guard is out of funds for network fees."
     : hubDown
       ? `Rescue cannot act right now. ${route.state!.reason}`
       : null;
@@ -203,7 +203,7 @@ export function RescueScreen() {
         label="Act below"
         value={act}
         format={fixed}
-        caption="loan health"
+        caption="loan health; 1.00 is liquidation"
         step={STEP.act}
         limits={LIMITS.act}
         onChange={(v) => {
@@ -266,10 +266,6 @@ export function RescueScreen() {
               When your loan&rsquo;s health falls below <b>{fixed(shownPlan.act)}</b>, Clearline sends up to <b>{shownPlan.reserve} USDC</b> from
               Unichain Sepolia and repays it back to <b>{fixed(shownPlan.restore)}</b>. Cancel any time: what was not used comes back to you.
             </p>
-            <p className={w.note}>
-              The guard follows every ETH/USD update while a loan is within 10% of its line. Further away it looks at the price about every 18
-              minutes, or every 3 hours past 25%; a borrow or a collateral withdrawal wakes it at once.
-            </p>
             <YourLoan
               me={me}
               loan={hasLoan ? myLoan! : null}
@@ -284,9 +280,7 @@ export function RescueScreen() {
           <div className={s.preview} aria-live="polite">
             <h3 className="track-voice">At the current price</h3>
             <p className={s.price}>{price ? `ETH ${usd(price.usd)}` : "Reading the price from Base Sepolia"}</p>
-            {preview ? (
-              <Preview loan={preview} plan={shownPlan} feeBps={feeBps} mine={hasLoan} measured={measured} />
-            ) : null}
+            {preview ? <Preview loan={preview} plan={shownPlan} feeBps={feeBps} mine={hasLoan} measured={measured} /> : null}
 
             {me && planOn ? (
               <Protected
@@ -297,32 +291,42 @@ export function RescueScreen() {
               />
             ) : (
               <>
-                {/* Protect is the page's one action at every step: without a wallet it connects first. */}
+                {/* Protect waits for a wallet: connecting is its own step, never a side effect of Protect. */}
                 <button
                   type="button"
                   className={w.primary}
-                  disabled={!!busy || !!cannot || wallet.status === "connecting" || (!!me && (!hasLoan || !valid || shortUsdc || noUniGas))}
+                  disabled={!me || !!busy || !!cannot || !hasLoan || !valid || shortUsdc || noUniGas}
                   onClick={() =>
-                    me
-                      ? run("protect", async (onStep) => {
-                          setOpened(await protect(me, reserveUnits, act, restore, onStep));
-                        })
-                      : void connect()
+                    me &&
+                    run("protect", async (onStep) => {
+                      setOpened(await protect(me, reserveUnits, act, restore, onStep));
+                    })
                   }
                 >
-                  {busy?.flow === "protect" ? busy.step : wallet.status === "connecting" ? "Connecting" : "Protect"}
+                  {busy?.flow === "protect" ? busy.step : "Protect"}
                 </button>
+                {!me ? (
+                  wallet.options.length > 1 ? (
+                    <ConnectButtons />
+                  ) : (
+                    <div className={w.connectRow}>
+                      <button type="button" className={w.secondary} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
+                        {wallet.status === "connecting" ? "Connecting" : "Connect a wallet"}
+                      </button>
+                    </div>
+                  )
+                ) : null}
                 <p className={s.after}>
                   {cannot ??
                     (!me
-                      ? wallet.error ?? "One transaction on Unichain Sepolia, two if your reserve needs approving. Connect a wallet first."
+                      ? (wallet.error ??
+                        "Protect works once a wallet is connected: one transaction on Unichain Sepolia, two if your reserve needs approving.")
                       : !hasLoan
                         ? "Open a loan first: Protect needs a loan to repay."
                         : twoTx
                           ? "Two transactions on Unichain Sepolia: approve the reserve, then open the plan."
                           : "One transaction on Unichain Sepolia.")}
                 </p>
-                {!me && wallet.options.length > 1 ? <ConnectButtons /> : null}
                 {hasLoan && shortUsdc ? (
                   <p className={s.after}>
                     You hold {formatUsdc(uniBal.usdc!)} USDC on Unichain Sepolia. <a href={USDC_FAUCET}>Get test USDC from Circle&rsquo;s faucet</a>.
@@ -335,8 +339,8 @@ export function RescueScreen() {
                 ) : null}
                 {hasLoan && health(myLoan!) < act ? (
                   <p className={s.after}>
-                    Your loan is already under {fixed(act)}: the first rescue starts about {delay ?? 60} s after the plan opens, once Clearline
-                    has confirmed the reserve.
+                    Your loan is already under {fixed(act)}: the first rescue starts about {delay ?? 60} s after the plan opens, once Clearline has
+                    confirmed the reserve.
                   </p>
                 ) : null}
               </>
@@ -476,14 +480,9 @@ function Preview(props: { loan: Loan; plan: { reserve: number; act: number; rest
           <dd>
             <span className={s.time}>{measured} s</span>
           </dd>
-          <dd className={s.full}>From the borrow that broke our loan&rsquo;s line to its repayment on Base, by block timestamps.</dd>
         </>
       ) : null}
-      {!mine ? (
-        <dd className={s.full}>
-          For a test loan of {formatUsdc(loan.debt)} USDC against {formatEther(loan.collateral)} WETH, the one you can open here.
-        </dd>
-      ) : null}
+      {!mine ? <dd className={s.full}>For the test loan you can open here.</dd> : null}
     </dl>
   );
 }
@@ -603,8 +602,6 @@ function OurLoan(props: { loan: Loan | null; plan: Plan | null; guard: GuardStat
         <small>health</small>
       </p>
       <dl className={s.oursFacts}>
-        <dt>Reserve left</dt>
-        <dd>{plan ? `${formatUsdc(plan.remaining)} USDC` : "–"}</dd>
         {last ? (
           <>
             <dt>Last rescue</dt>
@@ -617,11 +614,15 @@ function OurLoan(props: { loan: Loan | null; plan: Plan | null; guard: GuardStat
             </dd>
           </>
         ) : null}
-        <dt>Guard</dt>
-        <dd>
-          <span className={s.lamp} data-status={guard?.stopped ? "closed" : guard?.watching ? "open" : "low"} aria-hidden="true" />
-          {guard ? (guard.stopped ? "Out of lREACT: no rescue can start" : guard.watching ? "Following every price" : guard.slow ? "Resting, looks every ~3 h" : "Resting, looks every ~18 min") : "Reading"}
-        </dd>
+        {guard?.stopped ? (
+          <>
+            <dt>Rescues</dt>
+            <dd>
+              <span className={s.lamp} data-status="closed" aria-hidden="true" />
+              Paused: the guard is out of funds for network fees
+            </dd>
+          </>
+        ) : null}
       </dl>
     </div>
   );
@@ -639,7 +640,8 @@ function History({ live, lit, me, ours }: { live?: LiveRescue[]; lit: string[]; 
       release: r.release,
       payout: r.payout,
     })),
-    ...first.map((r) => ({
+    // A recorded rescue also read live is listed once.
+    ...first.filter((r) => !(live ?? []).some((l) => l.release?.toLowerCase() === r.release.toLowerCase())).map((r) => ({
       key: r.release,
       whose: "Ours",
       seconds: r.seconds as number | undefined,
@@ -655,10 +657,7 @@ function History({ live, lit, me, ours }: { live?: LiveRescue[]; lit: string[]; 
         <h2 id="rescues-title" className="track-voice">
           Rescues
         </h2>
-        <p className={w.note}>
-          Every rescue on this deployment we can read, newest first: the event that broke the line, the guard&rsquo;s reaction and
-          Clearline&rsquo;s release in one Reactive transaction, and the repayment on Base. Seconds are by block timestamps.
-        </p>
+        <p className={w.note}>Every rescue we can read, newest first. Seconds are by block timestamps.</p>
         <div className={w.scroll} style={{ marginTop: "1rem" }}>
           <table className={w.table}>
             <thead>

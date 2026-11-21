@@ -67,11 +67,12 @@ function timing(a: LpAction): { seconds?: number; note: string; waiting?: string
   return { note: "" };
 }
 
+/** One link per row: the payout or confirmation once there is one, else the deposit or request. */
 function Tx({ chain, hash }: { chain: LegKey; hash?: Hex }) {
   if (!hash) return <span>–</span>;
   return (
-    <a className="code" href={txUrl(chain, hash)} target="_blank" rel="noreferrer">
-      {shortHash(hash)}
+    <a href={txUrl(chain, hash)} target="_blank" rel="noreferrer">
+      View <External size={14} />
     </a>
   );
 }
@@ -105,10 +106,7 @@ function LiveSheet({ live }: { live?: LpLive }) {
           <h2 id="live-title" className="track-voice">
             Live
           </h2>
-          <p>
-            What liquidity providers did lately, read from the hub on Reactive Lasna every 12 s. A deposit can pay transfers on its chain at once and
-            becomes shares once that chain confirms it. A withdrawal is paid on the chain it names, by that chain&apos;s clock.
-          </p>
+          <p>Deposits and withdrawals, read live from the chains. Seconds are on each chain&apos;s own clock.</p>
         </div>
         {!live ? (
           <p className={p.reading}>Reading the hub</p>
@@ -125,10 +123,10 @@ function LiveSheet({ live }: { live?: LpLive }) {
                   </th>
                   <th scope="col">What</th>
                   <th scope="col">USDC</th>
-                  <th scope="col">LP</th>
                   <th scope="col">When</th>
-                  <th scope="col">Started</th>
-                  <th scope="col">Finished</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Transaction</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -156,13 +154,9 @@ function LiveSheet({ live }: { live?: LpLive }) {
                         {amount}
                         {a.fee ? <small className={p.fee}>fee {a.fee.toFixed(4)} kept by the pool</small> : null}
                       </td>
-                      <td className={`${rs.wide} code`}>{shortHash(a.lp)}</td>
                       <td className={rs.wide}>{a.startTs ? ago(a.startTs, now) : "–"}</td>
-                      <td className={rs.tx} data-label="Started">
-                        <Tx chain={a.chain} hash={a.startTx} />
-                      </td>
-                      <td className={rs.tx} data-label="Finished">
-                        <Tx chain={a.chain} hash={a.endTx} />
+                      <td className={rs.tx}>
+                        <Tx chain={a.chain} hash={a.endTx ?? a.startTx} />
                       </td>
                     </tr>
                   );
@@ -197,9 +191,7 @@ function WaitedThenPaid() {
           Waited in line, paid {f.measured.seconds} s after liquidity arrived
         </h2>
         <p className={w.lead}>
-          Recorded on testnet. An LP asked for {usd(f.amount ?? 0)} USDC on Unichain Sepolia while it held less than that, so the withdrawal waited
-          on the hub. A transfer from Unichain then settled its escrow into Unichain&apos;s pool, the hub approved the withdrawal in its reaction to
-          that, and the LP was paid {f.measured.seconds} s after the settlement, by Unichain&apos;s block timestamps.
+          Recorded on testnet: an LP&apos;s withdrawal waited on a short Unichain Sepolia and was paid {f.measured.seconds} s after a transfer&apos;s escrow settled there, by Unichain&apos;s block timestamps.
         </p>
       </div>
       <div className={track.field} style={{ "--span": span } as React.CSSProperties}>
@@ -207,10 +199,29 @@ function WaitedThenPaid() {
         <ol className={track.lanes} data-last="true">
           <Lane number={1} name={LEGS.uni.name} detail={<span>The LP&apos;s withdrawal</span>}>
             <div className={track.run} data-landed="true" style={vars({ "--t": paid.t, "--until": paid.t })}>
-              <span className={p.tick} data-place="above" data-label="Withdrawal requested" data-short="Asked" style={vars({ "--at": requested.t })} />
-              <span className={p.tick} data-place="above" data-label="Transfer to Base opened" data-short="Opened" style={vars({ "--at": opened.t })} />
+              <span
+                className={p.tick}
+                data-place="above"
+                data-label="Withdrawal requested"
+                data-short="Asked"
+                style={vars({ "--at": requested.t })}
+              />
+              <span
+                className={p.tick}
+                data-place="above"
+                data-label="Transfer to Base opened"
+                data-short="Opened"
+                style={vars({ "--at": opened.t })}
+              />
               <span className={p.measured} style={vars({ "--from": settled.t, "--until": paid.t })} />
-              <span className={p.tick} data-place="below" data-side="left" data-label="Escrow settled" data-short="Settled" style={vars({ "--at": settled.t })} />
+              <span
+                className={p.tick}
+                data-place="below"
+                data-side="left"
+                data-label="Escrow settled"
+                data-short="Settled"
+                style={vars({ "--at": settled.t })}
+              />
               <span className={track.finish} />
               <span className={`${track.mark} ${p.raceMark}`}>
                 <b>{f.measured.seconds} s</b>
@@ -259,7 +270,10 @@ export function PoolScreen() {
   useEffect(() => {
     if (!wallet.address) return setPosition(undefined);
     let on = true;
-    const read = () => readPosition(wallet.address!).then((p) => on && setPosition(p)).catch(() => {});
+    const read = () =>
+      readPosition(wallet.address!)
+        .then((p) => on && setPosition(p))
+        .catch(() => {});
     void read();
     const timer = setInterval(read, 8_000);
     return () => {
@@ -307,8 +321,16 @@ export function PoolScreen() {
         }
         setResult(
           credit === "credited"
-            ? { tone: "done", text: `Deposited ${formatUsdc(amount)} USDC on ${leg.name}. ${leg.name} confirmed it, and your shares are minted.`, tx: { chain, hash: tx } }
-            : { tone: "waiting", text: `Deposited on ${leg.name}. Your shares are minted once ${leg.name} confirms the deposit; check back shortly.`, tx: { chain, hash: tx } },
+            ? {
+                tone: "done",
+                text: `Deposited ${formatUsdc(amount)} USDC on ${leg.name}. ${leg.name} confirmed it, and your shares are minted.`,
+                tx: { chain, hash: tx },
+              }
+            : {
+                tone: "waiting",
+                text: `Deposited on ${leg.name}. Your shares are minted once ${leg.name} confirms the deposit; check back shortly.`,
+                tx: { chain, hash: tx },
+              },
         );
       } else {
         const shares = sharesFor(amount);
@@ -318,11 +340,20 @@ export function PoolScreen() {
         const { tx, requestId, block } = await requestWithdrawal(client, chain, shares, feeInto[chain] ?? 0);
         setPhase("paying");
         const outcome = await followWithdrawal(chain, wallet.address!, requestId, block);
-        if (!outcome) setResult({ tone: "waiting", text: "Requested. The payout has not been seen yet; check back shortly.", tx: { chain, hash: tx } });
-        else if (outcome.state === "paid") setResult({ tone: "done", text: `Paid ${formatUsdc(outcome.amount)} USDC on ${leg.name}.`, tx: { chain, hash: outcome.tx } });
-        else if (outcome.state === "queued") setResult({ tone: "waiting", text: `Queued on ${leg.name}: it pays as soon as liquidity is free.`, tx: { chain, hash: outcome.tx } });
-        else if (outcome.state === "waiting") setResult({ tone: "waiting", text: `Waiting in line on ${leg.name}: it is paid the moment liquidity frees up there. Your shares keep earning meanwhile.`, tx: { chain, hash: tx } });
-        else if (outcome.state === "cancelled") setResult({ tone: "waiting", text: `Not paid: the fee on ${leg.name} rose above the one you saw. Your shares are back.` });
+        if (!outcome)
+          setResult({ tone: "waiting", text: "Requested. The payout has not been seen yet; check back shortly.", tx: { chain, hash: tx } });
+        else if (outcome.state === "paid")
+          setResult({ tone: "done", text: `Paid ${formatUsdc(outcome.amount)} USDC on ${leg.name}.`, tx: { chain, hash: outcome.tx } });
+        else if (outcome.state === "queued")
+          setResult({ tone: "waiting", text: `Queued on ${leg.name}: it pays as soon as liquidity is free.`, tx: { chain, hash: outcome.tx } });
+        else if (outcome.state === "waiting")
+          setResult({
+            tone: "waiting",
+            text: `Waiting in line on ${leg.name}: it is paid the moment liquidity frees up there. Your shares keep earning meanwhile.`,
+            tx: { chain, hash: tx },
+          });
+        else if (outcome.state === "cancelled")
+          setResult({ tone: "waiting", text: `Not paid: the fee on ${leg.name} rose above the one you saw. Your shares are back.` });
         else setResult({ tone: "waiting", text: `Not approved. ${outcome.reason} Your shares are unchanged.` });
       }
       void refreshRoute();
@@ -447,16 +478,33 @@ export function PoolScreen() {
             <label className={w.field}>
               <span className={w.label}>Amount</span>
               <span className={w.input}>
-                <input inputMode="decimal" autoComplete="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} disabled={busy} />
+                <input
+                  inputMode="decimal"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  disabled={busy}
+                />
                 <span>USDC</span>
               </span>
             </label>
             {mode === "withdraw" && position && position.value > 0n ? (
-              <button type="button" className={w.secondary} style={{ width: "fit-content" }} onClick={() => setText(formatUsdc(position.value).replace(/,/g, ""))} disabled={busy}>
+              <button
+                type="button"
+                className={w.secondary}
+                style={{ width: "fit-content" }}
+                onClick={() => setText(formatUsdc(position.value).replace(/,/g, ""))}
+                disabled={busy}
+              >
                 Withdraw all, {formatUsdcCents(position.value)} USDC
               </button>
             ) : null}
-            <button type="submit" className={`${w.primary} ${w.ink}`} disabled={busy || amount === undefined || state?.status === "closed" || wallet.status !== "connected"}>
+            <button
+              type="submit"
+              className={`${w.primary} ${w.ink}`}
+              disabled={busy || amount === undefined || state?.status === "closed" || wallet.status !== "connected"}
+            >
               {label}
             </button>
             {wallet.status !== "connected" ? (
@@ -496,7 +544,11 @@ export function PoolScreen() {
               </p>
             ) : null}
             {result ? (
-              <p className={result.tone === "done" ? w.note : w.wait} role="status" style={result.tone === "done" ? { color: "var(--ink)", fontWeight: 700, fontSize: "var(--step-0)" } : undefined}>
+              <p
+                className={result.tone === "done" ? w.note : w.wait}
+                role="status"
+                style={result.tone === "done" ? { color: "var(--ink)", fontWeight: 700, fontSize: "var(--step-0)" } : undefined}
+              >
                 {result.text}{" "}
                 {result.tx ? (
                   <a href={txUrl(result.tx.chain, result.tx.hash)} target="_blank" rel="noreferrer">
@@ -527,26 +579,37 @@ export function PoolScreen() {
             <dt>You earn</dt>
             <dd>
               The fee on every transfer and every rescue, and on other LPs&apos; withdrawals, in proportion to your share.
-              <small>5 bps while the pool is balanced. Up to 40 bps into a chain that is running low, as little as 1 bp out of a chain holding more than its share.</small>
-            </dd>
-            <dt>Withdrawing</dt>
-            <dd>
-              On either chain, at the fee of a transfer into it.
               <small>
-                So moving money between chains through the pool costs what a transfer costs. Liquidity promised to transfers in flight is never paid to an
-                LP; a withdrawal that does not fit waits in line, first come, first served, and you can cancel it. The last LP out pays no fee.
-              </small>
-            </dd>
-            <dt>Risk</dt>
-            <dd>
-              Testnet only, unaudited.
-              <small>
-                Transfers are paid before the origin chain is final, up to a limit. If a deposit were reorganized away after a payout, the loss is
-                shared by every share, and instant payouts from that chain stop until the operator resumes them. Held transfers and LP deposits are
-                checked on their chain first.
+                5 bps while the pool is balanced. Up to 40 bps into a chain that is running low, as little as 1 bp out of a chain holding more than
+                its share.
               </small>
             </dd>
           </dl>
+        </div>
+        <div className="wrap">
+          <details className={w.details}>
+            <summary>Details</summary>
+            <dl className={w.facts}>
+              <dt>Withdrawing</dt>
+              <dd>
+                On either chain, at the fee of a transfer into it.
+                <small>
+                  So moving money between chains through the pool costs what a transfer costs. Liquidity promised to transfers in flight is never paid
+                  to an LP; a withdrawal that does not fit waits in line, first come, first served, and you can cancel it. The last LP out pays no
+                  fee.
+                </small>
+              </dd>
+              <dt>Risk</dt>
+              <dd>
+                Testnet only, unaudited.
+                <small>
+                  Transfers are paid before the origin chain is final, up to a limit. If a deposit were reorganized away after a payout, the loss is
+                  shared by every share, and instant payouts from that chain stop until the operator resumes them. Held transfers and LP deposits are
+                  checked on their chain first.
+                </small>
+              </dd>
+            </dl>
+          </details>
         </div>
       </section>
     </>
