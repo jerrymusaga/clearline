@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { originOf, other, txUrl, type LegKey } from "@/lib/config";
 import { formatUsdc } from "@/lib/format";
 import { useLatestTransfers, type LiveTransfer } from "@/lib/live";
-import { timed, type TimedTransfer } from "@/lib/recorded";
+import { stats, timed, type TimedTransfer } from "@/lib/recorded";
 import { useSession } from "@/lib/session";
 import { External } from "./Icons";
 import { SendRow } from "./SendRow";
@@ -206,7 +206,13 @@ export function TwoChains() {
                     ? mine.paid
                       ? `Your transfer: paid ${mine.paid.seconds} s after your deposit's block, by block timestamps.`
                       : "Your transfer, live."
-                    : "A real testnet transfer, replayed at real speed."}
+                    : (
+                      <>
+                        A real testnet transfer, replayed at real speed.
+                        <br />
+                        Of {stats.count} timed, the median was {stats.median}&nbsp;s.
+                      </>
+                    )}
                 </p>
                 <ul className={track.links}>
                   <li><a href={txUrl(from, links.sent)} target="_blank" rel="noreferrer">Sent <External size={14} /></a></li>
