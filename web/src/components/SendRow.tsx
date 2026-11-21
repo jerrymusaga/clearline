@@ -5,6 +5,7 @@ import { LEGS } from "@/lib/config";
 import { describeTransfer, transferLinks } from "@/lib/describe";
 import { bpsPercent } from "@/lib/format";
 import { announce, clear, dismissError, type Session } from "@/lib/session";
+import { connect, useWallet } from "@/lib/wallet";
 import type { Transfer } from "@/lib/transfer";
 import { useSendForm } from "@/lib/useSendForm";
 import { Alert, ArrowRight, External, Swap } from "./Icons";
@@ -13,11 +14,12 @@ import track from "./track/track.module.css";
 
 /** The send form as one row in a lane. While a transfer is in flight, the lane shows that instead.
  *  `aside` sits beside Send, at its height: the other action the lane offers. */
-export function SendRow({ id, aside }: { id: string; aside?: React.ReactNode }) {
+export function SendRow({ id, aside, bar = true }: { id: string; aside?: React.ReactNode; bar?: boolean }) {
   const form = useSendForm();
+  const wallet = useWallet();
   const { session } = form;
 
-  if (session.transfer) return <MyRun session={session} />;
+  if (session.transfer) return <MyRun session={session} bar={bar} />;
 
   return (
     <form
@@ -53,8 +55,14 @@ export function SendRow({ id, aside }: { id: string; aside?: React.ReactNode }) 
         {form.outcome}
         {form.quote && !form.quote.blocked && form.feeBps !== undefined ? ` after a ${bpsPercent(form.feeBps)} fee.` : null}
         {form.detail ? <small>{form.detail}</small> : null}
+        {!form.connected ? <small>{wallet.error ?? "Connect a wallet to send."}</small> : null}
       </p>
       {aside}
+      {!form.connected ? (
+        <button type="button" className={styles.connect} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
+          {wallet.status === "connecting" ? "Connecting" : "Connect wallet"}
+        </button>
+      ) : null}
       <button type="submit" className={styles.send} disabled={!form.canSend} data-busy={form.busy}>
         {form.button}
       </button>
@@ -84,8 +92,9 @@ const COURSE = 20;
 /** How long before a missed transfer can be announced again (the vault enforces this). */
 const ANNOUNCE_COOLDOWN = 60;
 
-/** The visitor's own transfer, drawn on the same time scale as every other lane. */
-export function MyRun({ session }: { session: Session }) {
+/** The visitor's own transfer, drawn on the same time scale as every other lane. Without `bar`, only
+ *  what happened and its links: the lanes above draw the run. */
+export function MyRun({ session, bar = true }: { session: Session; bar?: boolean }) {
   const transfer = session.transfer as Transfer;
   const run = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
@@ -121,6 +130,7 @@ export function MyRun({ session }: { session: Session }) {
   return (
     <div className={styles.mine}>
       <div
+        hidden={!bar}
         className={track.run}
         ref={run}
         data-landed={Boolean(transfer.paid)}
@@ -142,7 +152,7 @@ export function MyRun({ session }: { session: Session }) {
         <p role="status">
           <strong>{told.headline}.</strong> {told.sentence}
         </p>
-        <ul className={track.links}>
+        <ul className={track.links} hidden={!bar}>
           {links.map((link) => (
             <li key={link.label}>
               <a href={link.href} target="_blank" rel="noreferrer">

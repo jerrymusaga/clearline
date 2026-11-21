@@ -86,6 +86,10 @@
   top: calc(100% - 0.25rem);
 }
 
+.path[data-quiet] {
+  visibility: hidden;
+}
+
 .path {
   position: absolute;
   inset: 0;

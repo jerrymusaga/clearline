@@ -112,19 +112,19 @@ export async function readRouteState(): Promise<RouteState> {
 
   const funded = Number((hub.balance + hub.reserves) / COST_PER_TRANSFER);
   let status: RouteState["status"] = "open";
-  let reason = "The hub is funded and reacting.";
+  let reason = "The contract that pays transfers out is funded and working.";
   if (hub.debt > 0n) {
     status = "closed";
-    reason = `The hub owes ${formatEther(hub.debt)} lREACT in fees and is not reacting. Transfers are paused until it is funded.`;
+    reason = `Transfers are paused: the contract that pays them out owes ${formatEther(hub.debt)} lREACT in network fees. They resume once it is topped up.`;
   } else if (funded < 1) {
     status = "closed";
-    reason = "The hub has run out of lREACT and cannot react. Transfers are paused until it is funded.";
+    reason = "Transfers are paused: the contract that pays them out has run out of lREACT for network fees. They resume once it is topped up.";
   } else if (base.paused && uni.paused) {
     status = "closed";
-    reason = "Both vaults are paused by the operator.";
+    reason = "Transfers are paused by the operator.";
   } else if (BigInt(funded) < LOW_AFTER) {
     status = "low";
-    reason = `The hub's funds cover about ${funded} more ${funded === 1 ? "transfer" : "transfers"}.`;
+    reason = `Transfers work, but the contract that pays them out has network fees for about ${funded} more.`;
   }
 
   return {

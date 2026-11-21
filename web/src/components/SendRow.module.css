@@ -111,6 +111,23 @@
   color: var(--ink);
 }
 
+/* Beside Send while no wallet is connected: Send stays disabled until this is used. */
+.connect {
+  height: 3.5rem;
+  border: 3px solid var(--paint);
+  background: transparent;
+  color: var(--paint);
+  padding: 0 1.125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color var(--quick), color var(--quick);
+}
+
+.connect:hover:not(:disabled) {
+  background: var(--paint);
+  color: var(--track);
+}
+
 .problem {
   order: 2;
   flex-basis: 100%;

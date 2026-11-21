@@ -456,9 +456,17 @@ export function PoolScreen() {
                 Withdraw all, {formatUsdcCents(position.value)} USDC
               </button>
             ) : null}
-            <button type="submit" className={`${w.primary} ${w.ink}`} disabled={busy || amount === undefined || state?.status === "closed"}>
+            <button type="submit" className={`${w.primary} ${w.ink}`} disabled={busy || amount === undefined || state?.status === "closed" || wallet.status !== "connected"}>
               {label}
             </button>
+            {wallet.status !== "connected" ? (
+              <div className={w.connectRow}>
+                <button type="button" className={w.secondary} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
+                  {wallet.status === "connecting" ? "Connecting" : "Connect a wallet"}
+                </button>
+                <small>{wallet.error ?? `${mode === "deposit" ? "Deposit" : "Withdraw"} works once a wallet is connected.`}</small>
+              </div>
+            ) : null}
             {mode === "deposit" ? (
               <p className={w.note}>
                 Two transactions the first time on each chain: an approval, then the deposit. Your deposit can pay transfers on {LEGS[chain].name} at
@@ -511,10 +519,8 @@ export function PoolScreen() {
                 "Reading"
               ) : (
                 <>
-                  <button type="button" className={w.secondary} onClick={() => void connect()}>
-                    Connect a wallet
-                  </button>
-                  <small>to see your share</small>
+                  Not connected
+                  <small>Connect a wallet to see your share.</small>
                 </>
               )}
             </dd>

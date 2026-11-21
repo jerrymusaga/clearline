@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { originOf, other, txUrl, type LegKey } from "@/lib/config";
+import { formatUsdc } from "@/lib/format";
 import { useLatestTransfers, type LiveTransfer } from "@/lib/live";
 import { timed, type TimedTransfer } from "@/lib/recorded";
 import { useSession } from "@/lib/session";
@@ -52,9 +53,11 @@ export function TwoChains() {
   const legs = useRef({ first: 0, second: 0 });
 
   const shown = order.length ? order[index % order.length] : undefined;
-  const seconds = shown?.seconds ?? 0;
-  const from: LegKey = shown ? originOf(shown.direction) : "base";
+  // The visitor's own transfer, once sent, takes the lanes; until it is paid its run has no end yet.
+  const seconds = mine ? (mine.paid?.seconds ?? 0) : (shown?.seconds ?? 0);
+  const from: LegKey = mine ? mine.from : shown ? originOf(shown.direction) : "base";
   const to: LegKey = other(from);
+  const running = Boolean(mine && !mine.paid);
 
   // The path, measured from the lanes so it holds at every width: from the send at 0 s, through
   // the infield halfway (Reactive's clock is not synchronized with the L2s, so its step is drawn,
@@ -133,23 +136,28 @@ export function TwoChains() {
     return () => cancelAnimationFrame(frame);
   }, [index, mine, seconds, drawTo]);
 
-  // While the visitor's own transfer runs, the clock is theirs and the replay rests.
+  // The visitor's own transfer runs in the lanes, and the replay rests: the bar grows with the
+  // clock until the payout is seen, then rests at the seconds measured from the blocks.
   useEffect(() => {
     const el = field.current;
     if (!el || !mine) return;
-    el.style.setProperty("--t", String(SPAN));
     if (mine.paid) {
+      el.style.setProperty("--t", String(mine.paid.seconds));
       clock.current?.show(mine.paid.seconds, true);
+      layout();
+      drawTo(mine.paid.seconds);
       return;
     }
     let frame = 0;
     const tick = () => {
-      clock.current?.show((Date.now() - mine.seenAt) / 1000, false);
+      const t = (Date.now() - mine.seenAt) / 1000;
+      el.style.setProperty("--t", String(t));
+      clock.current?.show(t, false);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [mine]);
+  }, [mine, layout, drawTo]);
 
   // The judge's hairline: a cursor across the lanes that reads the time under the pointer.
   const readHair = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -163,7 +171,7 @@ export function TwoChains() {
   };
 
   const run = () => (
-    <div className={track.run} data-landed={landed} style={{ "--until": seconds } as React.CSSProperties}>
+    <div className={track.run} data-landed={mine ? Boolean(mine.paid) : landed} style={{ "--until": running ? 9999 : seconds } as React.CSSProperties}>
       <span className={track.bar} />
       <span className={track.finish} />
       <span className={track.mark}>
@@ -172,7 +180,12 @@ export function TwoChains() {
       </span>
     </div>
   );
-  const sent = shown ? `${shown.amount.toFixed(2)} USDC sent` : "";
+  const sent = mine ? `${formatUsdc(mine.order.amount)} USDC sent` : shown ? `${shown.amount.toFixed(2)} USDC sent` : "";
+  const links = mine
+    ? { sent: mine.openTx, hub: mine.hubTx, paid: mine.paid?.tx }
+    : shown
+      ? { sent: shown.openTx, hub: shown.hubTx, paid: shown.payTx }
+      : null;
 
   return (
     <section className={styles.hero} aria-labelledby="hero-title">
@@ -186,15 +199,19 @@ export function TwoChains() {
         <div className={styles.reading}>
           <Clock ref={clock} label="Seconds from the origin block to the payout" />
           <div className={styles.caption}>
-            {mine ? (
-              <p>Your transfer, live, counted from the block your deposit landed in.</p>
-            ) : shown ? (
+            {links ? (
               <>
-                <p>A real testnet transfer, replayed at real speed.</p>
+                <p>
+                  {mine
+                    ? mine.paid
+                      ? `Your transfer: paid ${mine.paid.seconds} s after your deposit's block, by block timestamps.`
+                      : "Your transfer, live."
+                    : "A real testnet transfer, replayed at real speed."}
+                </p>
                 <ul className={track.links}>
-                  <li><a href={txUrl(from, shown.openTx)} target="_blank" rel="noreferrer">Sent <External size={14} /></a></li>
-                  {shown.hubTx ? <li><a href={txUrl("lasna", shown.hubTx)} target="_blank" rel="noreferrer">Reactive <External size={14} /></a></li> : null}
-                  <li><a href={txUrl(to, shown.payTx)} target="_blank" rel="noreferrer">Paid <External size={14} /></a></li>
+                  <li><a href={txUrl(from, links.sent)} target="_blank" rel="noreferrer">Sent <External size={14} /></a></li>
+                  {links.hub ? <li><a href={txUrl("lasna", links.hub)} target="_blank" rel="noreferrer">Reactive <External size={14} /></a></li> : null}
+                  {links.paid ? <li><a href={txUrl(to, links.paid)} target="_blank" rel="noreferrer">Paid <External size={14} /></a></li> : null}
                 </ul>
               </>
             ) : null}
@@ -249,7 +266,7 @@ export function TwoChains() {
               </div>
             </li>
           </ol>
-          <svg className={styles.path} aria-hidden="true">
+          <svg className={styles.path} aria-hidden="true" data-quiet={running || undefined}>
             <polyline ref={line} />
           </svg>
           <div className={track.hair} aria-hidden="true">
@@ -264,7 +281,7 @@ export function TwoChains() {
               <span>{mine ? "Your transfer" : "Send your own."}</span>
             </div>
             <div className={track.course}>
-              <SendRow id="hero-send" />
+              <SendRow id="hero-send" bar={false} />
             </div>
           </li>
         </ol>

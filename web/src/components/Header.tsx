@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { shortHash } from "@/lib/format";
 import { useRoute } from "@/lib/route";
-import { disconnect, useWallet } from "@/lib/wallet";
+import { connect, disconnect, useWallet } from "@/lib/wallet";
 import styles from "./Header.module.css";
 
 const LINKS = [
@@ -15,7 +15,7 @@ const LINKS = [
   { href: "/build", label: "Build" },
 ];
 
-const STATUS_TEXT = { open: "Route open", low: "Route open, hub funds low", closed: "Route paused", loading: "Reading the route" };
+const STATUS_TEXT = { open: "Transfers live", low: "Transfers live, funds low", closed: "Transfers paused", loading: "Checking transfers" };
 
 export function Header() {
   const path = usePathname();
@@ -46,7 +46,11 @@ export function Header() {
               <span className="code">{shortHash(wallet.address)}</span>
               <span className="visually-hidden">, disconnect</span>
             </button>
-          ) : null}
+          ) : (
+            <button type="button" className={styles.wallet} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
+              {wallet.status === "connecting" ? "Connecting" : "Connect wallet"}
+            </button>
+          )}
         </div>
       </div>
     </header>

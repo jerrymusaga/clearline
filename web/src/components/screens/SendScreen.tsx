@@ -105,6 +105,22 @@ export function SendScreen() {
             <button type="submit" className={w.primary} disabled={!form.canSend}>
               {form.button}
             </button>
+            {wallet.status !== "connected" ? (
+              <div className={w.connectRow}>
+                {(wallet.options.length > 1 ? wallet.options : [undefined]).map((option) => (
+                  <button
+                    key={option?.id ?? "any"}
+                    type="button"
+                    className={w.secondary}
+                    onClick={() => void connect(option?.id)}
+                    disabled={wallet.status === "connecting"}
+                  >
+                    {wallet.status === "connecting" ? "Connecting" : option ? `Connect ${option.name}` : "Connect a wallet"}
+                  </button>
+                ))}
+                <small>{wallet.error ?? "Send works once a wallet is connected."}</small>
+              </div>
+            ) : null}
             {session.error ? (
               <p className={w.problem} role="alert">
                 <Alert />
@@ -155,20 +171,10 @@ export function SendScreen() {
                     </small>
                   ) : null}
                 </>
-              ) : wallet.options.length > 1 ? (
-                <span style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                  {wallet.options.map((option) => (
-                    <button key={option.id} type="button" className={w.secondary} onClick={() => void connect(option.id)}>
-                      Connect {option.name}
-                    </button>
-                  ))}
-                </span>
               ) : (
                 <>
-                  <button type="button" className={w.secondary} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
-                    {wallet.status === "connecting" ? "Connecting" : "Connect a wallet"}
-                  </button>
-                  <small>{wallet.error ?? "Watching needs no wallet. Sending does."}</small>
+                  Not connected
+                  <small>Connect a wallet to send.</small>
                 </>
               )}
             </dd>

@@ -374,3 +374,17 @@
 .details .facts {
   max-width: 48rem;
 }
+
+/* Under a primary action that needs a wallet: the way to connect, and why the action waits. */
+.connectRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.connectRow small {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+  font-weight: 500;
+}

@@ -6,6 +6,7 @@ import { formatUsdc, parseUsdc } from "./format";
 import { useRoute } from "./route";
 import { send, useSession } from "./session";
 import { quote, type Quote } from "./transfer";
+import { useWallet } from "./wallet";
 
 const BUTTON: Record<string, string> = {
   idle: "Send",
@@ -20,6 +21,8 @@ const BUTTON: Record<string, string> = {
 export function useSendForm(initialAmount = "1") {
   const route = useRoute();
   const session = useSession();
+  const wallet = useWallet();
+  const connected = wallet.status === "connected";
   const [text, setText] = useState(initialAmount);
   const [from, setFrom] = useState<LegKey>("base");
   const to = other(from);
@@ -30,7 +33,7 @@ export function useSendForm(initialAmount = "1") {
   const q: Quote | undefined = amount !== undefined && dir ? quote(dir, amount) : undefined;
   const busy = !["idle", "running", "done"].includes(session.phase);
   const closed = state?.status === "closed";
-  const canSend = Boolean(q) && !q?.blocked && !closed && !busy;
+  const canSend = connected && Boolean(q) && !q?.blocked && !closed && !busy;
 
   // What will happen, before anything is signed: the amount, and whether it will be instant.
   let outcome: string;
@@ -67,6 +70,7 @@ export function useSendForm(initialAmount = "1") {
     outcome,
     detail,
     canSend,
+    connected,
     busy,
     button: BUTTON[session.phase] ?? "Send",
     submit: () => {

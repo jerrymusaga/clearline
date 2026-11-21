@@ -270,7 +270,7 @@ Build is a reading page: one column up to 64rem wide, with prose kept to about 7
 
 Responsive changes:
 - Below 60rem the lane caption moves beside the plate, the course takes the full row, minor ruler labels drop, and the drawn payment path between lanes is hidden so it never crosses a caption. Rescue's band becomes one column.
-- Below 44rem the header wraps: the wordmark and the route lamp share the first row, and the five nav links spread across the second.
+- Below 44rem the header wraps: the wordmark and the status light and the Connect wallet button share the first row, and the five nav links spread across the second.
 - Below 40rem the send row stacks into full-width controls; results tables restack each row with inline labels; Rescue's step track becomes two by two; the plan units stack in one column with their arrows turned to point down.
 
 ### Named Rules
@@ -320,7 +320,7 @@ A 3 px outlined box with bold text: ink by default, warn umber while waiting, tr
 A working screen shows what a visitor needs to act and nothing more: on Send, the form, what they receive and when it arrives. The rest (the fee's rule, the instant limit, the refund) sits under a "Details" toggle: a track-blue underlined label in Parkinsans 700 that opens a ruled facts list in place. Sections that only matter once something exists (the visitor's own lane, their history) appear only then.
 
 ### Navigation
-The wordmark in the track voice at left. Five links at right, Send, Rescue, Pool, Proof and Build, in Parkinsans 600. Hover shows a 3 px half-strength white underline; the current page has a full white underline. Then the route lamp and the wallet control. A 4 px white rule closes the header like the first lane line.
+The wordmark in the track voice at left. Five links at right, Send, Rescue, Pool, Proof and Build, in Parkinsans 600. Hover shows a 3 px half-strength white underline; the current page has a full white underline. Then the status light ("Transfers live", "Transfers live, funds low" or "Transfers paused") and the wallet control: "Connect wallet" when none is connected, the address when one is. A 4 px white rule closes the header like the first lane line.
 
 ### Lamps
 A 0.75rem square with a 2 px white border. Filled means fully working, half-filled (lower half) means limited, hollow means it cannot act. The route lamp in the header reads open, low or closed. The guard lamp on Rescue reads: filled while the guard follows every price, half while it rests, hollow when it cannot act.
