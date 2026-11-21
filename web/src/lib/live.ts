@@ -28,11 +28,11 @@ export type LiveTransfer = TimedTransfer & {
   how: "paid at once" | "held for finality" | "queued, then paid" | "filled by a solver";
 };
 
-type Answered = { chainId: number; contract: string; block: bigint; tx: Hex; data: string[] };
+export type Answered = { chainId: number; contract: string; block: bigint; tx: Hex; data: string[] };
 
 /** The event a hub reaction answered, from the reaction's call data. Null for anything that is not
  *  the hub reacting to a vault event on Base or Unichain (a condition's release, a cron tick). */
-async function answered(tx: Hex): Promise<Answered | null> {
+export async function answered(tx: Hex): Promise<Answered | null> {
   const t = await lasnaClient.getTransaction({ hash: tx });
   const w: string[] = t.input.slice(10).match(/.{64}/g) ?? [];
   if (w.length < 13 || `0x${w[0]!.slice(24)}`.toLowerCase() !== HUB.toLowerCase()) return null;

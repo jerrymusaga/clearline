@@ -10,6 +10,7 @@ import styles from "./Header.module.css";
 const LINKS = [
   { href: "/send", label: "Send" },
   { href: "/rescue", label: "Rescue" },
+  { href: "/pool", label: "Pool" },
   { href: "/results", label: "Proof" },
   { href: "/build", label: "Build" },
 ];

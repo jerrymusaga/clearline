@@ -264,13 +264,13 @@ Full-width bands inside a 90rem frame, with side margins that grow with the scre
 
 Lane height is clamp(6.75rem, 13.8vh, 8.25rem) by default. On the landing page the lanes are shorter, clamp(5rem, 8.8vh, 8.25rem), so at 1440x900 the first screen holds the headline, the clock, the ruler, the three lanes and the results sheet's heading at the foot. The histogram lanes on Proof are 13rem tall, and their squares shrink so the tallest column always fits.
 
-The landing alternates blue track bands and white sheets. Working screens (Send, Rescue, Proof, Pool) open with a blue band that carries the display headline, then continue on white sheets. A visitor's own transfer appears there as a blue lane strip. Sheets use two equal columns that become one column below 56rem. Rescue's band puts the headline on the left and the OUR LOAN, LIVE box on the right (19 to 25rem wide), then the four-step track across the full width.
+The landing alternates blue track bands and white sheets. Working screens (Send, Rescue, Proof, Pool) open with a blue band that carries the display headline, then continue on white sheets. Pool's band puts the headline on the left and three live figures on the right (In the pool, One share, Confirming): Big Shoulders numbers in lane paint under a 4 px paint rule, split by 2 px half-strength dividers, never yellow, because they are computed. Then the liquidity lanes on a USDC ruler, the Live sheet of LP deposits and withdrawals, and one recorded withdrawal on the time ruler. A visitor's own transfer appears there as a blue lane strip. Sheets use two equal columns that become one column below 56rem. Rescue's band puts the headline on the left and the OUR LOAN, LIVE box on the right (19 to 25rem wide), then the four-step track across the full width.
 
 Build is a reading page: one column up to 64rem wide, with prose kept to about 70 characters a line.
 
 Responsive changes:
 - Below 60rem the lane caption moves beside the plate, the course takes the full row, minor ruler labels drop, and the drawn payment path between lanes is hidden so it never crosses a caption. Rescue's band becomes one column.
-- Below 44rem the header wraps: the wordmark and the route lamp share the first row, and the four nav links spread across the second.
+- Below 44rem the header wraps: the wordmark and the route lamp share the first row, and the five nav links spread across the second.
 - Below 40rem the send row stacks into full-width controls; results tables restack each row with inline labels; Rescue's step track becomes two by two; the plan units stack in one column with their arrows turned to point down.
 
 ### Named Rules
@@ -322,7 +322,7 @@ Square everywhere (`rounded.none`). Bars are square-ended rectangles. Controls a
 A 3 px outlined box with bold text: ink by default, warn umber while waiting, track blue while live.
 
 ### Navigation
-The wordmark in the track voice at left. Four links at right, Send, Rescue, Proof and Build, in Parkinsans 600. Hover shows a 3 px half-strength white underline; the current page has a full white underline. Then the route lamp and the wallet control. A 4 px white rule closes the header like the first lane line.
+The wordmark in the track voice at left. Five links at right, Send, Rescue, Pool, Proof and Build, in Parkinsans 600. Hover shows a 3 px half-strength white underline; the current page has a full white underline. Then the route lamp and the wallet control. A 4 px white rule closes the header like the first lane line.
 
 ### Lamps
 A 0.75rem square with a 2 px white border. Filled means fully working, half-filled (lower half) means limited, hollow means it cannot act. The route lamp in the header reads open, low or closed. The guard lamp on Rescue reads: filled while the guard follows every price, half while it rests, hollow when it cannot act.
@@ -344,6 +344,9 @@ A 3 px ink box beside the plan. A heading, the current price, then a ruled list 
 
 ### The Step Track
 Four numbered steps across the blue band (Connect, Your loan, Your plan, Protected), under a 4 px white rule and split by 2 px half-strength dividers. Each step opens with a 2.375rem stencil plate in a 3 px white outline. A finished step's plate fills white with a blue numeral. The next step's name is underlined 3 px in white, like the current page in the header.
+
+### Ticks With One Stroke
+On a recorded run drawn on the track (the withdrawal that waited, on Pool), each event is a 4 px white tick at its second. A tick runs only into the half of the lane its label is in, above or below the middle, so each label has one stroke. A label that would reach the finish line sits on the left of its tick. The measured stretch between two events is solid paint, ending at the yellow finish line and time mark; on a phone the mark's status goes under its seconds, and tick labels shorten to one word.
 
 ### Numbered Plates on Sheets
 On a reading page, a sequence of steps opens each step with a 2.5rem ink square holding a white stencil numeral. The order of the plates is the order things happen in.

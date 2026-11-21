@@ -1,18 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { LEGS, txUrl, type LegKey } from "@/lib/config";
-import { bpsPercent, formatUsdc, formatUsdcCents, parseUsdc } from "@/lib/format";
+import { stepLabel } from "@/lib/flows";
+import { bpsPercent, formatUsdc, formatUsdcCents, parseUsdc, shortHash } from "@/lib/format";
+import { ago } from "@/lib/live";
+import { useLpActivity, type LpAction, type LpLive } from "@/lib/lpActivity";
 import { deposit, depositState, followWithdrawal, readPosition, requestWithdrawal, type LpPosition, type PoolPhase } from "@/lib/pool";
+import { flow } from "@/lib/recorded";
 import { refreshRoute, useRoute } from "@/lib/route";
 import { explain, SendError } from "@/lib/transfer";
 import { connect, switchTo, useWallet, walletClient } from "@/lib/wallet";
 import { Alert, External } from "../Icons";
+import rs from "../ResultsSheet.module.css";
 import { Lane } from "../track/Lane";
 import { Ruler } from "../track/Ruler";
 import track from "../track/track.module.css";
 import w from "../work.module.css";
+import p from "./PoolScreen.module.css";
 
 type Mode = "deposit" | "withdraw";
 type Result = { tone: "done" | "waiting"; text: string; tx?: { chain: LegKey; hash: Hex } };
@@ -23,7 +29,7 @@ const BUTTON: Record<PoolPhase | "idle" | "connecting", string> = {
   approving: "Approve in wallet",
   depositing: "Confirm deposit",
   requesting: "Confirm withdrawal",
-  crediting: "Crediting shares",
+  crediting: "Waiting for shares",
   paying: "Paying out",
 };
 
@@ -32,6 +38,208 @@ function niceCeil(value: number): number {
   if (value <= 0) return 10;
   const power = 10 ** Math.floor(Math.log10(value));
   return [1, 2, 5, 10].map((m) => m * power).find((v) => v >= value) ?? 10 * power;
+}
+
+const usd = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** What happened, in the contracts' words, for one deposit or withdrawal. */
+function what(a: LpAction): string {
+  const on = LEGS[a.chain].name;
+  if (a.kind === "deposit") {
+    if (a.state === "shares") return `Deposit on ${on}, now shares`;
+    if (a.state === "dropped") return `Deposit on ${on}, gone at confirmation`;
+    return `Deposit on ${on}, confirming`;
+  }
+  const line = a.waited ? ", waited in line" : "";
+  if (a.state === "paid") return `Withdrawal on ${on}${line}, paid`;
+  if (a.state === "waiting") return `Withdrawal on ${on}, waiting in line`;
+  if (a.state === "paying") return `Withdrawal on ${on}${line}, paying`;
+  if (a.state === "cancelled") return `Withdrawal on ${on}, cancelled, shares back`;
+  return `Withdrawal on ${on}, not paid, shares back`;
+}
+
+/** The seconds a finished action took, and what they measure; or what it is waiting for. */
+function timing(a: LpAction): { seconds?: number; note: string; waiting?: string } {
+  if (a.seconds !== undefined) return { seconds: a.seconds, note: a.kind === "deposit" ? "deposit to shares" : "request to payout" };
+  if (a.state === "confirming") return { note: "", waiting: "Confirming" };
+  if (a.state === "waiting") return { note: "", waiting: "In line" };
+  if (a.state === "paying") return { note: "", waiting: "Paying" };
+  return { note: "" };
+}
+
+function Tx({ chain, hash }: { chain: LegKey; hash?: Hex }) {
+  if (!hash) return <span>–</span>;
+  return (
+    <a className="code" href={txUrl(chain, hash)} target="_blank" rel="noreferrer">
+      {shortHash(hash)}
+    </a>
+  );
+}
+
+/** The latest deposits and withdrawals, read from the hub every few seconds. */
+function LiveSheet({ live }: { live?: LpLive }) {
+  const previous = useRef<Map<string, string>>(undefined);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const [now, setNow] = useState(() => Date.now() / 1000);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() / 1000), 5_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // A row that appears or changes after the first read flashes once, then keeps a tint.
+  useEffect(() => {
+    if (!live) return;
+    const before = previous.current;
+    if (before) {
+      const changed = live.actions.filter((a) => before.get(a.key) !== a.state).map((a) => a.key);
+      if (changed.length) setFresh((f) => new Set([...f, ...changed]));
+    }
+    previous.current = new Map(live.actions.map((a) => [a.key, a.state]));
+  }, [live]);
+
+  return (
+    <section className={`sheet ${rs.sheet}`} aria-labelledby="live-title">
+      <div className="wrap">
+        <div className={rs.head}>
+          <h2 id="live-title" className="track-voice">
+            Live
+          </h2>
+          <p>
+            What liquidity providers did lately, read from the hub on Reactive Lasna every 12 s. A deposit can pay transfers on its chain at once and
+            becomes shares once that chain confirms it. A withdrawal is paid on the chain it names, by that chain&apos;s clock.
+          </p>
+        </div>
+        {!live ? (
+          <p className={p.reading}>Reading the hub</p>
+        ) : live.actions.length === 0 ? (
+          <p className={p.reading}>No deposits or withdrawals lately.</p>
+        ) : (
+          <div className={rs.scroll}>
+            <table className={rs.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col" className={rs.route}>
+                    What
+                  </th>
+                  <th scope="col">What</th>
+                  <th scope="col">USDC</th>
+                  <th scope="col">LP</th>
+                  <th scope="col">When</th>
+                  <th scope="col">Started</th>
+                  <th scope="col">Finished</th>
+                </tr>
+              </thead>
+              <tbody>
+                {live.actions.map((a) => {
+                  const t = timing(a);
+                  const amount = a.amount !== undefined ? usd(a.amount) : a.shares !== undefined ? `${usd(a.shares)} shares` : "–";
+                  return (
+                    <tr key={a.key} className={p.arrived} data-new={fresh.has(a.key) || undefined}>
+                      <td className={rs.time}>
+                        {t.seconds !== undefined ? (
+                          <>
+                            {t.seconds} s<small className={rs.how}>{t.note}</small>
+                          </>
+                        ) : (
+                          <span className={p.waiting}>{t.waiting ?? "–"}</span>
+                        )}
+                      </td>
+                      <td className={rs.route}>
+                        {what(a)}, {amount}
+                        {a.amount !== undefined ? " USDC" : ""}
+                        {a.startTs ? `, ${ago(a.startTs, now)}` : ""}
+                      </td>
+                      <td className={rs.wide}>{what(a)}</td>
+                      <td className={rs.wide}>
+                        {amount}
+                        {a.fee ? <small className={p.fee}>fee {a.fee.toFixed(4)} kept by the pool</small> : null}
+                      </td>
+                      <td className={`${rs.wide} code`}>{shortHash(a.lp)}</td>
+                      <td className={rs.wide}>{a.startTs ? ago(a.startTs, now) : "–"}</td>
+                      <td className={rs.tx} data-label="Started">
+                        <Tx chain={a.chain} hash={a.startTx} />
+                      </td>
+                      <td className={rs.tx} data-label="Finished">
+                        <Tx chain={a.chain} hash={a.endTx} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** The recorded withdrawal that waited on a short Unichain, on the chains' own clocks. */
+function WaitedThenPaid() {
+  const f = flow("lpwait");
+  if (!f?.measured) return null;
+  const at = (prefix: string) => f.steps.find((s) => s.label.startsWith(prefix));
+  const requested = at("WithdrawalRequested");
+  const opened = at("OrderOpened");
+  const delivered = at("Delivered");
+  const settled = at("Settled");
+  const paid = at("LpPaid");
+  if (!requested || !opened || !delivered || !settled || !paid) return null;
+  const span = 20;
+  const vars = (v: Record<string, number>) => v as unknown as React.CSSProperties;
+
+  return (
+    <section aria-labelledby="waited-title">
+      <div className={`wrap ${w.band}`}>
+        <h2 id="waited-title" style={{ fontSize: "var(--step-3)" }}>
+          Waited in line, paid {f.measured.seconds} s after liquidity arrived
+        </h2>
+        <p className={w.lead}>
+          Recorded on testnet. An LP asked for {usd(f.amount ?? 0)} USDC on Unichain Sepolia while it held less than that, so the withdrawal waited
+          on the hub. A transfer from Unichain then settled its escrow into Unichain&apos;s pool, the hub approved the withdrawal in its reaction to
+          that, and the LP was paid {f.measured.seconds} s after the settlement, by Unichain&apos;s block timestamps.
+        </p>
+      </div>
+      <div className={track.field} style={{ "--span": span } as React.CSSProperties}>
+        <Ruler span={span} step={5} />
+        <ol className={track.lanes} data-last="true">
+          <Lane number={1} name={LEGS.uni.name} detail={<span>The LP&apos;s withdrawal</span>}>
+            <div className={track.run} data-landed="true" style={vars({ "--t": paid.t, "--until": paid.t })}>
+              <span className={p.tick} data-place="above" data-label="Withdrawal requested" data-short="Asked" style={vars({ "--at": requested.t })} />
+              <span className={p.tick} data-place="above" data-label="Transfer to Base opened" data-short="Opened" style={vars({ "--at": opened.t })} />
+              <span className={p.measured} style={vars({ "--from": settled.t, "--until": paid.t })} />
+              <span className={p.tick} data-place="below" data-side="left" data-label="Escrow settled" data-short="Settled" style={vars({ "--at": settled.t })} />
+              <span className={track.finish} />
+              <span className={`${track.mark} ${p.raceMark}`}>
+                <b>{f.measured.seconds} s</b>
+                <span className={track.wideOnly}>settled to paid</span>
+                <span className={track.narrowOnly}>to paid</span>
+              </span>
+            </div>
+          </Lane>
+          <Lane number={2} name={LEGS.base.name} detail={<span>The transfer that freed liquidity</span>}>
+            <div className={track.run}>
+              <span className={p.tick} data-place="above" data-label="Transfer paid" data-short="Paid" style={vars({ "--at": delivered.t })} />
+            </div>
+          </Lane>
+        </ol>
+        <div className={`wrap ${p.steps}`}>
+          <ul className={track.links} aria-label="The recorded withdrawal: transactions">
+            {f.steps.map((s, k) => (
+              <li key={k}>
+                <a href={txUrl(s.chain, s.tx)} target="_blank" rel="noreferrer" title={s.label}>
+                  {s.chain === "lasna" ? "" : `+${s.t} s `}
+                  {stepLabel(s.label)} <External size={14} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function PoolScreen() {
@@ -45,15 +253,17 @@ export function PoolScreen() {
   const [error, setError] = useState<SendError>();
   const [result, setResult] = useState<Result>();
   const [position, setPosition] = useState<LpPosition>();
+  const [bump, setBump] = useState(0);
+  const live = useLpActivity(8, 12_000, bump);
 
   useEffect(() => {
     if (!wallet.address) return setPosition(undefined);
-    let live = true;
-    const read = () => readPosition(wallet.address!).then((p) => live && setPosition(p)).catch(() => {});
+    let on = true;
+    const read = () => readPosition(wallet.address!).then((p) => on && setPosition(p)).catch(() => {});
     void read();
     const timer = setInterval(read, 8_000);
     return () => {
-      live = false;
+      on = false;
       clearInterval(timer);
     };
   }, [wallet.address, result]);
@@ -66,6 +276,7 @@ export function PoolScreen() {
   const max = pool ? Number(pool.base > pool.uni ? pool.base : pool.uni) / 1e6 : 0;
   // Leave room after the longer bar for its label.
   const span = niceCeil(max * 1.6);
+  const price = pool && pool.totalShares > 0n ? Number(pool.totalAssets) / Number(pool.totalShares) : undefined;
 
   const sharesFor = (usdc: bigint) => {
     if (!position || position.totalAssets === 0n) return 0n;
@@ -85,6 +296,7 @@ export function PoolScreen() {
       const client = await walletClient(leg);
       if (mode === "deposit") {
         const { tx, depositId } = await deposit(client, chain, amount, setPhase);
+        setBump((b) => b + 1);
         setPhase("crediting");
         // Shares are minted once the hub has confirmed the deposit on its chain, after finalityDelay.
         const deadline = Date.now() + ((state?.finalityDelay ?? 60) + 60) * 1000;
@@ -114,6 +326,7 @@ export function PoolScreen() {
         else setResult({ tone: "waiting", text: `Not approved. ${outcome.reason} Your shares are unchanged.` });
       }
       void refreshRoute();
+      setBump((b) => b + 1);
     } catch (e) {
       setError(explain(e, chain));
     } finally {
@@ -127,11 +340,38 @@ export function PoolScreen() {
   return (
     <>
       <section className={`wrap ${w.band}`} aria-labelledby="pool-title">
-        <h1 id="pool-title">Pool</h1>
-        <p className={w.lead}>
-          Transfers are paid from this pool. Liquidity providers deposit USDC on either chain and earn the fee on every transfer. Shares are kept
-          by the hub, the one contract that sees both chains.
-        </p>
+        <div className={p.head}>
+          <div>
+            <h1 id="pool-title">Pool</h1>
+            <p className={w.lead}>
+              Every instant transfer is paid from this pool. Liquidity providers deposit USDC on either chain and earn the fee on every transfer and
+              every withdrawal. The hub, the one contract that sees both chains, keeps the shares.
+            </p>
+          </div>
+          <dl className={p.figures} aria-label="The pool, read live">
+            <div>
+              <dt>In the pool</dt>
+              <dd>
+                {pool ? formatUsdcCents(pool.totalAssets) : "–"}
+                <small>USDC</small>
+              </dd>
+            </div>
+            <div>
+              <dt>One share</dt>
+              <dd>
+                {price !== undefined ? price.toFixed(4) : "–"}
+                <small>USDC</small>
+              </dd>
+            </div>
+            <div>
+              <dt>Confirming</dt>
+              <dd>
+                {live ? formatUsdcCents(live.pending) : "–"}
+                <small>USDC</small>
+              </dd>
+            </div>
+          </dl>
+        </div>
       </section>
 
       <section className={track.field} style={{ "--span": span } as React.CSSProperties} aria-labelledby="liquidity-title">
@@ -142,16 +382,20 @@ export function PoolScreen() {
         <ol className={track.lanes} data-last="true">
           {(["base", "uni"] as const).map((key, i) => {
             const held = pool ? Number(pool[key]) / 1e6 : 0;
+            const waiting = live?.waiting[key] ?? 0;
             return (
               <Lane
                 key={key}
                 number={i + 1}
                 name={LEGS[key].name}
                 detail={
-                  <span>
-                    {free[key] !== undefined ? `${formatUsdcCents(free[key]!)} USDC free. ` : ""}
-                    {feeInto[key] !== undefined ? `Fee in: ${bpsPercent(feeInto[key]!)}` : "Reading"}
-                  </span>
+                  <>
+                    <span>
+                      {free[key] !== undefined ? `${formatUsdcCents(free[key]!)} free. ` : ""}
+                      {feeInto[key] !== undefined ? `Fee in: ${bpsPercent(feeInto[key]!)}` : "Reading"}
+                    </span>
+                    {waiting > 0 ? <span className={p.line}>{waiting} waiting to withdraw</span> : null}
+                  </>
                 }
               >
                 <div className={track.run} data-landed="true" style={{ "--t": held, "--until": held } as React.CSSProperties}>
@@ -167,7 +411,14 @@ export function PoolScreen() {
         </ol>
       </section>
 
-      <section className={`sheet ${w.work}`}>
+      <LiveSheet live={live} />
+
+      <WaitedThenPaid />
+
+      <section className={`sheet ${w.work}`} aria-labelledby="provide-title">
+        <div className="wrap">
+          <h2 id="provide-title">Provide liquidity</h2>
+        </div>
         <div className={`wrap ${w.split}`}>
           <form
             className={w.fields}
@@ -210,13 +461,14 @@ export function PoolScreen() {
             </button>
             {mode === "deposit" ? (
               <p className={w.note}>
-                Two transactions the first time on each chain: an approval, then the deposit. Your shares are minted once the chain confirms
-                it, about a minute later.
+                Two transactions the first time on each chain: an approval, then the deposit. Your deposit can pay transfers on {LEGS[chain].name} at
+                once, and becomes shares once {LEGS[chain].name} confirms it, about a minute later.
               </p>
             ) : (
               <p className={w.note}>
                 Fee {feeInto[chain] !== undefined ? bpsPercent(feeInto[chain]!) : "–"}, the same a transfer into {LEGS[chain].name} pays now; it stays
-                in the pool. If {LEGS[chain].name} is short, your withdrawal waits in line and is paid the moment liquidity frees up.
+                in the pool, and this is the most you will pay. If {LEGS[chain].name} is short, your withdrawal waits in line and is paid the moment
+                liquidity frees up there.
               </p>
             )}
             {error ? (
@@ -266,22 +518,26 @@ export function PoolScreen() {
                 </>
               )}
             </dd>
-            <dt>Pool</dt>
-            <dd>
-              {pool ? `${formatUsdcCents(pool.totalAssets)} USDC` : "–"}
-              <small>Across both chains, including escrow on its way back to the pool.</small>
-            </dd>
             <dt>You earn</dt>
             <dd>
-              The fee on every transfer and every rescue, and on other LPs' withdrawals, in proportion to your share.
+              The fee on every transfer and every rescue, and on other LPs&apos; withdrawals, in proportion to your share.
               <small>5 bps while the pool is balanced. Up to 40 bps into a chain that is running low, as little as 1 bp out of a chain holding more than its share.</small>
+            </dd>
+            <dt>Withdrawing</dt>
+            <dd>
+              On either chain, at the fee of a transfer into it.
+              <small>
+                So moving money between chains through the pool costs what a transfer costs. Liquidity promised to transfers in flight is never paid to an
+                LP; a withdrawal that does not fit waits in line, first come, first served, and you can cancel it. The last LP out pays no fee.
+              </small>
             </dd>
             <dt>Risk</dt>
             <dd>
               Testnet only, unaudited.
               <small>
                 Transfers are paid before the origin chain is final, up to a limit. If a deposit were reorganized away after a payout, the loss is
-                shared by every share, and instant payouts from that chain stop until the operator resumes them.
+                shared by every share, and instant payouts from that chain stop until the operator resumes them. Held transfers and LP deposits are
+                checked on their chain first.
               </small>
             </dd>
           </dl>

@@ -1,0 +1,218 @@
+/* Pool: the band carries the pool's figures beside the headline, the lanes draw each chain's
+   liquidity live, the live sheet lists what LPs did, and one recorded withdrawal is timed. */
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(27rem, 31rem);
+  gap: 1.5rem clamp(2rem, 5vw, 5rem);
+  align-items: end;
+}
+
+/* The pool's figures, computed from live reads: lane paint, never yellow. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: var(--line) solid var(--paint);
+}
+
+.figures div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem 0 0;
+}
+
+.figures div + div {
+  border-left: 2px solid rgb(255 255 255 / 0.5);
+  padding-left: 0.875rem;
+}
+
+.figures dt {
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.figures dd {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 2rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.figures dd small {
+  font-size: 1.125rem;
+  letter-spacing: 0.03em;
+  padding-left: 0.25rem;
+}
+
+@media (max-width: 60rem) {
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 26rem) {
+  .figures dt {
+    white-space: nowrap;
+  }
+
+  .figures dd {
+    font-size: 1.375rem;
+  }
+
+  .figures dd small {
+    font-size: 0.875rem;
+  }
+
+  .figures div {
+    padding-right: 0.375rem;
+  }
+
+  .figures div + div {
+    padding-left: 0.5rem;
+  }
+}
+
+/* A lane caption's second line: what is waiting on this chain. */
+.line {
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ the live sheet */
+
+.state {
+  display: block;
+  margin-top: 0.25rem;
+  font-family: var(--font-reading);
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--warn);
+  white-space: nowrap;
+}
+
+.fee {
+  display: block;
+  font-size: var(--step--1);
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.waiting {
+  font-family: var(--font-reading);
+  font-size: var(--step-0);
+  font-weight: 700;
+  color: var(--warn);
+}
+
+/* Something that happened while the page was open: one stepped flash, then a tint until it is old. */
+.arrived[data-new="true"] td {
+  background: var(--track-pale);
+  animation: arrive 420ms steps(2, jump-none) 1;
+}
+
+@keyframes arrive {
+  0% {
+    background: var(--time);
+  }
+  100% {
+    background: var(--track-pale);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrived[data-new="true"] td {
+    animation: none;
+  }
+}
+
+.reading {
+  border-top: 3px solid var(--ink);
+  padding-top: 1rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------------ the recorded withdrawal */
+
+/* An event on a chain: a paint tick at its second, with what happened above or below it. */
+.tick {
+  position: absolute;
+  left: calc(100% * var(--at, 0) / var(--span));
+  top: 8%;
+  bottom: 8%;
+  width: 4px;
+  translate: -50% 0;
+  background: var(--paint);
+}
+
+.tick::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 0.625rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* A tick runs only into the half of the lane its label is in, so each label has one stroke. */
+.tick[data-place="above"] {
+  bottom: 50%;
+}
+
+.tick[data-place="below"] {
+  top: 50%;
+  z-index: 1;
+}
+
+.tick[data-place="above"]::after {
+  top: -0.125rem;
+}
+
+.tick[data-place="below"]::after {
+  bottom: -0.125rem;
+}
+
+/* A label that would run into the finish line sits on the left of its tick. */
+.tick[data-side="left"]::after {
+  left: auto;
+  right: 0.625rem;
+}
+
+@media (max-width: 60rem) {
+  .tick::after {
+    content: attr(data-short);
+  }
+}
+
+/* The measured stretch: from the escrow settling into the pool to the LP's payout. */
+.measured {
+  position: absolute;
+  left: calc(100% * var(--from) / var(--span));
+  width: calc(100% * (var(--until) - var(--from)) / var(--span));
+  top: 50%;
+  height: 2.875rem;
+  translate: 0 -50%;
+  background: var(--paint);
+}
+
+.steps {
+  padding-block: 1rem 0;
+}
+
+/* On a phone the course is short: the status goes under the seconds so the mark fits the lane. */
+@media (max-width: 60rem) {
+  .raceMark {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+  }
+
+  .raceMark b {
+    font-size: 2.75rem;
+  }
+
+  .raceMark span {
+    font-size: 1.125rem;
+  }
+}
