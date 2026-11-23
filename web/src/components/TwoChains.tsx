@@ -1,13 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { originOf, other, txUrl, type LegKey } from "@/lib/config";
-import { formatUsdc } from "@/lib/format";
 import { useLatestTransfers, type LiveTransfer } from "@/lib/live";
 import { stats, timed, type TimedTransfer } from "@/lib/recorded";
-import { useSession } from "@/lib/session";
 import { External } from "./Icons";
-import { SendRow } from "./SendRow";
 import { Clock, type ClockHandle } from "./track/Clock";
 import { Ruler } from "./track/Ruler";
 import styles from "./TwoChains.module.css";
@@ -28,11 +26,9 @@ function replayOrder(all: TimedTransfer[]): TimedTransfer[] {
 /**
  * The first screen: the two chains are the outside lanes and Reactive Network is the infield
  * between them. Real transfers, the newest read live from the chains, are replayed at real
- * speed, and the visitor's own send runs in the same lanes.
+ * speed. A visitor's own transfer runs on the Send page, where nothing else shares its lanes.
  */
 export function TwoChains() {
-  const session = useSession();
-  const mine = session.transfer;
   // Transfers paid at once, read live; they join the replay at the start of its next cycle.
   const latest = useLatestTransfers(6);
   const fresh = useRef<LiveTransfer[] | null>(null);
@@ -53,13 +49,9 @@ export function TwoChains() {
   const legs = useRef({ first: 0, second: 0 });
 
   const shown = order.length ? order[index % order.length] : undefined;
-  // The visitor's own transfer, once sent, takes the lanes; until it is paid its run has no end yet.
-  const seconds = mine ? (mine.paid?.seconds ?? 0) : (shown?.seconds ?? 0);
-  const from: LegKey = mine ? mine.from : shown ? originOf(shown.direction) : "base";
+  const seconds = shown?.seconds ?? 0;
+  const from: LegKey = shown ? originOf(shown.direction) : "base";
   const to: LegKey = other(from);
-  const running = Boolean(mine && !mine.paid);
-  // From Send until the deposit is in a block the replay rests, so no one else's run lands meanwhile.
-  const preparing = !mine && !["idle", "running", "done"].includes(session.phase);
 
   // The path, measured from the lanes so it holds at every width: from the send at 0 s, through
   // the infield halfway (Reactive's clock is not synchronized with the L2s, so its step is drawn,
@@ -104,13 +96,7 @@ export function TwoChains() {
   // next transfer follows.
   useEffect(() => {
     const el = field.current;
-    if (!el || mine || !seconds) return;
-    if (preparing) {
-      el.style.setProperty("--t", "0");
-      clock.current?.show(0, false);
-      setLanded(false);
-      return;
-    }
+    if (!el || !seconds) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.style.setProperty("--t", String(SPAN));
       clock.current?.show(seconds, true);
@@ -142,43 +128,8 @@ export function TwoChains() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [index, mine, seconds, drawTo, preparing]);
+  }, [index, seconds, drawTo]);
 
-  // The visitor's own transfer takes the lanes and the replay rests. Until the payout is found the
-  // clock holds at zero; then the run is drawn at real speed from the two blocks' timestamps, the
-  // same rule as every replay, so the seconds on screen are always the measured ones.
-  const [mineLanded, setMineLanded] = useState(false);
-  const paidSeconds = mine?.paid?.seconds;
-  useEffect(() => {
-    const el = field.current;
-    if (!el || !mine) return;
-    setMineLanded(false);
-    el.style.setProperty("--t", "0");
-    clock.current?.show(0, false);
-    if (paidSeconds === undefined) return;
-    layout();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      el.style.setProperty("--t", String(paidSeconds));
-      clock.current?.show(paidSeconds, true);
-      drawTo(paidSeconds);
-      setMineLanded(true);
-      return;
-    }
-    let frame = 0;
-    let start = 0;
-    const tick = (now: number) => {
-      if (!start) start = now;
-      const t = Math.min(paidSeconds, (now - start) / 1000);
-      el.style.setProperty("--t", String(t));
-      clock.current?.show(t, t >= paidSeconds);
-      drawTo(t);
-      if (t < paidSeconds) frame = requestAnimationFrame(tick);
-      else setMineLanded(true);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mine?.orderId, paidSeconds, layout, drawTo]);
 
   // The judge's hairline: a cursor across the lanes that reads the time under the pointer.
   const readHair = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -192,7 +143,7 @@ export function TwoChains() {
   };
 
   const run = () => (
-    <div className={track.run} data-landed={mine ? mineLanded : landed} style={{ "--until": running ? 9999 : seconds } as React.CSSProperties}>
+    <div className={track.run} data-landed={landed} style={{ "--until": seconds } as React.CSSProperties}>
       <span className={track.bar} />
       <span className={track.finish} />
       <span className={track.mark}>
@@ -201,12 +152,7 @@ export function TwoChains() {
       </span>
     </div>
   );
-  const sent = mine ? `${formatUsdc(mine.order.amount)} USDC sent` : shown ? `${shown.amount.toFixed(2)} USDC sent` : "";
-  const links = mine
-    ? { sent: mine.openTx, hub: mine.hubTx, paid: mine.paid?.tx }
-    : shown
-      ? { sent: shown.openTx, hub: shown.hubTx, paid: shown.payTx }
-      : null;
+  const sent = shown ? `${shown.amount.toFixed(2)} USDC sent` : "";
 
   return (
     <section className={styles.hero} aria-labelledby="hero-title">
@@ -214,33 +160,31 @@ export function TwoChains() {
         <div>
           <h1 id="hero-title">USDC between chains in about two seconds.</h1>
           <p className={styles.lede}>
-            Send USDC from Base Sepolia to Unichain Sepolia, or back. The clock starts when your deposit lands in a block and stops when you are paid on the other chain.
+            Send USDC from Base Sepolia to Unichain Sepolia, or back. The clock starts when the deposit lands in a block and stops when it is paid on the other chain.
           </p>
+          <div className={styles.actions}>
+            <Link className={styles.go} href="/send">
+              Send USDC
+            </Link>
+            <Link className={styles.also} href="/rescue">
+              Protect a loan
+            </Link>
+          </div>
         </div>
         <div className={styles.reading}>
           <Clock ref={clock} label="Seconds from the origin block to the payout" />
           <div className={styles.caption}>
-            {preparing ? (
-              <p>Your transfer: the clock starts when your deposit lands in a block.</p>
-            ) : links ? (
+            {shown ? (
               <>
                 <p>
-                  {mine
-                    ? mine.paid
-                      ? `Your transfer: paid ${mine.paid.seconds} s after your deposit's block, drawn from the block timestamps.`
-                      : "Your deposit is in a block. Waiting for the payout."
-                    : (
-                      <>
-                        A real testnet transfer, replayed at real speed.
-                        <br />
-                        Of {stats.count} timed, the median was {stats.median}&nbsp;s.
-                      </>
-                    )}
+                  A real testnet transfer, replayed at real speed.
+                  <br />
+                  Of {stats.count} timed, the median was {stats.median}&nbsp;s.
                 </p>
                 <ul className={track.links}>
-                  <li><a href={txUrl(from, links.sent)} target="_blank" rel="noreferrer">Sent <External size={14} /></a></li>
-                  {links.hub ? <li><a href={txUrl("lasna", links.hub)} target="_blank" rel="noreferrer">Reactive <External size={14} /></a></li> : null}
-                  {links.paid ? <li><a href={txUrl(to, links.paid)} target="_blank" rel="noreferrer">Paid <External size={14} /></a></li> : null}
+                  <li><a href={txUrl(from, shown.openTx)} target="_blank" rel="noreferrer">Sent <External size={14} /></a></li>
+                  {shown.hubTx ? <li><a href={txUrl("lasna", shown.hubTx)} target="_blank" rel="noreferrer">Reactive <External size={14} /></a></li> : null}
+                  <li><a href={txUrl(to, shown.payTx)} target="_blank" rel="noreferrer">Paid <External size={14} /></a></li>
                 </ul>
               </>
             ) : null}
@@ -258,15 +202,15 @@ export function TwoChains() {
           }}
         >
           <Ruler span={SPAN} step={1} />
-          <ol className={track.lanes}>
+          <ol className={track.lanes} data-last="true">
             <li className={`${track.row} ${track.lane}`}>
               <span className={track.plate} aria-hidden="true">1</span>
               <div className={track.who}>
                 <span className={`track-voice ${track.name}`}>Base Sepolia</span>
-                <span>{from === "base" ? "You send from here." : "Paid here, from the pool."}</span>
+                <span>{from === "base" ? "Sent from here." : "Paid here, from the pool."}</span>
               </div>
               <div className={track.course} ref={lanes.base}>
-                {preparing ? null : from === "base" ? <span className={styles.tick} data-label={sent} /> : run()}
+                {from === "base" ? <span className={styles.tick} data-label={sent} /> : run()}
               </div>
             </li>
             <li className={`${track.row} ${track.lane} ${styles.infield}`}>
@@ -276,46 +220,32 @@ export function TwoChains() {
                 <span>One contract sees it and pays out.</span>
               </div>
               <div className={track.course} ref={lanes.rn}>
-                {preparing ? null : (
-                  <span
-                    className={styles.tick}
-                    style={{ "--at": seconds / 2 } as React.CSSProperties}
-                    data-label="pays out"
-                    data-place={from === "uni" ? "below" : undefined}
-                  />
-                )}
+                <span
+                  className={styles.tick}
+                  style={{ "--at": seconds / 2 } as React.CSSProperties}
+                  data-label="pays out"
+                  data-place={from === "uni" ? "below" : undefined}
+                />
               </div>
             </li>
             <li className={`${track.row} ${track.lane}`}>
               <span className={track.plate} aria-hidden="true">2</span>
               <div className={track.who}>
                 <span className={`track-voice ${track.name}`}>Unichain Sepolia</span>
-                <span>{to === "uni" ? "Paid here, from the pool." : "You send from here."}</span>
+                <span>{to === "uni" ? "Paid here, from the pool." : "Sent from here."}</span>
               </div>
               <div className={track.course} ref={lanes.uni}>
-                {preparing ? null : from === "uni" ? <span className={styles.tick} data-label={sent} data-place="below" /> : run()}
+                {from === "uni" ? <span className={styles.tick} data-label={sent} data-place="below" /> : run()}
               </div>
             </li>
           </ol>
-          <svg className={styles.path} aria-hidden="true" data-quiet={running || preparing || undefined}>
+          <svg className={styles.path} aria-hidden="true">
             <polyline ref={line} />
           </svg>
           <div className={track.hair} aria-hidden="true">
             <output ref={hairTime} />
           </div>
         </div>
-        <ol className={track.lanes} data-last="true">
-          <li className={`${track.row} ${track.lane}`}>
-            <span className={track.plate} aria-hidden="true">3</span>
-            <div className={track.who}>
-              <span className={`track-voice ${track.name}`}>Your lane</span>
-              <span>{mine ? "Your transfer" : "Send your own."}</span>
-            </div>
-            <div className={track.course}>
-              <SendRow id="hero-send" bar={false} />
-            </div>
-          </li>
-        </ol>
       </div>
     </section>
   );

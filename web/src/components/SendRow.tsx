@@ -1,90 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LEGS } from "@/lib/config";
 import { describeTransfer, transferLinks } from "@/lib/describe";
-import { bpsPercent } from "@/lib/format";
 import { announce, clear, dismissError, type Session } from "@/lib/session";
 import { useWallet } from "@/lib/wallet";
 import { ConnectButton } from "./ConnectButton";
 import type { Transfer } from "@/lib/transfer";
-import { useSendForm } from "@/lib/useSendForm";
-import { Alert, ArrowRight, External, Swap } from "./Icons";
+import { Alert, External } from "./Icons";
 import styles from "./SendRow.module.css";
 import track from "./track/track.module.css";
-
-/** The send form as one row in a lane. While a transfer is in flight, the lane shows that instead.
- *  `aside` sits beside Send, at its height: the other action the lane offers. */
-export function SendRow({ id, aside, bar = true }: { id: string; aside?: React.ReactNode; bar?: boolean }) {
-  const form = useSendForm();
-  const wallet = useWallet();
-  const { session } = form;
-
-  if (session.transfer) return <MyRun session={session} bar={bar} />;
-
-  return (
-    <form
-      className={styles.form}
-      onSubmit={(event) => {
-        event.preventDefault();
-        form.submit();
-      }}
-    >
-      <label className={`${styles.box} ${styles.amount}`}>
-        <span className="visually-hidden">Amount in USDC</span>
-        <input
-          inputMode="decimal"
-          autoComplete="off"
-          spellCheck={false}
-          value={form.text}
-          onChange={(event) => form.setText(event.target.value)}
-          aria-describedby={`${id}-outcome`}
-          disabled={form.busy}
-        />
-        <span aria-hidden="true">USDC</span>
-      </label>
-      <span className={`${styles.box} ${styles.route}`}>
-        <span>{LEGS[form.from].name}</span>
-        <ArrowRight />
-        <span>{LEGS[form.to].name}</span>
-      </span>
-      <button type="button" className={`${styles.box} ${styles.swap}`} onClick={form.flip} disabled={form.busy} title="Swap the direction">
-        <Swap />
-        <span className="visually-hidden">Swap the direction</span>
-      </button>
-      <p className={styles.outcome} id={`${id}-outcome`} role="status">
-        {form.outcome}
-        {form.quote && !form.quote.blocked && form.feeBps !== undefined ? ` after a ${bpsPercent(form.feeBps)} fee.` : null}
-        {form.detail ? <small>{form.detail}</small> : null}
-        {wallet.error && !form.connected ? <small>{wallet.error}</small> : null}
-      </p>
-      {aside}
-      {form.connected ? (
-        <button type="submit" className={styles.send} disabled={!form.canSend} data-busy={form.busy}>
-          {form.button}
-        </button>
-      ) : (
-        <ConnectButton className={`${styles.send} ${styles.connect}`} />
-      )}
-      {session.error ? (
-        <p className={styles.problem} role="alert">
-          <Alert />
-          <span>
-            {session.error.message}{" "}
-            {session.error.recovery ? (
-              <a href={session.error.recovery.href} target="_blank" rel="noreferrer">
-                {session.error.recovery.label}
-              </a>
-            ) : null}
-          </span>
-          <button type="button" onClick={dismissError}>
-            Dismiss
-          </button>
-        </p>
-      ) : null}
-    </form>
-  );
-}
 
 /** Seconds across the course the lanes share (the hero's time ruler). */
 const COURSE = 20;
@@ -92,9 +16,8 @@ const COURSE = 20;
 /** How long before a missed transfer can be announced again (the vault enforces this). */
 const ANNOUNCE_COOLDOWN = 60;
 
-/** The visitor's own transfer, drawn on the same time scale as every other lane. Without `bar`, only
- *  what happened and its links: the lanes above draw the run. */
-export function MyRun({ session, bar = true }: { session: Session; bar?: boolean }) {
+/** The visitor's own transfer, drawn on the same time scale as every other lane. */
+export function MyRun({ session }: { session: Session }) {
   const transfer = session.transfer as Transfer;
   const wallet = useWallet();
   const connected = wallet.status === "connected";
@@ -136,7 +59,6 @@ export function MyRun({ session, bar = true }: { session: Session; bar?: boolean
   return (
     <div className={styles.mine}>
       <div
-        hidden={!bar}
         className={track.run}
         ref={run}
         data-landed={Boolean(transfer.paid)}
@@ -158,7 +80,7 @@ export function MyRun({ session, bar = true }: { session: Session; bar?: boolean
         <p role="status">
           <strong>{told.headline}.</strong> {told.sentence}
         </p>
-        <ul className={track.links} hidden={!bar}>
+        <ul className={track.links}>
           {links.map((link) => (
             <li key={link.label}>
               <a href={link.href} target="_blank" rel="noreferrer">

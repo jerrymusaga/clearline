@@ -25,6 +25,52 @@
   line-height: 1.45;
 }
 
+/* The page's actions under the lede: Send in timing yellow, Protect a loan outlined in paint. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-top: 1.25rem;
+}
+
+.go,
+.also {
+  display: inline-flex;
+  align-items: center;
+  height: 3.5rem;
+  padding: 0.3rem 1.75rem 0;
+  border: 3px solid var(--time);
+  font-family: var(--font-track);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--quick), border-color var(--quick), color var(--quick);
+}
+
+.go {
+  background: var(--time);
+  color: var(--ink);
+  font-size: 1.875rem;
+}
+
+.go:hover {
+  background: var(--paint);
+  border-color: var(--paint);
+}
+
+.also {
+  border-color: var(--paint);
+  color: var(--paint);
+  font-size: 1.5rem;
+}
+
+.also:hover {
+  background: var(--paint);
+  color: var(--track);
+}
+
 .reading {
   text-align: right;
 }
