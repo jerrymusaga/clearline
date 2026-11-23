@@ -58,6 +58,8 @@ export function TwoChains() {
   const from: LegKey = mine ? mine.from : shown ? originOf(shown.direction) : "base";
   const to: LegKey = other(from);
   const running = Boolean(mine && !mine.paid);
+  // From Send until the deposit is in a block the replay rests, so no one else's run lands meanwhile.
+  const preparing = !mine && !["idle", "running", "done"].includes(session.phase);
 
   // The path, measured from the lanes so it holds at every width: from the send at 0 s, through
   // the infield halfway (Reactive's clock is not synchronized with the L2s, so its step is drawn,
@@ -103,6 +105,12 @@ export function TwoChains() {
   useEffect(() => {
     const el = field.current;
     if (!el || mine || !seconds) return;
+    if (preparing) {
+      el.style.setProperty("--t", "0");
+      clock.current?.show(0, false);
+      setLanded(false);
+      return;
+    }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.style.setProperty("--t", String(SPAN));
       clock.current?.show(seconds, true);
@@ -134,7 +142,7 @@ export function TwoChains() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [index, mine, seconds, drawTo]);
+  }, [index, mine, seconds, drawTo, preparing]);
 
   // The visitor's own transfer runs in the lanes, and the replay rests: the bar grows with the
   // clock until the payout is seen, then rests at the seconds measured from the blocks.
@@ -199,7 +207,9 @@ export function TwoChains() {
         <div className={styles.reading}>
           <Clock ref={clock} label="Seconds from the origin block to the payout" />
           <div className={styles.caption}>
-            {links ? (
+            {preparing ? (
+              <p>Your transfer: the clock starts when your deposit lands in a block.</p>
+            ) : links ? (
               <>
                 <p>
                   {mine
@@ -243,7 +253,7 @@ export function TwoChains() {
                 <span>{from === "base" ? "You send from here." : "Paid here, from the pool."}</span>
               </div>
               <div className={track.course} ref={lanes.base}>
-                {from === "base" ? <span className={styles.tick} data-label={sent} /> : run()}
+                {preparing ? null : from === "base" ? <span className={styles.tick} data-label={sent} /> : run()}
               </div>
             </li>
             <li className={`${track.row} ${track.lane} ${styles.infield}`}>
@@ -253,12 +263,14 @@ export function TwoChains() {
                 <span>One contract sees it and pays out.</span>
               </div>
               <div className={track.course} ref={lanes.rn}>
-                <span
-                  className={styles.tick}
-                  style={{ "--at": seconds / 2 } as React.CSSProperties}
-                  data-label="pays out"
-                  data-place={from === "uni" ? "below" : undefined}
-                />
+                {preparing ? null : (
+                  <span
+                    className={styles.tick}
+                    style={{ "--at": seconds / 2 } as React.CSSProperties}
+                    data-label="pays out"
+                    data-place={from === "uni" ? "below" : undefined}
+                  />
+                )}
               </div>
             </li>
             <li className={`${track.row} ${track.lane}`}>
@@ -268,11 +280,11 @@ export function TwoChains() {
                 <span>{to === "uni" ? "Paid here, from the pool." : "You send from here."}</span>
               </div>
               <div className={track.course} ref={lanes.uni}>
-                {from === "uni" ? <span className={styles.tick} data-label={sent} data-place="below" /> : run()}
+                {preparing ? null : from === "uni" ? <span className={styles.tick} data-label={sent} data-place="below" /> : run()}
               </div>
             </li>
           </ol>
-          <svg className={styles.path} aria-hidden="true" data-quiet={running || undefined}>
+          <svg className={styles.path} aria-hidden="true" data-quiet={running || preparing || undefined}>
             <polyline ref={line} />
           </svg>
           <div className={track.hair} aria-hidden="true">
