@@ -244,7 +244,7 @@ web/                         the web app: landing page, Send, Rescue, Proof, Bui
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
                              traffic bot, flow recorder (paths), an ERC-7683 solver,
                              JUDGES.md / write-up generator
-docs/                        SECURITY.md, LATENCY.md, SUBMISSION.md (generated)
+docs/                        SECURITY.md, LATENCY.md, REACTIVE-NOTES.md (what running on Lasna taught us), SUBMISSION.md (generated)
 JUDGES.md                    generated: contracts, every flow with tx links, latency, fee requotes
 .github/workflows/ci.yml     fmt, build, tests, deep invariants, harness typecheck
 ```
@@ -363,6 +363,11 @@ a short Unichain was paid 2 seconds after a transfer's escrow settled there, by 
 Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#5-latency).
 Methodology: [docs/LATENCY.md](docs/LATENCY.md). Every measured order records its three transaction
 hashes (origin open, Lasna react, destination payout) so any number can be checked on an explorer.
+
+## Notes from running on Reactive
+
+What Lasna taught us, from debt to gas caps to clocks that disagree, with what we changed each time:
+[docs/REACTIVE-NOTES.md](docs/REACTIVE-NOTES.md).
 
 ## Security
 

@@ -17,7 +17,8 @@
     "announce": "tsx src/announce.ts",
     "judges": "tsx src/judges.ts",
     "across": "tsx src/across.ts",
-    "campaign": "tsx src/campaign.ts"
+    "campaign": "tsx src/campaign.ts",
+    "agent": "tsx src/agent.ts"
   },
   "dependencies": {
     "viem": "^2.21.0"

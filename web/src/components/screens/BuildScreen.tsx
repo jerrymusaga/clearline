@@ -77,6 +77,18 @@ contract ScheduledPayout is AbstractReactive, IClearlineCondition {
 // Open one: 300 USDC on Unichain, paid to a recipient on Base as 100 USDC every hour
 spokeUni.openStanding(BASE, recipient, 300e6, address(scheduledPayout), abi.encode(uint128(100e6), uint64(1 hours)), "");`;
 
+const AGENT = `// 1. What the recipient gets, fixed as the minimum (if the fee moves first, the open reverts)
+const [amountOut] = await src.readContract({ address: vault, abi, functionName: "quote", args: [dstChainId, amount] });
+
+// 2. Approve exactly the amount, then open the transfer
+await wallet.writeContract({ address: usdc, abi: erc20, functionName: "approve", args: [vault, amount] });
+const hash = await wallet.writeContract({ address: vault, abi, functionName: "openAtLeast",
+  args: [dstChainId, recipient, amount, deadline, amountOut] });
+
+// 3. Listen for the outcome. There is nothing else to do: Reactive Network drives the rest,
+//    and the vault either pays in seconds or refunds the full amount after the deadline.
+dst.watchContractEvent({ address: dstVault, abi, eventName: "Delivered", args: { orderId }, onLogs: done });`;
+
 /** For developers and solvers: what Clearline exposes, how a condition releases money, and where
  *  every contract lives. A Read surface: plain structure, the real signatures, the real addresses. */
 export function BuildScreen() {
@@ -178,6 +190,28 @@ export function BuildScreen() {
               </tr>
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section className={`sheet ${w.work}`} aria-labelledby="agents-title">
+        <div className="wrap">
+          <h2 id="agents-title">For agents</h2>
+          <p>
+            An agent that moves money usually has to stay online: retry what failed, poll a relayer, watch a loan. On Clearline it sends one
+            transaction and listens. The vault on the other chain pays in seconds, or the origin refunds the full amount after the deadline, and
+            Reactive Network does the watching. To pay only when something happens, the agent opens a standing order and goes offline; its
+            condition releases it.
+          </p>
+          <pre className={s.code}>
+            <code>{AGENT}</code>
+          </pre>
+          <p>
+            The whole script is <a href={source("harness/src/agent.ts")}>harness/src/agent.ts</a> (<code className="code">npm run agent</code>). A
+            run on testnet: 2 USDC opened on Base Sepolia (
+            <a href="https://sepolia.basescan.org/tx/0x1f1d8eba58eeb3a5cfbd85f9ace3c5175048b12117635d5267d679c26162b894">transaction</a>), paid on
+            Unichain Sepolia 3 s after the deposit&rsquo;s block (
+            <a href="https://sepolia.uniscan.xyz/tx/0x75ed36db9ffd13834c05af15013b91a17dc3fd09b13820eb1e62916124b28aea">transaction</a>).
+          </p>
         </div>
       </section>
 
