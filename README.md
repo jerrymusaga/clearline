@@ -4,7 +4,7 @@
 
 **USDC from Base Sepolia to Unichain Sepolia (and back), paid on the destination about two seconds after the origin block, with nothing off-chain in between.**
 
-**And money that waits for a condition: a standing order holds USDC on one chain until a contract of yours on Reactive Network releases it to the other, paid in that same Reactive transaction. [Rescue](#standing-orders-and-rescue), the first one, repaid a Morpho loan on Base with USDC from Unichain 2 seconds after the borrow that broke its line.**
+**And money that waits for a condition: a standing order holds USDC on one chain until a contract of yours on Reactive Network releases it to the other, paid in that same Reactive transaction. [Rescue](#standing-orders-and-rescue), the first one, repaid a Morpho loan on Base with USDC from Unichain a median of 1.0 s after the event that broke its line, over 10 live rescues.**
 
 **Live app: [clearline-transfer.vercel.app](https://clearline-transfer.vercel.app).** Send test USDC from your own wallet
 and watch the clock, protect a loan on [Rescue](https://clearline-transfer.vercel.app/rescue), or open
@@ -357,7 +357,7 @@ pricing or reorg halt). Their measurements are kept under `harness/results/`.
 On testnet the destination was paid 1 to 3 seconds after the origin block in all 60 timed orders on this
 deployment (16 at 1 s, 32 at 2 s, 12 at 3 s; 1.93 s on average, median 2 s), by block timestamps. Unichain
 to Base averaged 1.45 s, Base to Unichain 2.39 s. The orders timed on the earlier deployments fell in the
-same range. The v5 rescue repaid its loan 9 Base blocks (1.8 s) after the borrow that broke its line. In the recorded solver fill, the repayment landed on the origin 1 second after the fill, and an
+same range. Ten live rescues repaid their loan a median of 1.0 s after the borrow that broke its line (fastest 0.6 s, slowest 1.6 s, counted in Base's 200 ms blocks), and five LP withdrawals that waited in line were each paid 2 s after liquidity arrived ([benchmarks](docs/LATENCY.md#benchmarks-v5-testnet)). In the recorded solver fill, the repayment landed on the origin 1 second after the fill, and an
 order the hub had missed was paid 3 seconds after it was announced again. An LP withdrawal that waited on
 a short Unichain was paid 2 seconds after a transfer's escrow settled there, by Unichain's own clock.
 Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#5-latency).

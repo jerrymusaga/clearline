@@ -94,6 +94,26 @@ Both recorded rescues were started by a borrow. A rescue started by a price upda
 update on; on the simulator it lands one Reactive loop after the update
 (`test_PriceDropRepaysTheLoanFromTheOtherChainInOneLoop`).
 
+## Benchmarks (v5, testnet)
+
+**Rescues.** Ten live rescues of the demo loan, one after another
+([`harness/results/benchmark-rescue-testnet.json`](../harness/results/benchmark-rescue-testnet.json)). Each
+time, a Morpho borrow put the loan just under its 1.30 line and Base's pool repaid it to 1.45 with USDC
+released from Unichain. Counted in Base Sepolia blocks (200 ms each) from the borrow's block to the
+repayment's block:
+
+| | Fastest | Median | Slowest | Mean |
+|---|---|---|---|---|
+| Borrow to repayment, by Base blocks | 0.6 s (3 blocks) | 1.0 s (5 blocks) | 1.6 s (8 blocks) | 1.0 s |
+| By block timestamps | 0 s | 1 s | 2 s | |
+
+**LP withdrawals that waited.** Five withdrawals asked for more than Unichain held free, waited in
+line on the hub, and were paid when a transfer's escrow settled into Unichain's pool
+([`harness/results/benchmark-lp-testnet.json`](../harness/results/benchmark-lp-testnet.json)). From the
+settlement's block to the LP's payout block, both on Unichain: 2 s in all five. A sixth run overlapped
+the rescues, and a rescue's settlement freed the liquidity first; it is left out because it was paired
+with the wrong event.
+
 ## Reproduce
 
 ```bash

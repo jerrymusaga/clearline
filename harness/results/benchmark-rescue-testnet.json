@@ -1,0 +1,155 @@
+{
+ "note": "Ten live rescues of the demo loan on testnet, run one after another on 2026-11-23. Each: a Morpho borrow puts the loan just under its 1.30 line; RescueGuard reacts on Reactive Lasna and releases from the reserve on Unichain; Base's pool pays RescueReceiver, which repays the loan to 1.45 in the same transaction. Time is counted in Base Sepolia blocks (200 ms each) from the borrow's block to the repayment's block; block timestamps are given too.",
+ "guard": "0xC527ad1d6439C94B30E9574b0669E55d296f78E2",
+ "plan": {
+  "standingId": "0x75c7cc3f843472c8fbb92f80b2877314efe496f988875e97ec002441ab613cd6",
+  "openTx": "0x918de1f2c07d2a9cb1bdfdbecef2d5f85822120f95935209d24ff778b4a23c3d",
+  "reserveUsdc": "20",
+  "triggerBps": 13000,
+  "targetBps": 14500
+ },
+ "summary": {
+  "count": 10,
+  "fastestSeconds": 0.6,
+  "medianSeconds": 1.0,
+  "slowestSeconds": 1.6,
+  "meanSeconds": 1.0,
+  "timestampSeconds": {
+   "min": 0,
+   "median": 1.0,
+   "max": 2
+  }
+ },
+ "rescues": [
+  {
+   "i": 1,
+   "healthBefore": 1.77,
+   "borrowedUsdc": 3.875391,
+   "borrowTx": "0x7df02666bd43710772d448a0f9f2109622ffd68c56f91ae5f76c9a470003c9f4",
+   "borrowBlock": 62732670,
+   "payoutTx": "0xd1289f9c22d842bc62db51cd0cc53c3f6fbb4bd8148ebc089df64bf9af492ca1",
+   "payoutBlock": 62732675,
+   "blocks": 5,
+   "seconds": 1.0,
+   "timestampSeconds": 1,
+   "repaidUsdc": 1.658464
+  },
+  {
+   "i": 2,
+   "healthBefore": 1.45,
+   "borrowedUsdc": 1.658463,
+   "borrowTx": "0x62afd21ddfd9e69c0b5df74f1ffa5f56aebb37e50199fc63817683e3cc13e0f6",
+   "borrowBlock": 62732754,
+   "payoutTx": "0xe37fa2b76825a0ec770b2bb86ade45cc33c798c3b77458e46b672efb6d7ec33a",
+   "payoutBlock": 62732760,
+   "blocks": 6,
+   "seconds": 1.2,
+   "timestampSeconds": 1,
+   "repaidUsdc": 1.658463
+  },
+  {
+   "i": 3,
+   "healthBefore": 1.45,
+   "borrowedUsdc": 1.658463,
+   "borrowTx": "0x33b45ba9a937c7b6d80f067daa38dd8e26a20b15514456ac54ef0e3cc90da6c5",
+   "borrowBlock": 62732815,
+   "payoutTx": "0x56dcccb91348d149d190ddebaf24524c6ee5e12bc6b1f9f7fbe03120a76c36a5",
+   "payoutBlock": 62732818,
+   "blocks": 3,
+   "seconds": 0.6,
+   "timestampSeconds": 1,
+   "repaidUsdc": 1.658463
+  },
+  {
+   "i": 4,
+   "healthBefore": 1.45,
+   "borrowedUsdc": 1.658463,
+   "borrowTx": "0xd24db584a78a0cfbb66c6f1126f474e8cae6aff4965ba6f349ae7e96514e96dd",
+   "borrowBlock": 62732877,
+   "payoutTx": "0x1a793685bc29c4c9a4d086b9da65f57542701d93df07f0f3888d052b03c01706",
+   "payoutBlock": 62732882,
+   "blocks": 5,
+   "seconds": 1.0,
+   "timestampSeconds": 1,
+   "repaidUsdc": 1.658463
+  },
+  {
+   "i": 5,
+   "healthBefore": 1.45,
+   "borrowedUsdc": 1.658463,
+   "borrowTx": "0x93f432ae834e1a4d26032dc3ff49f91e83b2778d3c48d38d9bb5403041a2b099",
+   "borrowBlock": 62732942,
+   "payoutTx": "0x464cb6349fa4697969972128e0e37a4bb82f5e643bf3fa243b270bca956e34f0",
+   "payoutBlock": 62732945,
+   "blocks": 3,
+   "seconds": 0.6,
+   "timestampSeconds": 0,
+   "repaidUsdc": 1.658463
+  },
+  {
+   "i": 6,
+   "healthBefore": 1.45,
+   "borrowedUsdc": 1.658463,
+   "borrowTx": "0x015810178afeb5bbf138946429f4e26bdbd42ee669c9dd598949067c6bd94494",
+   "borrowBlock": 62733005,
+   "payoutTx": "0xdd1f6addb66e88c5633cde235fd0e1fd029e70e877fe77add7b5010fb51dc59a",
+   "payoutBlock": 62733009,
+   "blocks": 4,
+   "seconds": 0.8,
+   "timestampSeconds": 1,
+   "repaidUsdc": 1.658463
+  },
+  {
+   "i": 7,
+   "healthBefore": 1.45,
+   "borrowedUsdc": 1.658463,
+   "borrowTx": "0x0461f0db5e6376b3e02fb3686424fa000b51a5029fa25964196f230db0f58249",
+   "borrowBlock": 62733079,
+   "payoutTx": "0x6480bc9604d00aa200d9b9cfcd7101b8fa7fe1bac5f84e0f9a15a5ba9b04dc22",
+   "payoutBlock": 62733083,
+   "blocks": 4,
+   "seconds": 0.8,
+   "timestampSeconds": 1,
+   "repaidUsdc": 1.658463
+  },
+  {
+   "i": 8,
+   "healthBefore": 1.45,
+   "borrowedUsdc": 1.658463,
+   "borrowTx": "0xaf6ee59d3c21d443c9e7cd3b3d719b1d90136032b875a19460cddeb71ad8b260",
+   "borrowBlock": 62733150,
+   "payoutTx": "0x444db2138c8d8c2709a29e283032869759a3313023405a5fb323a5a4944f5c44",
+   "payoutBlock": 62733158,
+   "blocks": 8,
+   "seconds": 1.6,
+   "timestampSeconds": 2,
+   "repaidUsdc": 1.658463
+  },
+  {
+   "i": 9,
+   "healthBefore": 1.45,
+   "borrowedUsdc": 1.658463,
+   "borrowTx": "0x45d42684204c6f2ebe846a7c2101ee6990e85946fa01df8043db28dd81556f41",
+   "borrowBlock": 62733219,
+   "payoutTx": "0x530fe1aff4f229843b54e176e41ca614234de125e6b4f2532778229ce4fdce46",
+   "payoutBlock": 62733226,
+   "blocks": 7,
+   "seconds": 1.4,
+   "timestampSeconds": 2,
+   "repaidUsdc": 1.658463
+  },
+  {
+   "i": 10,
+   "healthBefore": 1.45,
+   "borrowedUsdc": 1.658463,
+   "borrowTx": "0x4663f7a3487e77220455a60147a129aee4ea9e650b754342c51b6eba137d3b01",
+   "borrowBlock": 62733279,
+   "payoutTx": "0xc4ec38b5686c2644aab686b3a8df22c7aec6a48ef9f92cf490b90f82f4f7d98f",
+   "payoutBlock": 62733284,
+   "blocks": 5,
+   "seconds": 1.0,
+   "timestampSeconds": 1,
+   "repaidUsdc": 1.658463
+  }
+ ]
+}
