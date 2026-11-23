@@ -67,6 +67,8 @@ export type RescueData = {
   aggregator: `0x${string}`;
   demo: { borrower: `0x${string}`; standingId: `0x${string}`; reserve: number; triggerBps: number; targetBps: number } | null;
   rescues: RecordedRescue[];
+  /** Live rescues in a row, timed in Base blocks (200 ms each); null before the benchmark ran. */
+  benchmark: { count: number; median: number; fastest: number; slowest: number } | null;
 };
 
 /** Rescue's contracts, our demo plan and every recorded rescue; null before Rescue is deployed. */

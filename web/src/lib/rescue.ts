@@ -262,7 +262,11 @@ export type LiveRescue = {
   payout?: Hex; // the repayment on Base
   repaid?: bigint;
   seconds?: number; // from the trigger's block to the repayment's, by Base block timestamps
+  blocks?: number; // Base blocks from the trigger to the repayment, 200 ms each
 };
+
+/** Rescues already joined to their repayment do not change: kept for the next read. */
+const complete = new Map<string, LiveRescue>();
 
 /** Lasna blocks asked for per log call, and how far back to look. */
 const LASNA_RANGE = 20_000n;
@@ -300,6 +304,11 @@ export async function readRescues(borrowers: Address[]): Promise<LiveRescue[]> {
   }
   const out: LiveRescue[] = [];
   for (const log of started) {
+    const done = complete.get(log.transactionHash);
+    if (done) {
+      out.push(done);
+      continue;
+    }
     const item: LiveRescue = { borrower: log.args.borrower as Address, orderId: log.args.orderId as Hex, release: log.transactionHash };
     try {
       const trigger = await triggerOf(log.transactionHash);
@@ -322,6 +331,8 @@ export async function readRescues(borrowers: Address[]): Promise<LiveRescue[]> {
               clients.base.getBlock({ blockNumber: applied.blockNumber }),
             ]);
             item.seconds = Number(b.timestamp - a.timestamp);
+            item.blocks = Number(applied.blockNumber - trigger.block);
+            complete.set(log.transactionHash, item);
           }
         }
       }

@@ -136,6 +136,11 @@ const rescue =
               targetBps: rescueFile.loan.targetBps,
             }
           : null,
+        // The benchmark: live rescues in a row, timed in Base blocks.
+        benchmark: (() => {
+          const b = optional(resolve(results, `benchmark-rescue-${network}.json`));
+          return b ? { count: b.summary.count, median: b.summary.medianSeconds, fastest: b.summary.fastestSeconds, slowest: b.summary.slowestSeconds } : null;
+        })(),
         rescues: (rescueFile?.rescues ?? []).map((r) => ({
           seconds: r.seconds,
           repaid: Number(r.repaidUsdc),

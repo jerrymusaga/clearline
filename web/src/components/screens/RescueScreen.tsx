@@ -31,6 +31,7 @@ import { useRoute } from "@/lib/route";
 import { useBalances } from "@/lib/useBalances";
 import { connect, rejected, useWallet } from "@/lib/wallet";
 import { ConnectButton } from "../ConnectButton";
+import { RescueRace } from "../RescueRace";
 import { Alert, ArrowRight, External, Minus, Plus } from "../Icons";
 import track from "../track/track.module.css";
 import w from "../work.module.css";
@@ -91,7 +92,7 @@ export function RescueScreen() {
   const loansKey = borrowers.join();
   // Each reading carries the set of loans it was made for, so a reading for a new set (a wallet
   // just connected) is never compared against the old one.
-  const [reading] = usePoll(() => readRescues(borrowers).then((list) => ({ key: loansKey, list })), 30_000, loansKey);
+  const [reading] = usePoll(() => readRescues(borrowers).then((list) => ({ key: loansKey, list })), 5_000, loansKey);
   const live = reading?.list;
 
   const [busy, setBusy] = useState<{ flow: "loan" | "protect" | "cancel"; step: string } | null>(null);
@@ -148,7 +149,7 @@ export function RescueScreen() {
   const hasLoan = !!myLoan && myLoan.debt > 0n;
   const preview: Loan | null = hasLoan ? myLoan! : price ? testLoan(me ?? ("0x" as Address), price.oraclePrice, price.usd) : null;
   const feeBps = route.state?.directions["uni->base"]?.feeBps ?? ourPlan?.feeBps ?? 5;
-  const measured = recorded?.rescues[0]?.seconds;
+  const bench = recorded?.benchmark ?? null;
 
   const planOn = !!myPlan?.active;
   // Not protected until Clearline has confirmed the reserve on Unichain: about finalityDelay, then a check.
@@ -269,6 +270,8 @@ export function RescueScreen() {
         </ol>
       </section>
 
+      <RescueRace live={live} />
+
       <section className={`sheet ${w.work}`} aria-labelledby="plan-title">
         <div className={`wrap ${w.split}`}>
           <div>
@@ -294,7 +297,7 @@ export function RescueScreen() {
           <div className={s.preview} aria-live="polite">
             <h3 className="track-voice">At the current price</h3>
             <p className={s.price}>{price ? `ETH ${usd(price.usd)}` : "Reading the price from Base Sepolia"}</p>
-            {preview ? <Preview loan={preview} plan={shownPlan} feeBps={feeBps} mine={hasLoan} measured={measured} /> : null}
+            {preview ? <Preview loan={preview} plan={shownPlan} feeBps={feeBps} mine={hasLoan} bench={bench} /> : null}
 
             {me && planOn ? (
               <Protected
@@ -466,8 +469,14 @@ function PlanReadout({ plan }: { plan: { reserve: number; act: number; restore: 
   );
 }
 
-function Preview(props: { loan: Loan; plan: { reserve: number; act: number; restore: number }; feeBps: number; mine: boolean; measured?: number }) {
-  const { loan, plan, feeBps, mine, measured } = props;
+function Preview(props: {
+  loan: Loan;
+  plan: { reserve: number; act: number; restore: number };
+  feeBps: number;
+  mine: boolean;
+  bench: { count: number; median: number; fastest: number } | null;
+}) {
+  const { loan, plan, feeBps, mine, bench } = props;
   const now = health(loan);
   const starts = priceAtHealth(loan, plan.act);
   const atStart = now < plan.act ? loan.oraclePrice : oracleAt(loan, starts);
@@ -480,11 +489,14 @@ function Preview(props: { loan: Loan; plan: { reserve: number; act: number; rest
       <dd>{now < plan.act ? "Now: it is under the line" : usd(starts)}</dd>
       <dt>It would repay about</dt>
       <dd>{formatUsdcCents(repaid)} USDC</dd>
-      {measured !== undefined ? (
+      {bench ? (
         <>
           <dt>Measured on testnet</dt>
           <dd>
-            <span className={s.time}>{measured} s</span>
+            <span className={s.time}>{bench.median.toFixed(1)}&nbsp;s</span>
+          </dd>
+          <dd className={s.full}>
+            Median of {bench.count} live rescues, from the event that broke the line to the repayment, in Base blocks. Fastest {bench.fastest.toFixed(1)}&nbsp;s.
           </dd>
         </>
       ) : null}

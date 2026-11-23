@@ -1021,7 +1021,7 @@
     {
       "id": "lpwait",
       "title": "LP withdrawal waits for liquidity, paid the moment a transfer settles (Unichain Sepolia)",
-      "amount": 0.513884,
+      "amount": 0.571701,
       "measured": {
         "label": "from the settlement that freed liquidity to the LP's payout",
         "seconds": 2
@@ -1030,44 +1030,44 @@
         {
           "chain": "uni",
           "label": "WithdrawalRequested: LP asks to withdraw on Unichain, which is short",
-          "tx": "0x6fa7533ea05a2e1ea0043ea7e78c62c470d2498e43ed0459f18ce19c25760ddb",
+          "tx": "0x008d4923f3c7b45722fd9aa74ad9c15a6b7444ae284bb989be2187fc36a92b42",
           "t": 0
         },
         {
           "chain": "lasna",
           "label": "hub: not enough free liquidity on Unichain; the withdrawal waits in line",
-          "tx": "0x1696ee59572421bd70cbbaef044a3afeeb514dfdff15d64d02f2f0819f80f6a9",
+          "tx": "0xf9845194f0fdfd587449272028c56ec7bfc34e62961c34955af0979a463d8592",
           "t": 0
         },
         {
           "chain": "uni",
           "label": "OrderOpened: a user sends from Unichain to Base",
-          "tx": "0xf6c05552cf5c1e0c178c9e1c22de5e2b75155b413c7c25d48b148df0c6eb32ae",
-          "t": 7
+          "tx": "0x38711e898135ec62f9762d8eeae96f47bc1e905d818c05ed561e47c5d3d423f3",
+          "t": 5
         },
         {
           "chain": "base",
           "label": "Delivered: recipient paid on destination",
-          "tx": "0x63733fc09e2b30012623bb5f034ae3e9e3668f28a59e799c6ecf587cf7d71176",
-          "t": 9
+          "tx": "0x2d8f3464ce66cef749402dd0454559ab53a3de5147b38a4c72fc3a462b27597c",
+          "t": 6
         },
         {
           "chain": "uni",
           "label": "Settled: a transfer's escrow joins Unichain's pool",
-          "tx": "0x59700d0bfea63a462f4c19edd030ee023e361157dd8a1582cd8deec704d80fd4",
-          "t": 11
+          "tx": "0x6d96622f013356990375b4bd4ee5a2989674e664270b909f310f7b52ca607271",
+          "t": 8
         },
         {
           "chain": "lasna",
           "label": "hub reacts to the settlement: approves the waiting withdrawal",
-          "tx": "0xee69a59c2ff7d695afce1db1ec72e1648707d56fcc1e347fc3f9943323bfd882",
-          "t": 10
+          "tx": "0x44ff14c8b39068e4bef9f821584573163e5db33c6cf0523e3a3d7490ed5b840a",
+          "t": 7
         },
         {
           "chain": "uni",
           "label": "LpPaid: the waiting LP is paid on Unichain Sepolia",
-          "tx": "0x7f99c5e259e18bbaca7c1e99cc08166778a1d77b2293143c85619cf90c5a21f1",
-          "t": 13
+          "tx": "0xf5580af6ccec85601dc67a7e2bae982d6ba638cf226e0a07d6b87765c39d93d6",
+          "t": 10
         }
       ]
     },
@@ -1128,7 +1128,7 @@
     }
   ],
   "requotes": {
-    "count": 12,
+    "count": 24,
     "minBps": 1,
     "maxBps": 40
   },
@@ -1163,6 +1163,12 @@
       "reserve": 10,
       "triggerBps": 13000,
       "targetBps": 14500
+    },
+    "benchmark": {
+      "count": 10,
+      "median": 1,
+      "fastest": 0.6,
+      "slowest": 1.6
     },
     "rescues": [
       {
