@@ -217,6 +217,7 @@ src/
   ClearlineSpoke.sol         vault + escrow + payout queue (Base Sepolia, Unichain Sepolia)
   erc7683/                   ClearlineResolver, the ERC's interfaces, ERC-7930 addresses
   rescue/                    RescueGuard (a standing-order condition), RescueReceiver, Morpho and Chainlink interfaces
+  examples/ScheduledPayout.sol  a minimal condition: pays a standing order out in parts on a schedule
   interfaces/                IClearlineHub, IClearlineSpoke, IClearlineCondition, IClearlineRecipient
   libraries/OrderLib.sol     the order, the standing order and their ids
 test/
@@ -252,7 +253,7 @@ JUDGES.md                    generated: contracts, every flow with tx links, lat
 Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
 
 ```bash
-forge test                                   # 164 tests: e2e, unit, fuzz, invariants, standing orders, Rescue
+forge test                                   # 167 tests: e2e, unit, fuzz, invariants, standing orders, Rescue
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
 ```
 

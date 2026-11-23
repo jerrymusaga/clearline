@@ -41,25 +41,41 @@ interface IClearlineRecipient {
     function onClearlinePayout(bytes32 orderId, uint256 amount, bytes calldata data) external;
 }`;
 
-const EXAMPLE = `contract MyCondition is AbstractReactive, IClearlineCondition {
-    IClearlineHubRelease public immutable hub; // release(bytes32, uint256), as RescueGuard declares it
-    bytes32 public standingId;
+const EXAMPLE = `// Pays a standing order out in equal parts on a schedule: payroll, vesting, recurring payments.
+// conditionData = abi.encode(uint128 part, uint64 every)
+contract ScheduledPayout is AbstractReactive, IClearlineCondition {
+    function onArmed(bytes32 id, OrderLib.Standing calldata s) external onlyHub {
+        (uint128 part, uint64 every) = abi.decode(s.conditionData, (uint128, uint64));
+        plans[id] = Plan(part, uint128(s.amount), every, 0, false);
+    }
 
-    function onArmed(bytes32 id, OrderLib.Standing calldata s) external {
-        require(msg.sender == address(hub));
-        // Check what you rely on before acting on it: recipient, destination, payout data.
-        standingId = id;
+    function onConfirmed(bytes32 id) external onlyHub {
+        plans[id].live = true; // the escrow is final: start paying
+        plans[id].next = uint64(block.timestamp);
+        ids.push(id);
+        // first plan: start listening to Reactive's cron
+        SYSTEM.subscribe(block.chainid, CRON_SOURCE, cronTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
     }
 
     function react(LogRecord calldata log) external onlySystem {
-        // Your condition, read from the events you subscribed to.
-        if (holds(log)) hub.release(standingId, amountFor(log)); // paid in this same transaction
+        if (log.contractAddress != CRON_SOURCE || log.topic0 != cronTopic) return;
+        for (uint256 i; i < ids.length; ++i) {
+            Plan storage p = plans[ids[i]];
+            if (!p.live || p.left == 0 || block.timestamp < p.next) continue;
+            uint256 amount = p.part < p.left ? p.part : p.left;
+            p.next += p.every;
+            // paid on the other chain by the callback this same transaction requests
+            try IClearlineRelease(hub).release(ids[i], amount) { p.left -= uint128(amount); } catch {}
+            return;
+        }
     }
 
-    function onReleaseClosed(bytes32, bytes32, bool paid, uint256 remaining) external { /* ... */ }
-    function onConfirmed(bytes32) external { /* releases are accepted from now on */ }
-    function onDisarmed(bytes32) external { standingId = bytes32(0); }
-}`;
+    function onReleaseClosed(bytes32 id, bytes32, bool, uint256 remaining) external onlyHub { plans[id].left = uint128(remaining); }
+    function onDisarmed(bytes32 id) external onlyHub { plans[id].live = false; }
+}
+
+// Open one: 300 USDC on Unichain, paid to a recipient on Base as 100 USDC every hour
+spokeUni.openStanding(BASE, recipient, 300e6, address(scheduledPayout), abi.encode(uint128(100e6), uint64(1 hours)), "");`;
 
 /** For developers and solvers: what Clearline exposes, how a condition releases money, and where
  *  every contract lives. A Read surface: plain structure, the real signatures, the real addresses. */
@@ -122,9 +138,11 @@ export function BuildScreen() {
             <code>{INTERFACES}</code>
           </pre>
 
-          <h3 className={s.sub}>A condition, at its smallest</h3>
+          <h3 className={s.sub}>A complete condition: pay on a schedule</h3>
           <p>
-            A sketch of the shape. <a href={source("src/rescue/RescueGuard.sol")}>RescueGuard</a> is the full one: it mirrors a Morpho market and a
+            <a href={source("src/examples/ScheduledPayout.sol")}>ScheduledPayout</a> is a working condition in about 60 lines, shortened here. Its{" "}
+            <a href={source("test/ScheduledPayout.t.sol")}>tests</a> escrow 300 USDC on Unichain and pay it to Base as 100 USDC an hour, and stop when
+            the owner cancels. <a href={source("src/rescue/RescueGuard.sol")}>RescueGuard</a> is the larger one: it mirrors a Morpho market and a
             Chainlink feed from their events and releases what brings a loan back to its target.
           </p>
           <pre className={s.code}>

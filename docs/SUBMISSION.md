@@ -95,7 +95,7 @@ Seven more flows, each with its transactions on all three chains, are in [JUDGES
 
 ## Craft
 
-- **164 tests in public CI**: end-to-end, unit, fuzz and invariants, against a simulated Reactive Network that enforces the 900k reactive gas cap and injects the callback sender the way the real proxy does. Worst-case `react()` uses about 478k gas.
+- **167 tests in public CI**: end-to-end, unit, fuzz and invariants, against a simulated Reactive Network that enforces the 900k reactive gas cap and injects the callback sender the way the real proxy does. Worst-case `react()` uses about 478k gas.
 - **Four bugs found by the test suite** and documented, including two that only the invariant runs surfaced.
 - **One command** for a local three-chain devnet, one for a testnet deploy, and a latency harness that records all three transaction hashes for every order.
 
