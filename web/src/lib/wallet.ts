@@ -141,11 +141,14 @@ export async function switchTo(leg: Leg): Promise<void> {
     await active.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
   } catch (error) {
     const code = (error as { code?: number })?.code;
-    if (code !== 4902 && !/unrecognized|not been added|unknown chain/i.test(message(error))) throw error;
+    // 4902: the wallet does not know the chain. 4100: newer MetaMask refuses a chain this site was
+    // not granted; adding it asks the visitor, grants it and switches.
+    if (code !== 4902 && code !== 4100 && !/unrecognized|not been added|unknown chain|not been authorized/i.test(message(error))) throw error;
     await active.request({
       method: "wallet_addEthereumChain",
       params: [{ chainId, chainName: leg.name, nativeCurrency: leg.chain.nativeCurrency, rpcUrls: leg.rpc, blockExplorerUrls: [leg.explorer] }],
     });
+    await active.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
   }
   set({ chainId: leg.chain.id });
 }
