@@ -101,22 +101,26 @@ export function MyRun({ session, bar = true }: { session: Session; bar?: boolean
   const run = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
-  // The bar grows with the wall clock until the payout is seen, then rests at the measured time.
+  // Until the payout is found the bar waits at zero; then it is drawn at real speed from the two
+  // blocks' timestamps, so it never shows a time other than the measured one.
+  const paidSeconds = transfer.paid?.seconds;
   useEffect(() => {
     const el = run.current;
     if (!el) return;
-    if (transfer.paid) {
-      el.style.setProperty("--t", String(transfer.paid.seconds));
-      return;
-    }
+    el.style.setProperty("--t", "0");
+    if (paidSeconds === undefined) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return void el.style.setProperty("--t", String(paidSeconds));
     let frame = 0;
-    const tick = () => {
-      el.style.setProperty("--t", String((Date.now() - transfer.seenAt) / 1000));
-      frame = requestAnimationFrame(tick);
+    let start = 0;
+    const tick = (now: number) => {
+      if (!start) start = now;
+      const t = Math.min(paidSeconds, (now - start) / 1000);
+      el.style.setProperty("--t", String(t));
+      if (t < paidSeconds) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [transfer.paid, transfer.seenAt]);
+  }, [paidSeconds, transfer.orderId]);
 
   useEffect(() => {
     if (transfer.done) return;

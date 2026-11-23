@@ -144,28 +144,41 @@ export function TwoChains() {
     return () => cancelAnimationFrame(frame);
   }, [index, mine, seconds, drawTo, preparing]);
 
-  // The visitor's own transfer runs in the lanes, and the replay rests: the bar grows with the
-  // clock until the payout is seen, then rests at the seconds measured from the blocks.
+  // The visitor's own transfer takes the lanes and the replay rests. Until the payout is found the
+  // clock holds at zero; then the run is drawn at real speed from the two blocks' timestamps, the
+  // same rule as every replay, so the seconds on screen are always the measured ones.
+  const [mineLanded, setMineLanded] = useState(false);
+  const paidSeconds = mine?.paid?.seconds;
   useEffect(() => {
     const el = field.current;
     if (!el || !mine) return;
-    if (mine.paid) {
-      el.style.setProperty("--t", String(mine.paid.seconds));
-      clock.current?.show(mine.paid.seconds, true);
-      layout();
-      drawTo(mine.paid.seconds);
+    setMineLanded(false);
+    el.style.setProperty("--t", "0");
+    clock.current?.show(0, false);
+    if (paidSeconds === undefined) return;
+    layout();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.style.setProperty("--t", String(paidSeconds));
+      clock.current?.show(paidSeconds, true);
+      drawTo(paidSeconds);
+      setMineLanded(true);
       return;
     }
     let frame = 0;
-    const tick = () => {
-      const t = (Date.now() - mine.seenAt) / 1000;
+    let start = 0;
+    const tick = (now: number) => {
+      if (!start) start = now;
+      const t = Math.min(paidSeconds, (now - start) / 1000);
       el.style.setProperty("--t", String(t));
-      clock.current?.show(t, false);
-      frame = requestAnimationFrame(tick);
+      clock.current?.show(t, t >= paidSeconds);
+      drawTo(t);
+      if (t < paidSeconds) frame = requestAnimationFrame(tick);
+      else setMineLanded(true);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [mine, layout, drawTo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mine?.orderId, paidSeconds, layout, drawTo]);
 
   // The judge's hairline: a cursor across the lanes that reads the time under the pointer.
   const readHair = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -179,7 +192,7 @@ export function TwoChains() {
   };
 
   const run = () => (
-    <div className={track.run} data-landed={mine ? Boolean(mine.paid) : landed} style={{ "--until": running ? 9999 : seconds } as React.CSSProperties}>
+    <div className={track.run} data-landed={mine ? mineLanded : landed} style={{ "--until": running ? 9999 : seconds } as React.CSSProperties}>
       <span className={track.bar} />
       <span className={track.finish} />
       <span className={track.mark}>
@@ -214,8 +227,8 @@ export function TwoChains() {
                 <p>
                   {mine
                     ? mine.paid
-                      ? `Your transfer: paid ${mine.paid.seconds} s after your deposit's block, by block timestamps.`
-                      : "Your transfer, live."
+                      ? `Your transfer: paid ${mine.paid.seconds} s after your deposit's block, drawn from the block timestamps.`
+                      : "Your deposit is in a block. Waiting for the payout."
                     : (
                       <>
                         A real testnet transfer, replayed at real speed.
