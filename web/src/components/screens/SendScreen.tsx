@@ -50,7 +50,7 @@ export function SendScreen() {
       <section className={`wrap ${w.band}`} aria-labelledby="send-title">
         <h1 id="send-title">Send USDC</h1>
         <p className={w.lead}>
-          Paid on the other chain about two seconds after your deposit lands. One signature, with gas on the chain you send from.
+          Paid on the other chain about two seconds after your deposit lands. One transaction, plus an approval the first time, with gas on the chain you send from.
         </p>
         {state && state.status !== "open" ? <p className={w.lead}>{state.reason}</p> : null}
       </section>

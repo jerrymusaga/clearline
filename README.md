@@ -82,8 +82,9 @@ whole bridge, and anyone can open a route with nothing but liquidity providers.
   the hub hears it again by asking again. The two that start something, a new order and a new LP deposit,
   can be emitted again by anyone (`announce`, `announceDeposit`); the hub ignores an order it already
   tracks, credits a deposit once, and keeps its books exact in whatever order things arrive.
-- **One signature, one transaction.** `openWithPermit` takes an EIP-2612 signature, so bridging USDC
-  needs no separate approval.
+- **Send without a signed permit.** The vault takes a plain approval plus `openAtLeast`, which bounds the
+  fee the sender accepts; `openWithPermit` (EIP-2612) does it in one transaction. The site uses the
+  approval: wallets' security checks flag a token-permit signature on an unfamiliar site as a drainer.
 - **Fees that follow inventory.** The hub knows each chain's free liquidity, so it prices each route by how
   scarce its destination is: five tiers, from 1 bps when the destination holds far more than its share to
   40 bps when it is nearly empty. It requotes on the order that moves the balance, before that order is

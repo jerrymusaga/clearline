@@ -12,7 +12,7 @@ const BUTTON: Record<string, string> = {
   idle: "Send",
   connecting: "Connecting",
   checking: "Checking",
-  signing: "Sign in wallet",
+  approving: "Approve in wallet",
   confirming: "Confirm in wallet",
   waiting: "Sending",
 };

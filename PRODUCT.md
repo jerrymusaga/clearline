@@ -41,7 +41,7 @@ The first thing a visitor should understand is speed: USDC arrives on the other 
 
 ## Capabilities and Constraints
 
-- One signature to send: `openWithPermit` (EIP-2612), with a minimum-received guard.
+- Sending is one transaction (`openAtLeast`, with a minimum-received guard), plus an approval the first time. The vault also offers `openWithPermit` (EIP-2612), but the site does not ask for permit signatures: MetaMask's security checks flagged that pattern on our domain as malicious.
 - Before signing, the contracts can tell the user: the fee for this direction now (1 to 40 bps, 5 when the pool is balanced), what they will receive, whether the transfer is within the instant budget or will be held about 60 s, and whether the destination is short of liquidity (the payout then queues).
 - Outcomes a transfer can have: paid in seconds; held for finality, then paid; queued, then paid; expired and refunded in full on the origin; filled by a solver; missed by the hub and announced again, which anyone can do.
 - Standing orders: open with an amount, a condition contract and two data fields; released in parts only after the escrow is final; a part the destination cannot pay returns to the order; the owner can cancel and is refunded what was never released.

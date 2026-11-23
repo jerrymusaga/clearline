@@ -3,7 +3,6 @@ import {
   ContractFunctionRevertedError,
   getAbiItem,
   parseEventLogs,
-  parseSignature,
   zeroAddress,
   type Address,
   type Hex,
@@ -91,7 +90,7 @@ export function quote(route: DirectionState, amount: bigint): Quote {
 
 // ------------------------------------------------------------------------------- sending
 
-export type SendPhase = "checking" | "signing" | "confirming" | "waiting";
+export type SendPhase = "checking" | "approving" | "confirming" | "waiting";
 
 export class SendError extends Error {
   constructor(
@@ -103,19 +102,11 @@ export class SendError extends Error {
   }
 }
 
-const PERMIT_TYPES = {
-  Permit: [
-    { name: "owner", type: "address" },
-    { name: "spender", type: "address" },
-    { name: "value", type: "uint256" },
-    { name: "nonce", type: "uint256" },
-    { name: "deadline", type: "uint256" },
-  ],
-} as const;
-
 /**
- * Escrow `amount` on `from` for delivery on the other chain: one signature (an EIP-2612 permit, in
- * place of an approval transaction) and one transaction. Resolves once the transaction is in a block.
+ * Escrow `amount` on `from` for delivery on the other chain: an approval of exactly `amount` when the
+ * vault's allowance is short, then one transaction. A plain approval rather than a signed permit,
+ * because wallets' security checks treat a permit signature on an unfamiliar site as a drainer.
+ * Resolves once the transaction is in a block.
  */
 export async function sendTransfer(
   wallet: WalletClient,
@@ -131,12 +122,10 @@ export async function sendTransfer(
   const recipient = input.recipient ?? account.address;
 
   onPhase("checking");
-  const [balance, gas, nonce, name, version, destFrom, lasnaFrom] = await Promise.all([
+  const [balance, gas, allowance, destFrom, lasnaFrom] = await Promise.all([
     origin.readContract({ address: leg.usdc, abi: erc20Abi, functionName: "balanceOf", args: [account.address] }),
     origin.getBalance({ address: account.address }),
-    origin.readContract({ address: leg.usdc, abi: erc20Abi, functionName: "nonces", args: [account.address] }),
-    origin.readContract({ address: leg.usdc, abi: erc20Abi, functionName: "name" }),
-    origin.readContract({ address: leg.usdc, abi: erc20Abi, functionName: "version" }).catch(() => "1"),
+    origin.readContract({ address: leg.usdc, abi: erc20Abi, functionName: "allowance", args: [account.address, leg.spoke] }),
     clients[to].getBlockNumber(),
     lasnaClient.getBlockNumber(),
   ]);
@@ -150,28 +139,22 @@ export async function sendTransfer(
     throw new SendError(`This wallet has no ETH on ${leg.name} to pay for gas.`, { label: `Get test ETH for ${leg.name}`, href: leg.gasFaucet });
   }
 
-  const now = BigInt(Math.floor(Date.now() / 1000));
-  const permitDeadline = now + 20n * 60n;
-  const fillDeadline = now + 10n * 60n; // unpaid by then, the order is refunded in full on the origin
-
   let hash: Hex;
   try {
-    onPhase("signing");
-    const signature = await wallet.signTypedData({
-      account,
-      domain: { name, version, chainId: leg.chain.id, verifyingContract: leg.usdc },
-      types: PERMIT_TYPES,
-      primaryType: "Permit",
-      message: { owner: account.address, spender: leg.spoke, value: input.amount, nonce, deadline: permitDeadline },
-    });
-    const { r, s, yParity } = parseSignature(signature);
+    if (allowance < input.amount) {
+      onPhase("approving");
+      const approval = await wallet.writeContract({ address: leg.usdc, abi: erc20Abi, functionName: "approve", args: [leg.spoke, input.amount], account, chain: leg.chain });
+      const approved = await origin.waitForTransactionReceipt({ hash: approval, pollingInterval: 300 });
+      if (approved.status !== "success") throw new SendError("The approval was included but reverted. Nothing was sent.");
+    }
 
     onPhase("confirming");
+    const fillDeadline = BigInt(Math.floor(Date.now() / 1000)) + 10n * 60n; // unpaid by then, refunded in full on the origin
     const request = {
       address: leg.spoke,
       abi: spokeAbi,
-      functionName: "openWithPermit",
-      args: [BigInt(LEGS[to].chain.id), recipient, input.amount, fillDeadline, input.minAmountOut, { deadline: permitDeadline, v: yParity + 27, r, s }],
+      functionName: "openAtLeast",
+      args: [BigInt(LEGS[to].chain.id), recipient, input.amount, fillDeadline, input.minAmountOut],
       account,
       chain: leg.chain,
     } as const;
