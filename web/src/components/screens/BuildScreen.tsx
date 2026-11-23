@@ -160,6 +160,16 @@ export function BuildScreen() {
           <pre className={s.code}>
             <code>{EXAMPLE}</code>
           </pre>
+          <p>
+            It runs on Lasna (<a href="https://lasna.reactscan.net/address/0xbA34d09dDFb73351201E4410DD9F8475822bc905">contract</a>). A live plan:
+            3 USDC escrowed on Unichain Sepolia (<a href="https://sepolia.uniscan.xyz/tx/0x257f5ce35560934087ba053a43efeab239d2cd94c5c8a48bbc36ada35619c2fd">opened</a>),
+            paid to Base Sepolia as 1 USDC every 20 minutes. The condition listens to a cron that ticks about every 18 minutes, so each part
+            goes out at the first tick after it falls due, and each reached Base 1 s after its release (
+            <a href="https://sepolia.basescan.org/tx/0x44e8e9c32d74a4567435ebde636720f22222258e9ca5b990df8d315d5f5717fb">part 1</a>,{" "}
+            <a href="https://sepolia.basescan.org/tx/0xb7a8f49f8761a21d01a2c8422c8835b3081a312a672618342e0e6dbe44c2507c">part 2</a>,{" "}
+            <a href="https://sepolia.basescan.org/tx/0x5c4f17a23fc4b7157c58dbdde6d40999f39fe8ed59ddf3cf310d8bc126ea6771">part 3</a>). No one sent a
+            transaction after the first.
+          </p>
 
           <h3 className={s.sub}>Limits</h3>
           <table className={`${w.table} ${s.limits}`}>

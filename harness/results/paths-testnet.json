@@ -1,6 +1,6 @@
 {
   "network": "testnet",
-  "generatedAt": "2026-11-23T21:23:31.795Z",
+  "generatedAt": "2026-11-23T21:44:31.652Z",
   "hub": "0xfca0BdB6E2C0DCFF3b133A5A2Aa9138C87B9BD42",
   "paths": [
     {
@@ -437,62 +437,62 @@
       "id": "lpwait",
       "title": "LP withdrawal waits for liquidity, paid the moment a transfer settles (Unichain Sepolia)",
       "proves": "A withdrawal that the chain cannot cover is not refused: it waits in line on the hub, its shares still earning. When a transfer from Unichain settles its escrow into Unichain's pool, the hub approves the withdrawal in its reaction to that settlement, and the LP is paid one hop later.",
-      "amount": 0.571701,
+      "amount": 0.573281,
       "entries": [
         {
           "chain": "lasna",
           "label": "hub: not enough free liquidity on Unichain; the withdrawal waits in line",
-          "tx": "0xf9845194f0fdfd587449272028c56ec7bfc34e62961c34955af0979a463d8592",
-          "block": 9085709,
-          "ts": 1795468989,
+          "tx": "0x4c01653c9acca2b251e7c3c69d7cbdf3c3d623a68caa93dfa5c78145e5cc60f9",
+          "block": 9086895,
+          "ts": 1795470248,
           "rank": 1
         },
         {
           "chain": "uni",
           "label": "WithdrawalRequested: LP asks to withdraw on Unichain, which is short",
-          "tx": "0x008d4923f3c7b45722fd9aa74ad9c15a6b7444ae284bb989be2187fc36a92b42",
-          "block": 68616562,
-          "ts": 1795468990,
+          "tx": "0xda618c251474b52f48db90b3656c15d781dcf3815a3909adaee8fcdb7347c5a9",
+          "block": 68617821,
+          "ts": 1795470249,
           "rank": 0
         },
         {
           "chain": "uni",
           "label": "OrderOpened: a user sends from Unichain to Base",
-          "tx": "0x38711e898135ec62f9762d8eeae96f47bc1e905d818c05ed561e47c5d3d423f3",
-          "block": 68616567,
-          "ts": 1795468995,
+          "tx": "0xb0c29c2409472e68d72a5430469f28bac03ee87c47b87258c0dabdab1aa7be95",
+          "block": 68617827,
+          "ts": 1795470255,
           "rank": 2
         },
         {
           "chain": "base",
           "label": "Delivered: recipient paid on destination",
-          "tx": "0x2d8f3464ce66cef749402dd0454559ab53a3de5147b38a4c72fc3a462b27597c",
-          "block": 62735637,
-          "ts": 1795468996,
+          "tx": "0xad3d7ce27b847a2b0fe98755b7962e0d2994c1318a053eb5792652e1ec3c3f83",
+          "block": 62741937,
+          "ts": 1795470256,
           "rank": 7
         },
         {
           "chain": "lasna",
           "label": "hub reacts to the settlement: approves the waiting withdrawal",
-          "tx": "0x44ff14c8b39068e4bef9f821584573163e5db33c6cf0523e3a3d7490ed5b840a",
-          "block": 9085717,
-          "ts": 1795468997,
+          "tx": "0x90bb6cceafb137f574c781e0c60ffccb4bc34cc647bb575d5e84ad6c85bf6aa6",
+          "block": 9086904,
+          "ts": 1795470257,
           "rank": 6
         },
         {
           "chain": "uni",
           "label": "Settled: a transfer's escrow joins Unichain's pool",
-          "tx": "0x6d96622f013356990375b4bd4ee5a2989674e664270b909f310f7b52ca607271",
-          "block": 68616570,
-          "ts": 1795468998,
+          "tx": "0xbdd03fe97f4d2d0298c3731d09fd13f3c482eb827ae6dad5a28b64a1b7300e24",
+          "block": 68617830,
+          "ts": 1795470258,
           "rank": 5
         },
         {
           "chain": "uni",
           "label": "LpPaid: the waiting LP is paid on Unichain Sepolia",
-          "tx": "0xf5580af6ccec85601dc67a7e2bae982d6ba638cf226e0a07d6b87765c39d93d6",
-          "block": 68616572,
-          "ts": 1795469000,
+          "tx": "0xba5af8cb4d3557c43313829eb9f990ce6f02e446554a2c29eeaf4b7f9e465a04",
+          "block": 68617832,
+          "ts": 1795470260,
           "rank": 7
         }
       ],
