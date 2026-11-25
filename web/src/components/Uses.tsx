@@ -1,21 +1,34 @@
 import Link from "next/link";
-import { rescue, stats } from "@/lib/recorded";
+import { conditions, rescue, stats } from "@/lib/recorded";
 import styles from "./Uses.module.css";
 
 const USES = [
-  { name: "Send", text: "USDC to the other chain, paid about two seconds after your deposit lands.", href: "/send", action: "Send USDC" },
+  { name: "Send", text: "When you send USDC on one chain, it is paid on the other about two seconds later.", href: "/send", action: "Send USDC" },
   {
-    name: "Protect a loan",
-    text: "Keep USDC on Unichain. If your Morpho loan on Base falls under the line you set, it is repaid from there in about two seconds.",
+    name: "Pay when",
+    text: "When something happens, such as a price crossing your line, anyone on the other chain is paid. You write a rule, not a contract.",
+    href: "/when",
+    action: "Pay when",
+  },
+  {
+    name: "Rescue",
+    text: "When your Morpho loan on Base falls under the line you set, USDC you keep on Unichain repays it.",
     href: "/rescue",
     action: "Protect a loan",
   },
-  { name: "Earn", text: "Add USDC to the pool every transfer is paid from, and earn its fee.", href: "/pool", action: "See the pool" },
+  { name: "Earn", text: "Every payment comes from one pool on both chains. Add USDC to it and earn its fee.", href: "/pool", action: "See the pool" },
+  {
+    name: "Build",
+    text: "Write your own when: a contract on Reactive Network that decides, and Clearline pays for it.",
+    href: "/build",
+    action: "Build on it",
+  },
 ];
 
-/** Under the hero: what Clearline does, one line each, then the measured proof in one sentence. */
+/** Under the hero: each thing Clearline does, as the event that sets it off, then the measured proof. */
 export function Uses() {
-  const repaid = rescue?.rescues[0];
+  const bench = rescue?.benchmark;
+  const price = conditions?.triggerRuns.find((r) => r.mode === "price" && r.baseBlocks !== null);
   return (
     <section className={`sheet ${styles.sheet}`} aria-labelledby="uses-title">
       <div className="wrap">
@@ -34,17 +47,18 @@ export function Uses() {
           ))}
         </ul>
         <p className={styles.proof}>
-          Measured on testnet: <b>{stats.count} of {stats.count}</b> transfers paid{" "}
-          <b>
-            {stats.fastest} to {stats.slowest} s
-          </b>{" "}
-          after their origin block, median <b>{stats.median} s</b>
-          {repaid ? (
+          Measured on testnet: <b>{stats.count} of {stats.count}</b> transfers paid a median <b>{stats.median} s</b> after their origin block
+          {bench ? (
             <>
-              , and a loan repaid <b>{repaid.seconds} s</b> after the borrow that put it under its line
+              ; {bench.count} loans repaid a median <b>{bench.median.toFixed(1)} s</b> after the borrow that put them under their line
             </>
           ) : null}
-          . Nothing off-chain sits between the chains: one contract on Reactive Network does the work.{" "}
+          {price?.baseBlocks ? (
+            <>
+              ; a payment made <b>{(price.baseBlocks * 0.2).toFixed(1)} s</b> after a Chainlink update crossed its line
+            </>
+          ) : null}
+          . Contracts on Reactive Network decide every one; nothing off-chain sits between the chains.{" "}
           <Link href="/results">Every transaction</Link> &middot; <Link href="/build">How it works</Link>
         </p>
       </div>

@@ -1173,6 +1173,7 @@
     "rescues": [
       {
         "seconds": 1,
+        "blockSeconds": 1,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0xabdb7a13d6b330a392a743f826c1c8d745286a7b1f9f331dcc9de526ed1d7293",
@@ -1187,6 +1188,7 @@
       },
       {
         "seconds": 1,
+        "blockSeconds": 1,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0x68a4b5480d288b1442716932600d464ae9bd6f6ac9a2948e1bf2ce631c0f2a60",
@@ -1201,6 +1203,7 @@
       },
       {
         "seconds": 0,
+        "blockSeconds": 0.8,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0xa9a58537d91fca983cb0cdace375c5ab8152e20c01e94509fadd183721c7646b",
@@ -1215,6 +1218,7 @@
       },
       {
         "seconds": 1,
+        "blockSeconds": 1,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0xdf189c6a6bd5ca9ed566b7565ef45b75d28720a438b8d0fea1b871e57dc2106c",
@@ -1229,6 +1233,7 @@
       },
       {
         "seconds": 2,
+        "blockSeconds": 2,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0x5f3c63517a351eea08fe62b57dd1bdbf19b54efbca00d8671e0f3cd097f9208e",
@@ -1243,6 +1248,7 @@
       },
       {
         "seconds": 1,
+        "blockSeconds": 0.8,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0xcd9f06b1e65ab36108fe49e96f162da1c7096f25f91476aa265940307285c16b",
@@ -1257,6 +1263,7 @@
       },
       {
         "seconds": 1,
+        "blockSeconds": 1.2,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0xfbdaf7341a41795321c22c6e722378e0e190e4fb125a76b6059427a3bcf47e02",
@@ -1271,6 +1278,7 @@
       },
       {
         "seconds": 1,
+        "blockSeconds": 0.8,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0x3444e90a2a2df4a21e9ba3a0bd0a09d70d162ac8fa8ca557603134b9bee3f7ad",
@@ -1285,6 +1293,7 @@
       },
       {
         "seconds": 1,
+        "blockSeconds": 0.8,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0xb0b50eac81920cbc3753cf9bcfa708f71ae5b128e796191ecbcff765037cc468",
@@ -1299,6 +1308,7 @@
       },
       {
         "seconds": 2,
+        "blockSeconds": 1.4,
         "repaid": 1.600332,
         "trigger": {
           "tx": "0x1065408c22d6b41f2aa32db18aa72fd2f0c80cdd28f4ba3d0c1ad783c535f7ab",
@@ -1322,6 +1332,7 @@
         "mode": "market",
         "outcome": "yes",
         "line": null,
+        "direction": null,
         "observed": null,
         "amount": 5,
         "opened": "0x8b1037f8595de655779fc000b99aecd912a5f232e182e22509a9e48eb9248044",
@@ -1336,6 +1347,7 @@
         "mode": "market",
         "outcome": "no",
         "line": null,
+        "direction": null,
         "observed": null,
         "amount": 5,
         "opened": "0xa4f0698a9b7a706bd2906ed196351fd10d7cb3f7b0dad2ce4873c8ca7e291532",
@@ -1350,6 +1362,7 @@
         "mode": "price",
         "outcome": null,
         "line": "1638.43",
+        "direction": "below",
         "observed": "1636.12722613",
         "amount": 25,
         "opened": "0xdc1640e191822cf50d148c146daf6ceb833398e8925f08afd16e583d1c4c2c43",

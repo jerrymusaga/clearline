@@ -19,6 +19,6 @@
   width: 0.24em;
 }
 
-.clock[data-landed="true"] span[data-tenths] {
+.clock[data-landed="true"]:not([data-tenths-kept]) span[data-tenths] {
   display: none;
 }

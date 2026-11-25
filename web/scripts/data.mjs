@@ -143,6 +143,8 @@ const rescue =
         })(),
         rescues: (rescueFile?.rescues ?? []).map((r) => ({
           seconds: r.seconds,
+          // Base blocks (200 ms each) from the event to the repayment, the finer figure.
+          blockSeconds: r.blockSeconds ?? null,
           repaid: Number(r.repaidUsdc),
           trigger: { tx: r.trigger.tx, what: r.trigger.what },
           release: r.release.tx,
@@ -168,6 +170,7 @@ const conditions = conditionsFile
         mode: r.mode,
         outcome: r.outcome ?? null,
         line: r.line ?? null,
+        direction: r.direction ?? (r.mode === "price" ? "above" : null),
         observed: r.observed ?? null,
         amount: Number(r.amount) / 1e6,
         opened: r.opened.tx,

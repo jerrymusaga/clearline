@@ -48,6 +48,8 @@ export const across = data.across as {
  *  Clearline's release (one Lasna transaction), and the payout that repaid the loan. */
 export type RecordedRescue = {
   seconds: number;
+  /** Seconds counted in Base blocks (200 ms each) from the event to the repayment; null when not recorded. */
+  blockSeconds: number | null;
   repaid: number;
   trigger: { tx: string; what: string };
   release: string;
@@ -79,6 +81,8 @@ export type TriggerRun = {
   mode: "market" | "price";
   outcome: "yes" | "no" | null;
   line: string | null;
+  /** For a price: whether it paid when the price went above or below the line. */
+  direction: "above" | "below" | null;
   observed: string | null;
   amount: number;
   opened: `0x${string}`;

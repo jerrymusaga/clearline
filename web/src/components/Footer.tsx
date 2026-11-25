@@ -1,5 +1,5 @@
 import { HUB, HUB_MODULE, LEGS, REPO, addressUrl } from "@/lib/config";
-import { rescue } from "@/lib/recorded";
+import { conditions, rescue } from "@/lib/recorded";
 import styles from "./Footer.module.css";
 
 const CONTRACTS = [
@@ -11,6 +11,7 @@ const CONTRACTS = [
   { role: "Resolver (ERC-7683)", chain: LEGS.uni.name, key: "uni" as const, address: LEGS.uni.resolver },
   { role: "Rescue guard", chain: "Reactive Lasna", key: "lasna" as const, address: rescue?.guard },
   { role: "Rescue receiver", chain: LEGS.base.name, key: "base" as const, address: rescue?.receiver },
+  { role: "EventTrigger", chain: "Reactive Lasna", key: "lasna" as const, address: conditions?.eventTrigger },
 ].filter((c) => c.address);
 
 export function Footer() {
@@ -19,7 +20,7 @@ export function Footer() {
       <div className={`wrap ${styles.grid}`}>
         <div className={styles.about}>
           <span className={`track-voice ${styles.mark}`}>Clearline</span>
-          <p>USDC between Base Sepolia and Unichain Sepolia, through one contract on Reactive Network. Testnet only, unaudited.</p>
+          <p>Payments between Base Sepolia and Unichain Sepolia that contracts on Reactive Network decide. Testnet only, unaudited.</p>
           <div className={styles.links}>
             <a href={REPO}>Source on GitHub</a>
             <a href={`${REPO}/blob/main/JUDGES.md`}>Evidence, transaction by transaction</a>

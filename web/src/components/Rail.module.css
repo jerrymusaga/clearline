@@ -1,0 +1,190 @@
+/* Marks and plates near the course's end never widen the page. */
+.hero {
+  overflow-x: clip;
+}
+
+/* The landing's track: one rail, different events. Reactive Network is the infield every run crosses. */
+
+/* The four kinds of run, as a ruled row on the track: what happened, and its measured time. */
+.whens {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 0 clamp(0.75rem, 1.6vh, 1.25rem);
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid rgb(255 255 255 / 0.5);
+}
+
+.whens li + li {
+  border-left: 2px solid rgb(255 255 255 / 0.5);
+}
+
+.whens button {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 0.625rem;
+  border: 0;
+  background: transparent;
+  color: var(--paint);
+  text-align: left;
+  font-weight: 600;
+  transition: background-color var(--quick);
+}
+
+.whens li:first-child button {
+  padding-left: 0;
+}
+
+.whens button:hover {
+  background: var(--track-deep);
+}
+
+.whens button span {
+  text-decoration: underline 3px transparent;
+  text-underline-offset: 0.35em;
+}
+
+/* The one playing is underlined in paint, like the current page in the header. */
+.whens button[aria-pressed="true"] span {
+  text-decoration-color: var(--paint);
+}
+
+/* Measured times: timing yellow in the track voice. */
+.whens b {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--time);
+}
+
+/* Reactive Network: wider than the chains, because every run is decided here. */
+.infield {
+  min-height: calc(var(--lane) * 1.25);
+}
+
+.rnName {
+  font-size: 2rem;
+}
+
+/* Reactive's decision: a node where the path crosses the infield, and a plate saying what was tested.
+   The plate sits on the side of the node the path does not use, so no stroke crosses it. */
+.decision {
+  position: absolute;
+  left: calc(100% * var(--at) / var(--span));
+  top: 50%;
+  translate: 0.875rem calc(-100% - 0.625rem);
+  padding: 0.3rem 0.625rem 0.25rem;
+  background: var(--paint);
+  color: var(--track-deep);
+  font-weight: 700;
+  font-size: var(--step-0);
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.decision[data-place="below"] {
+  translate: 0.875rem 0.625rem;
+}
+
+.decision::before {
+  content: "";
+  position: absolute;
+  left: calc(-0.875rem - 0.5rem);
+  top: calc(100% + 0.625rem - 0.5rem);
+  width: 1rem;
+  height: 1rem;
+  background: var(--paint);
+}
+
+.decision[data-place="below"]::before {
+  top: calc(-0.625rem - 0.5rem);
+}
+
+.decision[data-shown="true"] {
+  visibility: visible;
+  animation: decide 420ms steps(2, jump-none) 1;
+}
+
+@keyframes decide {
+  from {
+    background: var(--time);
+    color: var(--ink);
+  }
+}
+
+/* Where the USDC came from, when the event and the payment are on the same chain. */
+.held {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.held::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--paint);
+  background: var(--paint);
+}
+
+.held::after {
+  content: attr(data-label);
+}
+
+.when {
+  font-size: var(--step-0);
+  font-weight: 700;
+  line-height: 1.35;
+  margin-bottom: 0.25rem;
+}
+
+/* The money's way in: from the USDC held on the other chain to Reactive's decision, drawn when it decides. */
+.source {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.6);
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+  visibility: hidden;
+}
+
+.source[data-shown="true"] {
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decision[data-shown="true"] {
+    animation: none;
+  }
+}
+
+@media (max-width: 60rem) {
+  .whens {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .whens li:nth-child(3) {
+    border-left: 0;
+  }
+
+  .whens li:nth-child(n + 3) {
+    border-top: 2px solid rgb(255 255 255 / 0.5);
+  }
+
+  .whens li:nth-child(3) button {
+    padding-left: 0;
+  }
+
+  .rnName {
+    font-size: 1.75rem;
+  }
+}
