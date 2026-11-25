@@ -37,11 +37,11 @@ const repoUrl = process.env.REPO_URL ?? "https://github.com/jerrymusaga/clearlin
 const appUrl = process.env.APP_URL ?? "https://clearline-transfer.vercel.app";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 167;
+const TEST_COUNT = 200;
 /** Highest react() gas in the suite, against Reactive's 900k cap: the Rescue guard during a crash
  *  that puts 16 loans under their lines at once (`forge test --mt Crash -vv`); the hub's own worst
  *  is 472k, approving a waiting LP withdrawal (`--mt GasCap -vv`). */
-const WORST_REACT_GAS = "478k";
+const WORST_REACT_GAS = "668k (EventTrigger deciding eight orders and paying one)";
 const ANNOUNCEMENT = "https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/";
 
 // ------------------------------------------------------------------------------ evidence
@@ -78,6 +78,14 @@ type RescueRecord = { trigger: RescueStep; release: RescueStep; payout: RescueSt
 const rescueResults: { rescues: RescueRecord[]; guards?: { guard: string; followed: string; end: string | null; measured?: string }[]; loan?: { triggerBps: number; targetBps: number } } | undefined =
   existsSync(rescueResultsFile) ? JSON.parse(readFileSync(rescueResultsFile, "utf8")) : undefined;
 const firstRescue = rescueResults?.rescues?.[0];
+
+/** EventTrigger: its address and its live runs (results/event-trigger-<net>.json). */
+const conditionsDep = dep("conditions-lasna.json");
+const demoDep = dep("demo-84532.json");
+type TriggerStep = { chain: "base" | "uni" | "lasna"; tx: string };
+type TriggerRun = { mode: "market" | "price"; outcome?: string; line?: string; observed?: string; amount: string; opened: TriggerStep; confirmed?: TriggerStep; event: TriggerStep; decided: TriggerStep; release?: TriggerStep; outcomeTx: TriggerStep; baseBlocks?: number; seconds?: number };
+const triggerFile = resolve(resultsDir, `event-trigger-${network}.json`);
+const triggerRuns: TriggerRun[] = existsSync(triggerFile) ? JSON.parse(readFileSync(triggerFile, "utf8")).runs : [];
 const bot: Summary | undefined = botRows.length ? summarize(botRows) : undefined;
 
 function botAddress(): string | undefined {
@@ -252,6 +260,9 @@ function judgesMd(settings: Awaited<ReturnType<typeof hubSettings>>): string {
     ...(rescueLasna?.guard ? [`| RescueGuard (reactive, a standing-order condition) | Reactive Lasna (5318007) | ${addrLink("lasna", rescueLasna.guard)} |`] : []),
     ...(rescueBase?.receiver ? [`| RescueReceiver (repays the Morpho loan inside the payout) | Base Sepolia | ${addrLink("base", rescueBase.receiver)} |`] : []),
     ...(rescueBase?.oracle ? [`| Morpho Blue WETH/USDC market (86% LLTV), oracle from Morpho's factory on Chainlink ETH/USD | Base Sepolia | market \`${rescueBase.marketId}\`, oracle ${addrLink("base", rescueBase.oracle)} |`] : []),
+    ...(conditionsDep?.eventTrigger ? [`| EventTrigger (reactive, a condition any standing order can name) | Reactive Lasna (5318007) | ${addrLink("lasna", conditionsDep.eventTrigger)} |`] : []),
+    ...(conditionsDep?.scheduledPayout ? [`| ScheduledPayout (reactive, the example condition) | Reactive Lasna (5318007) | ${addrLink("lasna", conditionsDep.scheduledPayout)} |`] : []),
+    ...(demoDep?.market ? [`| DemoMarket (a testnet market for EventTrigger demos) | Base Sepolia | ${addrLink("base", demoDep.market)} |`] : []),
   ].join("\n");
 
   return `# For judges: verify Clearline in two minutes
@@ -276,27 +287,31 @@ What to look for: the Lasna transaction is the hub's \`react()\` call; open it t
 
 ${rescueSection()}
 
-## 4. Every flow, on-chain
+## 4. A payment an event decides
+
+${triggerSection()}
+
+## 5. Every flow, on-chain
 
 ${others.length ? others.map((x) => (x.skipped ? skippedFlow(x) : `### ${x.title}\n\n${x.proves}${x.id === "missed" ? missedTiming(x) : ""}${x.measured ? ` **${x.measured.seconds} s** ${x.measured.label}, by block timestamps.` : ""}\n\n${timelineTable(x.entries)}`)).join("\n\n") : PENDING("npm run paths -- --network testnet")}
 
-## 5. Latency
+## 6. Latency
 
 How it is measured: [docs/LATENCY.md](docs/LATENCY.md). Raw rows, with all three transaction hashes per order, are in \`harness/results/\`.
 
 ${latencyTable(latency)}
 
-## 6. Fees that followed inventory
+## 7. Fees that followed inventory
 
 ${requotesSection()}
 
-## 7. Settings that bound risk
+## 8. Settings that bound risk
 
 ${settings ? `- Instant budget into each chain: **${settings.cap} USDC**, refilling at **${settings.refill} USDC/s**. Orders above what is left wait **${settings.finality} s** before payout.
 - Worst case if an origin deposit were reorganized away after an instant payout, over a 60 s window: ${settings.cap} + ${settings.refill} × 60 = **${(settings.cap + settings.refill * 60).toFixed(2)} USDC**. Held orders, standing orders and LP deposits add nothing to it: after the finality delay the hub asks the origin whether the money is still there, and pays against it only if it is ([the reorg budget](docs/SECURITY.md#the-reorg-budget)).` : "_Read live from the hub after deploy._"}
 - Trust model, owner powers and known limits: [docs/SECURITY.md](docs/SECURITY.md).
 
-## 8. Reproduce
+## 9. Reproduce
 
 \`\`\`bash
 ./script/setup.sh && forge test           # ${TEST_COUNT} tests: e2e, unit, fuzz, invariants (also in CI)
@@ -304,7 +319,30 @@ cd harness && npm install
 npm run localnet                          # three local chains + relayer stand-in, no faucets
 npm run latency -- --network testnet --count 20 --amount 0.5
 \`\`\`
-${bot ? `\n## 9. Live traffic\n\n${botSection(bot, addr)}\n` : ""}`;
+${bot ? `\n## 10. Live traffic\n\n${botSection(bot, addr)}\n` : ""}`;
+}
+
+/** EventTrigger's live runs: the event, the Reactive transaction that decided, and the outcome. */
+function triggerSection(): string {
+  if (!triggerRuns.length) return PENDING("npm run trigger -- --mode market --outcome yes");
+  const what = (r: TriggerRun) =>
+    r.mode === "price"
+      ? `Chainlink ETH/USD on Base goes above $${Number(r.line).toFixed(2)} (to $${Number(r.observed).toFixed(2)}): pay ${Number(r.amount) / 1e6} USDC on Base`
+      : r.outcome === "yes"
+        ? `The market resolves YES on Base: pay ${Number(r.amount) / 1e6} USDC on Base`
+        : `The market resolves NO on Base: refund ${Number(r.amount) / 1e6} USDC to the owner on Unichain`;
+  const time = (r: TriggerRun) =>
+    r.baseBlocks !== undefined ? `**${r.baseBlocks} Base blocks (${(r.baseBlocks * 0.2).toFixed(1)} s)**` : r.seconds !== undefined ? `**${r.seconds} s**` : "not timed";
+  const rows = triggerRuns.map(
+    (r) => `| ${what(r)} | ${txLink(r.event.chain, r.event.tx)} | ${txLink("lasna", r.decided.tx)} | ${txLink(r.outcomeTx.chain, r.outcomeTx.tx)} | ${time(r)} |`,
+  );
+  return `Each run is a standing order escrowed on Unichain Sepolia that names [EventTrigger](src/conditions/EventTrigger.sol), with the rule in its condition data: which contract's event to wait for and one value in it to test. Nobody sends a transaction after the event: EventTrigger reacts to it on Lasna and pays, or refunds through \`ClearlineHub.refundRest\`, in the same Reactive transaction. The market orders were locked for an hour, so the owner could not cancel before the result. Time is from the event's block to the outcome's block; when both are on Base it is counted in Base's 200 ms blocks.
+
+| the event and what it decides | event | Reactive decides | outcome | event to outcome |
+|---|---|---|---|---|
+${rows.join("\n")}
+
+How the rule works, its limits and what it trusts: [docs/EVENT-TRIGGER.md](docs/EVENT-TRIGGER.md).`;
 }
 
 /** The first rescue, step by step, and how the guard watches. */

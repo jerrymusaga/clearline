@@ -1,5 +1,6 @@
 import { HUB, LEGS, REPO, addressUrl, txUrl, type LegKey } from "@/lib/config";
 import { conditions, rescue, type TriggerRun } from "@/lib/recorded";
+import { TriggerDemo } from "../TriggerDemo";
 import w from "../work.module.css";
 import s from "./BuildScreen.module.css";
 
@@ -135,6 +136,57 @@ export function BuildScreen() {
         </p>
       </section>
 
+      {conditions ? (
+        <section className={`sheet ${w.work}`} aria-labelledby="trigger-title">
+          <div className={`wrap ${s.read}`}>
+            <h2 id="trigger-title">Pay on an event</h2>
+            <p>
+              <a href={source("src/conditions/EventTrigger.sol")}>EventTrigger</a> is a condition already on Lasna that any standing order can name, so
+              paying on an event needs no contract of your own. The rule goes in <code className="code">conditionData</code>: which contract&rsquo;s
+              event to wait for, and one value in it to test. If the test passes, the whole order is paid to the recipient. If it fails, the order
+              waits for the next event, or is refunded to the owner. Lock the order so the owner cannot pull out before the result.
+            </p>
+            <h3 className={s.sub}>Try it with your wallet</h3>
+            <p>
+              Three transactions: a market on Base, an escrow on Unichain that it decides, and its result. You need a little test USDC on Unichain
+              Sepolia and gas on both chains.
+            </p>
+            <TriggerDemo />
+            {conditions.triggerRuns.length > 0 ? (
+              <>
+                <h3 className={s.sub}>Live on testnet</h3>
+                <table className={`${w.table} ${s.limits}`}>
+                  <tbody>
+                    {conditions.triggerRuns.map((r) => {
+                      const l = runLine(r);
+                      return (
+                        <tr key={r.outcomeTx}>
+                          <th scope="row">
+                            <a href={txUrl("base", r.event)}>{l.what}</a>
+                          </th>
+                          <td>
+                            <a href={txUrl(r.outcomeChain, r.outcomeTx)}>{l.result}</a>
+                            {l.timed ? `, ${l.timed} later` : ""}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </>
+            ) : null}
+            <h3 className={s.sub}>The rule</h3>
+            <pre className={s.code}>
+              <code>{RULE}</code>
+            </pre>
+            <p>
+              The rule&rsquo;s fields, its limits and what it trusts are in <a href={source("docs/EVENT-TRIGGER.md")}>docs/EVENT-TRIGGER.md</a>. To write a
+              condition of your own, start with <a href={source("docs/CONDITIONS.md")}>docs/CONDITIONS.md</a>.
+            </p>
+          </div>
+        </section>
+      ) : null}
+
       <section className={`sheet ${w.work}`} aria-labelledby="standing-title">
         <div className={`wrap ${s.read}`}>
           <h2 id="standing-title">Standing orders</h2>
@@ -238,49 +290,6 @@ export function BuildScreen() {
         </div>
       </section>
 
-      {conditions ? (
-        <section className={`sheet ${w.work}`} aria-labelledby="trigger-title">
-          <div className={`wrap ${s.read}`}>
-            <h2 id="trigger-title">Pay on an event</h2>
-            <p>
-              <a href={source("src/conditions/EventTrigger.sol")}>EventTrigger</a> is a condition already on Lasna that any standing order can name, so
-              paying on an event needs no contract of your own. The rule goes in <code className="code">conditionData</code>: which contract&rsquo;s
-              event to wait for, and one value in it to test. If the test passes, the whole order is paid to the recipient. If it fails, the order
-              waits for the next event, or is refunded to the owner. Lock the order so the owner cannot pull out before the result.
-            </p>
-            <pre className={s.code}>
-              <code>{RULE}</code>
-            </pre>
-            {conditions.triggerRuns.length > 0 ? (
-              <>
-                <h3 className={s.sub}>Live on testnet</h3>
-                <table className={`${w.table} ${s.limits}`}>
-                  <tbody>
-                    {conditions.triggerRuns.map((r) => {
-                      const l = runLine(r);
-                      return (
-                        <tr key={r.outcomeTx}>
-                          <th scope="row">
-                            <a href={txUrl("base", r.event)}>{l.what}</a>
-                          </th>
-                          <td>
-                            <a href={txUrl(r.outcomeChain, r.outcomeTx)}>{l.result}</a>
-                            {l.timed ? `, ${l.timed} later` : ""}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </>
-            ) : null}
-            <p>
-              The rule&rsquo;s fields, its limits and what it trusts are in <a href={source("docs/EVENT-TRIGGER.md")}>docs/EVENT-TRIGGER.md</a>. To write a
-              condition of your own, start with <a href={source("docs/CONDITIONS.md")}>docs/CONDITIONS.md</a>.
-            </p>
-          </div>
-        </section>
-      ) : null}
 
       <section className={`sheet ${w.work}`} aria-labelledby="agents-title">
         <div className="wrap">

@@ -1,0 +1,12 @@
+{
+  "note": "v5 retired when the site moved to v6 (2026-11-25). Its contracts stay deployed and both vaults are paused. About 0.1 USDC of withdrawal fees and rounding stays in its pools. The hub keeps 0.1 lREACT so it never falls into debt. The Morpho market and the demo loan were not touched: v6's Rescue uses the same market.",
+  "standingCancelled": { "chain": "uni", "standingId": "0x75c7cc3f843472c8fbb92f80b2877314efe496f988875e97ec002441ab613cd6", "tx": "0x256cb092d60b03738e04ebc9e558f112420c9c737113b91628cb31be816c93d5", "remainingUsdc": "1.75023" },
+  "lpWithdrawals": [
+    { "chain": "uni", "request": "0x8bc108b293969575eb8ff8ac016c605c6c3ec7c75843f521a537c23f9d7b4ea1", "usdc": "148.188283" },
+    { "chain": "base", "request": "0x6619e4d6baacee067f2f0cc257b51d1f5bbcab5a3bb578a09fffde4b0eeac0b0", "usdc": "50.00874", "note": "a first request for every remaining share (0xc4ca16a7f78218c608762d66a0fec7eb31ff961f941220dbd24e281f9b0fbfff) waited in line, because the fee left on Unichain made it worth more than Base's pool held; it was cancelled (0x2381661963a048d5674e6e70ccebd2fa2ec330a997a5835f13be734b1d9d9a6b) and requested again slightly smaller" }
+  ],
+  "paused": { "base": "0xc71059c5052b4ef394809980f71f0ec48b0d3c51ea3c496338a92cd488d0ac41", "uni": "0xcff9abc5164e109a0babe9c0ced938679b0a5dd3347f2373c40e16797153456f" },
+  "hubWithdrawReact": { "chain": "lasna", "tx": "0x6d2d1931c42d180c6dd523acc44efe6a1d81c9c6cd8bac5e825c29b2a864648e", "lreact": "6.3427896" },
+  "guard": "The v5 guard (0xC527ad1d6439C94B30E9574b0669E55d296f78E2) has no plan left. Its 2.32 lREACT of reserves are held by the system contract and cannot be withdrawn.",
+  "scheduledPayout": "The v5 ScheduledPayout (0xbA34d09dDFb73351201E4410DD9F8475822bc905) finished its plan; it never unsubscribed from its cron (fixed in v6) and spends its own 0.12 lREACT."
+}
