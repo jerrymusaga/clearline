@@ -4,7 +4,7 @@
 
 **If it happens on one chain, it is paid on the other, about a second later.** A contract on Reactive
 Network watches both chains and decides. Clearline holds the USDC and pays it out on the other chain, in
-the same Reactive transaction. Nobody presses send, and nobody runs a bot.
+the same Reactive transaction. Nobody has to act on the other chain: no relayer, no claim, no bot.
 
 Reactive contracts can see every chain and act on what they see, but on their own they cannot hold money
 or pay on another chain. Clearline is the part that pays: escrows on Base Sepolia and Unichain Sepolia, a

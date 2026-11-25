@@ -249,7 +249,7 @@ export function Rail() {
         <div>
           <h1 id="hero-title">If it happens there, it&rsquo;s paid here.</h1>
           <p className={styles.lede}>
-            Reactive Network sees the event and decides. Clearline pays on the other chain about a second later. Nobody presses send.
+            Reactive Network sees the event and decides. Clearline pays on the other chain about a second later, and nobody has to act there.
           </p>
           <div className={styles.actions}>
             <Link className={styles.go} href="/send">
