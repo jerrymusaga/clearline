@@ -3,7 +3,7 @@ import { conditions, rescue, stats } from "@/lib/recorded";
 import styles from "./Uses.module.css";
 
 const USES = [
-  { name: "Send", text: "When you send USDC on one chain, it is paid on the other about two seconds later.", href: "/send", action: "Send USDC" },
+  { name: "Send", text: "When you send USDC on one chain, it is paid on the other a second or two later.", href: "/send", action: "Send USDC" },
   {
     name: "Pay when",
     text: "When something happens, such as a price crossing your line, anyone on the other chain is paid. You write a rule, not a contract.",

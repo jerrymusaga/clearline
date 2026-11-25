@@ -27,6 +27,8 @@ type Run = {
   from?: LegKey;
   tx: { event: string; reactive?: string; paid: string };
   notes: Record<LegKey, string>;
+  /** The same three steps in plain words, for someone who has never used DeFi. */
+  plain: { waits: string; happens: string; arrives: string };
 };
 
 const SPAN = 4; // seconds across the course
@@ -55,6 +57,11 @@ function buildRuns(): Run[] {
       pay: to,
       tx: { event: send.openTx, reactive: send.hubTx ?? undefined, paid: send.payTx },
       notes: { [from]: "Sent here.", [to]: "Paid here, from the pool." } as Record<LegKey, string>,
+      plain: {
+        waits: `You send ${send.amount.toFixed(2)} USDC from ${NAME[from]}.`,
+        happens: "Reactive Network sees it arrive.",
+        arrives: `On ${NAME[to]}, ${send.seconds.toFixed(1)} s later.`,
+      },
     });
   }
   const rescued = rescue?.rescues.find((x) => x.blockSeconds === 1) ?? rescue?.rescues[0];
@@ -71,6 +78,11 @@ function buildRuns(): Run[] {
       from: "uni",
       tx: { event: rescued.trigger.tx, reactive: rescued.release, paid: rescued.payout },
       notes: { base: "The loan, on Morpho.", uni: "The reserve it is repaid from." },
+      plain: {
+        waits: "USDC set aside on Unichain to protect a loan.",
+        happens: "The loan on Base gets risky.",
+        arrives: `It pays the loan down on Base, ${(rescued.blockSeconds ?? rescued.seconds).toFixed(1)} s later.`,
+      },
     });
   }
   const price = conditions?.triggerRuns.find((x) => x.mode === "price" && x.baseBlocks !== null);
@@ -88,6 +100,11 @@ function buildRuns(): Run[] {
       from: "uni",
       tx: { event: price.event, reactive: price.decided, paid: price.outcomeTx },
       notes: { base: "Chainlink, and the recipient.", uni: "The escrow it is paid from." },
+      plain: {
+        waits: "USDC set aside on Unichain.",
+        happens: `ETH's price goes ${below ? "below" : "above"} ${money(price.line)}.`,
+        arrives: `Paid out on Base, ${((price.baseBlocks ?? 0) * 0.2).toFixed(1)} s later.`,
+      },
     });
   }
   const result = conditions?.triggerRuns.find((x) => x.mode === "market" && x.outcome === "yes" && x.baseBlocks !== null);
@@ -104,6 +121,11 @@ function buildRuns(): Run[] {
       from: "uni",
       tx: { event: result.event, reactive: result.decided, paid: result.outcomeTx },
       notes: { base: "The market, and the winner.", uni: "The escrow it is paid from." },
+      plain: {
+        waits: "USDC set aside on Unichain for a bet.",
+        happens: "The result comes in: YES.",
+        arrives: `Paid to the winner on Base, ${((result.baseBlocks ?? 0) * 0.2).toFixed(1)} s later.`,
+      },
     });
   }
   return runs;
@@ -357,6 +379,35 @@ export function Rail() {
           </svg>
         </div>
       </div>
+
+      {run ? (
+        <div className="wrap">
+          <ol className={r.steps} aria-label="What happened, in three steps">
+            <li data-lit="true">
+              <span className={r.stepPlate} aria-hidden="true">1</span>
+              <div>
+                <b className="track-voice">Money waits</b>
+                <p>{run.plain.waits}</p>
+              </div>
+            </li>
+            <li data-lit={decided} className={r.decides}>
+              <span className={r.stepPlate} aria-hidden="true">2</span>
+              <div>
+                <b className="track-voice">Something happens</b>
+                <p>{run.plain.happens}</p>
+                <p className={r.says}>Reactive Network sees it and says pay.</p>
+              </div>
+            </li>
+            <li data-lit={landed}>
+              <span className={r.stepPlate} aria-hidden="true">3</span>
+              <div>
+                <b className="track-voice">Money arrives</b>
+                <p>{run.plain.arrives}</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      ) : null}
     </section>
   );
 }
