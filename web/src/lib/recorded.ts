@@ -74,6 +74,33 @@ export type RescueData = {
 /** Rescue's contracts, our demo plan and every recorded rescue; null before Rescue is deployed. */
 export const rescue = ((data as { rescue?: unknown }).rescue ?? null) as RescueData | null;
 
+/** One live EventTrigger run: a market result or a Chainlink price update deciding a standing order. */
+export type TriggerRun = {
+  mode: "market" | "price";
+  outcome: "yes" | "no" | null;
+  line: string | null;
+  observed: string | null;
+  amount: number;
+  opened: `0x${string}`;
+  event: `0x${string}`;
+  decided: `0x${string}`;
+  outcomeTx: `0x${string}`;
+  outcomeChain: "base" | "uni";
+  /** Base blocks (200 ms each) from the event to the payout, when both are on Base. */
+  baseBlocks: number | null;
+  seconds: number | null;
+};
+
+export type ConditionsData = {
+  eventTrigger: `0x${string}`;
+  scheduledPayout: `0x${string}`;
+  market: `0x${string}` | null;
+  triggerRuns: TriggerRun[];
+};
+
+/** Conditions anyone can name, and EventTrigger's recorded runs; null before they are deployed. */
+export const conditions = ((data as { conditions?: unknown }).conditions ?? null) as ConditionsData | null;
+
 export const flow = (id: string): Flow | undefined => flows.find((f) => f.id === id);
 
 /** The step of a flow whose label starts with `prefix`. */

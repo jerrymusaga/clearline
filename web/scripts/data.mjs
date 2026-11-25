@@ -155,6 +155,32 @@ const rescue =
       }
     : null;
 
+// Conditions anyone can name (deployments/conditions-lasna.json) and EventTrigger's recorded runs
+// (harness/results/event-trigger-<network>.json).
+const conditionsFile = optional(resolve(root, "deployments", `${prefix}conditions-lasna.json`));
+const triggerFile = optional(resolve(results, `event-trigger-${network}.json`));
+const conditions = conditionsFile
+  ? {
+      eventTrigger: conditionsFile.eventTrigger,
+      scheduledPayout: conditionsFile.scheduledPayout,
+      market: optional(resolve(root, "deployments", `${prefix}demo-84532.json`))?.market ?? null,
+      triggerRuns: (triggerFile?.runs ?? []).map((r) => ({
+        mode: r.mode,
+        outcome: r.outcome ?? null,
+        line: r.line ?? null,
+        observed: r.observed ?? null,
+        amount: Number(r.amount) / 1e6,
+        opened: r.opened.tx,
+        event: r.event.tx,
+        decided: r.decided.tx,
+        outcomeTx: r.outcomeTx.tx,
+        outcomeChain: r.outcomeTx.chain,
+        baseBlocks: r.baseBlocks ?? null,
+        seconds: r.seconds ?? null,
+      })),
+    }
+  : null;
+
 // No generation time: the file must come out identical from the same evidence, so CI can check it is current.
 const out = {
   network,
@@ -165,6 +191,7 @@ const out = {
   requotes,
   across,
   rescue,
+  conditions,
 };
 
 if (local) {

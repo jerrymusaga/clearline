@@ -30,3 +30,12 @@ if [ -f deployments/rescue-lasna.json ] && [ -f deployments/rescue-84532.json ];
   verify "$GUARD" src/rescue/RescueGuard.sol:RescueGuard --chain 5318007 --rpc-url "$LASNA_RPC"
   verify "$RECEIVER" src/rescue/RescueReceiver.sol:RescueReceiver --chain base-sepolia
 fi
+
+# EventTrigger, ScheduledPayout and the demo market, when deployed (script/DeployConditions.s.sol)
+if [ -f deployments/conditions-lasna.json ]; then
+  verify "$(jq -r .eventTrigger deployments/conditions-lasna.json)" src/conditions/EventTrigger.sol:EventTrigger --chain 5318007 --rpc-url "$LASNA_RPC"
+  verify "$(jq -r .scheduledPayout deployments/conditions-lasna.json)" src/examples/ScheduledPayout.sol:ScheduledPayout --chain 5318007 --rpc-url "$LASNA_RPC"
+fi
+if [ -f deployments/demo-84532.json ]; then
+  verify "$(jq -r .market deployments/demo-84532.json)" src/examples/DemoMarket.sol:DemoMarket --chain base-sepolia
+fi

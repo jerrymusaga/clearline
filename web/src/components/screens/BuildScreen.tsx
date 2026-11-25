@@ -1,5 +1,5 @@
-import { HUB, LEGS, REPO, addressUrl, type LegKey } from "@/lib/config";
-import { rescue } from "@/lib/recorded";
+import { HUB, LEGS, REPO, addressUrl, txUrl, type LegKey } from "@/lib/config";
+import { conditions, rescue, type TriggerRun } from "@/lib/recorded";
 import w from "../work.module.css";
 import s from "./BuildScreen.module.css";
 
@@ -15,6 +15,9 @@ const CONTRACTS: { role: string; chain: Chain; address?: string; does: string; p
   { role: "Resolver (ERC-7683)", chain: "uni", address: LEGS.uni.resolver, does: "The same, for orders from Unichain Sepolia.", path: "src/erc7683/ClearlineResolver.sol" },
   { role: "Rescue guard", chain: "lasna", address: rescue?.guard, does: "The first condition: watches a Morpho loan and Chainlink ETH/USD.", path: "src/rescue/RescueGuard.sol" },
   { role: "Rescue receiver", chain: "base", address: rescue?.receiver, does: "The recipient: repays the loan inside the payout.", path: "src/rescue/RescueReceiver.sol" },
+  { role: "EventTrigger", chain: "lasna", address: conditions?.eventTrigger, does: "A condition anyone can name: pays or refunds on one event.", path: "src/conditions/EventTrigger.sol" },
+  { role: "ScheduledPayout", chain: "lasna", address: conditions?.scheduledPayout, does: "The example condition: pays in parts on a schedule.", path: "src/examples/ScheduledPayout.sol" },
+  { role: "Demo market", chain: "base", address: conditions?.market ?? undefined, does: "A testnet market whose results EventTrigger demos act on.", path: "src/examples/DemoMarket.sol" },
 ];
 
 const CHAIN_NAME: Record<Chain, string> = { lasna: "Reactive Lasna", base: LEGS.base.name, uni: LEGS.uni.name };
@@ -79,6 +82,33 @@ contract ScheduledPayout is AbstractReactive, IClearlineCondition {
 
 // Open one: 300 USDC on Unichain, paid to a recipient on Base as 100 USDC every hour
 spokeUni.openStanding(BASE, recipient, 300e6, address(scheduledPayout), abi.encode(uint128(100e6), uint64(1 hours)), "", 0);`;
+
+const RULE = `// Pay 100 USDC on Base if market 7 resolves YES; give it back to the owner if it resolves NO.
+EventTrigger.Rule memory rule = EventTrigger.Rule({
+    chainId: 84532,                          // the event is on Base Sepolia
+    emitter: market,                         // and only this contract's counts
+    topic0: uint256(Resolved.selector),      // Resolved(uint256 indexed marketId, uint256 outcome)
+    topic1: 7,                               // market 7 only
+    field: 4,                                // test data word 0, the outcome...
+    op: EQ, value: YES,                      // ...against YES
+    refundOtherwise: true,                   // any other outcome refunds
+    fromBlock: baseBlockNow                  // ignore anything older
+});
+spokeUni.openStanding(BASE, recipient, 100e6, eventTrigger, abi.encode(rule), "", lockedUntil);
+
+// Or a price: pay when Chainlink ETH/USD falls under 2,000 (the answer is AnswerUpdated's topic1)
+//   emitter: aggregator, topic1: ANY, field: 1, op: SLT, value: 2000e8, refundOtherwise: false`;
+
+function runLine(r: TriggerRun) {
+  const timed =
+    r.baseBlocks !== null ? `${r.baseBlocks} Base blocks (${(r.baseBlocks * 0.2).toFixed(1)} s)` : r.seconds !== null ? `${r.seconds} s` : null;
+  if (r.mode === "price") {
+    return { what: `Chainlink ETH/USD went above $${Number(r.line).toFixed(2)}`, result: `paid ${r.amount} USDC on Base`, timed };
+  }
+  return r.outcome === "yes"
+    ? { what: "The market resolved YES", result: `paid ${r.amount} USDC on Base`, timed }
+    : { what: "The market resolved NO", result: `${r.amount} USDC back to the owner on Unichain`, timed };
+}
 
 const AGENT = `// 1. What the recipient gets, fixed as the minimum (if the fee moves first, the open reverts)
 const [amountOut] = await src.readContract({ address: vault, abi, functionName: "quote", args: [dstChainId, amount] });
@@ -207,6 +237,50 @@ export function BuildScreen() {
           </table>
         </div>
       </section>
+
+      {conditions ? (
+        <section className={`sheet ${w.work}`} aria-labelledby="trigger-title">
+          <div className={`wrap ${s.read}`}>
+            <h2 id="trigger-title">Pay on an event</h2>
+            <p>
+              <a href={source("src/conditions/EventTrigger.sol")}>EventTrigger</a> is a condition already on Lasna that any standing order can name, so
+              paying on an event needs no contract of your own. The rule goes in <code className="code">conditionData</code>: which contract&rsquo;s
+              event to wait for, and one value in it to test. If the test passes, the whole order is paid to the recipient. If it fails, the order
+              waits for the next event, or is refunded to the owner. Lock the order so the owner cannot pull out before the result.
+            </p>
+            <pre className={s.code}>
+              <code>{RULE}</code>
+            </pre>
+            {conditions.triggerRuns.length > 0 ? (
+              <>
+                <h3 className={s.sub}>Live on testnet</h3>
+                <table className={`${w.table} ${s.limits}`}>
+                  <tbody>
+                    {conditions.triggerRuns.map((r) => {
+                      const l = runLine(r);
+                      return (
+                        <tr key={r.outcomeTx}>
+                          <th scope="row">
+                            <a href={txUrl("base", r.event)}>{l.what}</a>
+                          </th>
+                          <td>
+                            <a href={txUrl(r.outcomeChain, r.outcomeTx)}>{l.result}</a>
+                            {l.timed ? `, ${l.timed} later` : ""}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </>
+            ) : null}
+            <p>
+              The rule&rsquo;s fields, its limits and what it trusts are in <a href={source("docs/EVENT-TRIGGER.md")}>docs/EVENT-TRIGGER.md</a>. To write a
+              condition of your own, start with <a href={source("docs/CONDITIONS.md")}>docs/CONDITIONS.md</a>.
+            </p>
+          </div>
+        </section>
+      ) : null}
 
       <section className={`sheet ${w.work}`} aria-labelledby="agents-title">
         <div className="wrap">
