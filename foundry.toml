@@ -31,6 +31,8 @@ unichain_sepolia = "${UNICHAIN_SEPOLIA_RPC}"
 
 [fmt]
 line_length = 110
+# Deployed and verified on Sourcify as they are: formatting them would change their metadata hash.
+ignore = ["src/conditions/EventTrigger.sol", "src/examples/ScheduledPayout.sol"]
 
 [lint]
 lint_on_build = false

@@ -94,7 +94,34 @@ Both recorded rescues were started by a borrow. A rescue started by a price upda
 update on; on the simulator it lands one Reactive loop after the update
 (`test_PriceDropRepaysTheLoanFromTheOtherChainInOneLoop`).
 
-## Benchmarks (v5, testnet)
+## Benchmarks (v6, testnet)
+
+**Rescues.** Ten live rescues of the demo loan on the v6 contracts, one after another
+([`harness/results/benchmark-rescue-testnet.json`](../harness/results/benchmark-rescue-testnet.json)): a
+Morpho borrow put the loan just under its 1.30 line, and Base's pool repaid it to 1.45 with USDC released
+from Unichain. Counted in Base Sepolia blocks from the borrow's block to the repayment's block:
+
+| | Fastest | Median | Slowest | Mean |
+|---|---|---|---|---|
+| Borrow to repayment, by Base blocks | 0.8 s (4 blocks) | 1.0 s (5 blocks) | 2.0 s (10 blocks) | 1.08 s |
+| By block timestamps | 0 s | 1 s | 2 s | |
+
+An earlier batch on a 10 USDC reserve ran it dry after six full rescues and a partial seventh; the guard
+then correctly released nothing. Both batches are in the file.
+
+**EventTrigger.** Standing orders escrowed on Unichain and decided by an event on Base
+([`harness/results/event-trigger-testnet.json`](../harness/results/event-trigger-testnet.json)):
+
+| Event on Base | Outcome | Time |
+|---|---|---|
+| A market resolves YES | paid on Base | 3 Base blocks (0.6 s) after the result's block |
+| A market resolves NO | the whole amount refunded on Unichain | 3 s after the result's block, by the two chains' timestamps |
+| Chainlink ETH/USD updates to $1,636.13, below an order's $1,638.43 line | paid on Base | 6 Base blocks (1.2 s) after the update's block |
+
+The price order was opened from MetaMask on the site, and its rule ignored updates in its first two minutes,
+so the update that paid it came after the escrow was confirmed and the time measures only Reactive and Base.
+
+## Benchmarks (v5, testnet, kept for comparison)
 
 **Rescues.** Ten live rescues of the demo loan, one after another
 ([`harness/results/benchmark-rescue-testnet.json`](../harness/results/benchmark-rescue-testnet.json)). Each

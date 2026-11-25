@@ -67,7 +67,10 @@ contract EventTriggerTest is ReactiveSim {
         });
     }
 
-    function _open(uint256 amount, bytes memory conditionData, uint64 lockedUntil) internal returns (bytes32 id) {
+    function _open(uint256 amount, bytes memory conditionData, uint64 lockedUntil)
+        internal
+        returns (bytes32 id)
+    {
         vm.chainId(UNI);
         usdcUni.mint(owner, amount);
         vm.startPrank(owner);

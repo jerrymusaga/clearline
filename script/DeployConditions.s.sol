@@ -28,7 +28,8 @@ contract DeployConditions is Script {
         console.log("ScheduledPayout", address(payout));
         vm.serializeAddress("conditions", "scheduledPayout", address(payout));
         vm.writeJson(
-            vm.serializeAddress("conditions", "eventTrigger", address(trigger)), "deployments/conditions-lasna.json"
+            vm.serializeAddress("conditions", "eventTrigger", address(trigger)),
+            "deployments/conditions-lasna.json"
         );
     }
 }

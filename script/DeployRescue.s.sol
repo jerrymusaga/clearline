@@ -81,20 +81,22 @@ contract DeployRescueBase is Script {
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
         // ORACLE: reuse an existing oracle, and so the market (and its liquidity) built on it
         address oracle = vm.envOr("ORACLE", address(0));
-        if (oracle == address(0)) oracle = IMorphoOracleFactory(BaseSepolia.ORACLE_FACTORY)
-            .createMorphoChainlinkOracleV2(
-                address(0),
-                1,
-                BaseSepolia.ETH_USD_PROXY,
-                address(0),
-                18,
-                address(0),
-                1,
-                address(0),
-                address(0),
-                6,
-                keccak256(abi.encode("clearline.rescue", spoke))
-            );
+        if (oracle == address(0)) {
+            oracle = IMorphoOracleFactory(BaseSepolia.ORACLE_FACTORY)
+                .createMorphoChainlinkOracleV2(
+                    address(0),
+                    1,
+                    BaseSepolia.ETH_USD_PROXY,
+                    address(0),
+                    18,
+                    address(0),
+                    1,
+                    address(0),
+                    address(0),
+                    6,
+                    keccak256(abi.encode("clearline.rescue", spoke))
+                );
+        }
         MarketParams memory params = MarketParams({
             loanToken: BaseSepolia.USDC,
             collateralToken: BaseSepolia.WETH,

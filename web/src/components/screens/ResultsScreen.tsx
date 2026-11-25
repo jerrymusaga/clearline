@@ -27,7 +27,7 @@ export function ResultsScreen() {
       <section className={`wrap ${w.band}`} aria-labelledby="results-title">
         <h1 id="results-title">Proof</h1>
         <p className={w.lead}>
-          {stats.count} of {stats.count} timed transfers were paid {stats.fastest} to {stats.slowest} seconds after their origin block, by block
+          {stats.count} of {stats.count} transfers were paid {stats.fastest} to {stats.slowest} seconds after their origin block, by block
           timestamps. Every figure on this page opens the transactions it comes from.
         </p>
       </section>
@@ -47,7 +47,7 @@ export function ResultsScreen() {
             const runs = timed.filter((t) => t.direction === d.key);
             const counts = [0, 1, 2, 3, 4, 5].map((s) => runs.filter((t) => t.seconds === s).length);
             return (
-              <Lane key={d.key} number={i + 1} name={d.name} detail={<span>To {d.to}, {runs.length} timed transfers</span>}>
+              <Lane key={d.key} number={i + 1} name={d.name} detail={<span>To {d.to}, {runs.length} transfers</span>}>
                 <div className={track.run} role="img" aria-label={counts.map((c, s) => (c ? `${c} paid in ${s} s` : "")).filter(Boolean).join(", ")}>
                   {counts.map((count, s) =>
                     count ? (
@@ -69,7 +69,7 @@ export function ResultsScreen() {
       <section className={`sheet ${w.work}`} aria-labelledby="latest-title">
         <div className="wrap">
           <h2 id="latest-title">The latest, live</h2>
-          <p className={w.note}>A transfer you send appears here seconds after it is paid, timed the same way: origin block to payout block.</p>
+          <p className={w.note}>A transfer you send appears here seconds after it is paid, measured the same way: origin block to payout block.</p>
           <div style={{ marginTop: "1rem" }}>
             <LatestResults limit={10} />
           </div>
@@ -78,7 +78,7 @@ export function ResultsScreen() {
 
       <section className={`sheet ${w.work}`} aria-labelledby="all-title">
         <div className="wrap">
-          <h2 id="all-title">Every timed transfer</h2>
+          <h2 id="all-title">Every transfer</h2>
           <p className={w.note}>
             Origin block to payout, by block timestamps. Each was sent from one machine through public RPCs, one at a time, in both
             directions.

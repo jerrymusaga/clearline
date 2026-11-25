@@ -38,20 +38,23 @@ const money = (v: string) => `$${Number(v).toLocaleString("en-US", { minimumFrac
 /** One run of each kind, from the recorded evidence: a transfer, a rescue, a price and a result. */
 function buildRuns(): Run[] {
   const runs: Run[] = [];
-  const twos = timed.filter((t) => t.seconds === 2 && t.direction === "base->uni");
-  const send = twos.sort((a, b) => b.amount - a.amount)[0] ?? timed[0];
+  // The most common outcome of the recorded transfers: one paid in 1 s, sent from Unichain.
+  const ones = timed.filter((t) => t.seconds === 1 && t.direction === "uni->base");
+  const send = ones.sort((a, b) => b.amount - a.amount)[0] ?? timed[0];
   if (send) {
+    const from: LegKey = send.direction === "uni->base" ? "uni" : "base";
+    const to: LegKey = from === "uni" ? "base" : "uni";
     runs.push({
       key: "send",
       label: "You send",
-      when: `When you send ${send.amount.toFixed(2)} USDC on Base`,
+      when: `When you send ${send.amount.toFixed(2)} USDC on ${NAME[from]}`,
       decided: "deposit seen",
       paid: "paid",
       seconds: send.seconds,
-      event: "base",
-      pay: "uni",
+      event: from,
+      pay: to,
       tx: { event: send.openTx, reactive: send.hubTx ?? undefined, paid: send.payTx },
-      notes: { base: "Sent here.", uni: "Paid here, from the pool." },
+      notes: { [from]: "Sent here.", [to]: "Paid here, from the pool." } as Record<LegKey, string>,
     });
   }
   const rescued = rescue?.rescues.find((x) => x.blockSeconds === 1) ?? rescue?.rescues[0];
@@ -329,7 +332,7 @@ export function Rail() {
                   <span
                     className={r.decision}
                     data-shown={decided}
-                    data-place={pay === event ? "below" : undefined}
+                    data-place={pay === "base" ? "below" : undefined}
                     style={{ "--at": seconds / 2 } as React.CSSProperties}
                   >
                     {run.decided}

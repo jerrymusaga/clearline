@@ -2,48 +2,64 @@
 
 [![ci](https://github.com/jerrymusaga/clearline/actions/workflows/ci.yml/badge.svg)](https://github.com/jerrymusaga/clearline/actions/workflows/ci.yml)
 
-**USDC from Base Sepolia to Unichain Sepolia (and back), paid on the destination about two seconds after the origin block, with nothing off-chain in between.**
+**If it happens on one chain, it is paid on the other, about a second later.** A contract on Reactive
+Network watches both chains and decides. Clearline holds the USDC and pays it out on the other chain, in
+the same Reactive transaction. Nobody presses send, and nobody runs a bot.
 
-**And money that waits for a condition: a standing order holds USDC on one chain until a contract of yours on Reactive Network releases it to the other, paid in that same Reactive transaction. [Rescue](#standing-orders-and-rescue), the first one, repaid a Morpho loan on Base with USDC from Unichain a median of 1.0 s after the event that broke its line, over 10 live rescues.**
+Reactive contracts can see every chain and act on what they see, but on their own they cannot hold money
+or pay on another chain. Clearline is the part that pays: escrows on Base Sepolia and Unichain Sepolia, a
+pool of USDC on each, and a hub on Reactive Lasna that has the other chain pay the moment a reactive
+contract says so.
 
-**Live app: [clearline-transfer.vercel.app](https://clearline-transfer.vercel.app).** Send test USDC from your own wallet
-and watch the clock, protect a loan on [Rescue](https://clearline-transfer.vercel.app/rescue), or open
-[Proof](https://clearline-transfer.vercel.app/results#verify), where the latest transfers are read live from the chains
-and your browser can check every timed transfer against them.
+**Live app: [clearline-transfer.vercel.app](https://clearline-transfer.vercel.app).** Send test USDC from
+your own wallet, pay someone when a price crosses your line on [Pay when](https://clearline-transfer.vercel.app/when),
+protect a loan on [Rescue](https://clearline-transfer.vercel.app/rescue), or open
+[Proof](https://clearline-transfer.vercel.app/results#verify), where your browser checks every transfer
+against the chains.
 
-[![Clearline's home page: a real testnet transfer paid 2 s after its origin block, beside the ~8 s Circle publishes just to attest a CCTP Fast Transfer](web/src/app/opengraph-image.png)](https://clearline-transfer.vercel.app)
+## Measured on testnet
 
-No solver, relayer, attester or keeper is needed: a reactive contract on Reactive Network is the only
-component between the two chains.
+| When | Decided on Reactive by | Paid | Time |
+|---|---|---|---|
+| You send USDC on one chain | the hub | on the other chain, from its pool | **1 to 3 s** in 100 of 100 transfers, half of them in 1 s (1.64 s on average) |
+| A borrow puts a Morpho loan on Base under its line | `RescueGuard` | repaid on Base, from the borrower's USDC on Unichain | median **1.0 s** over 10 rescues (0.8 to 2.0 s) |
+| Chainlink's ETH/USD on Base crosses a line | `EventTrigger` | on Base, from an escrow on Unichain | **1.2 s** after the update |
+| A market on Base resolves YES | `EventTrigger` | on Base, from an escrow on Unichain | **0.6 s** after the result |
+
+Where the event and the payment are both on Base, the time is counted in Base Sepolia's 200 ms blocks;
+otherwise it runs from one chain's block timestamp to the other's. Every row's transactions are in
+[JUDGES.md](JUDGES.md).
+
+## Three building blocks
+
+1. **Transfer.** `open` on either chain; the other chain pays from its pool about two seconds after the
+   deposit's block. Larger orders wait for the origin to confirm the deposit; any order the pool holds
+   back can be filled by a solver through an [ERC-7683](https://eips.ethereum.org/EIPS/eip-7683) resolver.
+2. **Standing order.** USDC escrowed on one chain and released to the other by a condition contract on
+   Reactive Network, which can also call the recipient with data, and lock the order against early
+   cancels. Write your own condition ([docs/CONDITIONS.md](docs/CONDITIONS.md)), or name
+   [`EventTrigger`](docs/EVENT-TRIGGER.md) with a rule and write no contract at all.
+3. **Liquidity.** One pool across both chains, held as shares on the hub. A withdrawal the chain cannot
+   cover yet waits in line and is paid the moment liquidity arrives.
+
+Send, Pay when, Rescue and Pool on the site are these blocks in use.
+
+[![Clearline's home page: a payment made on Base 1.2 s after Chainlink's ETH/USD crossed its line, with Reactive Network deciding in the middle lane](web/src/app/opengraph-image.png)](https://clearline-transfer.vercel.app)
 
 **Judges:** [JUDGES.md](JUDGES.md) verifies everything in two minutes. The DoraHacks write-up is [docs/SUBMISSION.md](docs/SUBMISSION.md).
-The web app's source (send, rescue, proof, build, pool) is in [web/](web/).
+The web app's source is in [web/](web/).
 
 Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon/detail), track **Every Second Counts**.
-Of the four kinds of entry the [track's announcement](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/)
-names, Clearline is two: "withdrawal queues that settle the moment they can" (the payout queue and LP
-withdrawals) and "vaults that rebalance as conditions shift" (the hub reprices each route as the pool's
-inventory moves, so that flow rebalances it). Rescue is the announcement's stop-loss idea applied to a loan,
-across chains: when a loan's health crosses its owner's line, money on the other chain repays it.
 
 ```
  Base Sepolia                     Reactive Lasna                      Unichain Sepolia
  ────────────                     ──────────────                      ────────────────
- user ── open(100 USDC) ──► OrderOpened ──► ClearlineHub.react()
-                                            │ within instant budget?
-                                            └─ requestCallback ──────► ClearlineSpoke.deliver()
-                                                                       recipient paid 99.95 USDC
-                                            ◄── Delivered ─────────────┘
- ClearlineSpoke.settle() ◄── requestCallback
- escrow joins LP liquidity
+ an event ──────────────────────► a reactive contract decides
+ (a deposit, a borrow,              └─ ClearlineHub.release / payout
+  a price, a result)                   └─ requestCallback ──────────► ClearlineSpoke pays from its pool
+                                                                       (and calls the recipient)
+ escrow settles into the pool ◄── requestCallback ◄── Delivered ──────┘
 ```
-
-The user feels one loop: **origin event → Reactive → destination callback**.
-
-Orders the pool will not pay at once (over its instant budget, or more than it holds) are open to any
-solver through an [ERC-7683](https://eips.ethereum.org/EIPS/eip-7683) resolver. The solver pays the
-recipient and the hub repays it from the origin escrow two hops later: seconds, where solver networks
-usually wait for a batch and a challenge window.
 
 ## Why this needs Reactive (and what it replaces)
 
@@ -142,15 +158,23 @@ Reactive Network, the only contract that can release it, and a recipient on the 
  Delivered ───────────────────────► ClearlineHub ─── requestCallback ────► settleRelease()
 ```
 
-- **Open.** The owner calls `openStanding(dstChainId, recipient, amount, condition, conditionData, payoutData)`
-  on the origin vault. The hub starts tracking it and calls the condition's `onArmed`.
+- **Open.** The owner calls `openStanding(dstChainId, recipient, amount, condition, conditionData, payoutData, lockedUntil)`
+  on the origin vault. The hub starts tracking it and calls the condition's `onArmed`. Before `lockedUntil`
+  the owner cannot cancel, so a recipient can count on the escrow until a result is in.
 - **Release.** From inside its own `react()`, the condition calls `hub.release(standingId, amount)`, and the
   payout callback goes out in that same Lasna transaction. A release is allowed once the origin has confirmed
   the escrow (`finalityDelay` after arming), so it needs no instant budget. Each part travels as an order solvers cannot fill.
 - **Pay and call.** With payout data, the destination vault pays the recipient and then calls
   `onClearlinePayout(orderId, amount, data)` with up to 300,000 gas; the payment stands even if that call
   reverts. A part the destination cannot pay within 5 minutes returns to the order.
-- **Cancel.** The owner calls `cancelStanding`, and whatever was never released is refunded.
+- **Cancel or refund.** The owner calls `cancelStanding` once the lock has passed, or the condition ends the
+  order itself with `hub.refundRest(standingId)`. Either way, whatever was never released is refunded.
+
+**EventTrigger** ([src/conditions/EventTrigger.sol](src/conditions/EventTrigger.sol)) is a condition any
+standing order can name, so paying on an event takes no contract of your own: the rule in `conditionData`
+says which contract's event to wait for and one value in it to test. If the test passes, the whole order
+is paid; if it fails, the order waits for the next event or is refunded. Rules, limits and what it trusts:
+[docs/EVENT-TRIGGER.md](docs/EVENT-TRIGGER.md).
 
 **Rescue** ([src/rescue/](src/rescue/)) is the first condition. `RescueGuard` keeps its own copy of a Morpho
 Blue market from the market's events, and of Chainlink's ETH/USD, and computes each protected loan's health
@@ -159,21 +183,17 @@ target, gross of Clearline's fee, and `RescueReceiver` on Base repays the loan i
 transaction. The market is WETH/USDC on Morpho Blue's own Base Sepolia deployment, at an 86% LLTV, priced by
 an oracle from Morpho's factory on Chainlink ETH/USD.
 
-A rescue on the v5 contracts, by Base block timestamps:
+A rescue on the v6 contracts, one of the ten in the benchmark:
 
 | Step | Chain | Transaction |
 |---|---|---|
-| A borrow of 3 USDC takes the loan's health from 1.67 to 1.29, under its 1.30 line | Base Sepolia | [`0x94a9bf9e…a088`](https://sepolia.basescan.org/tx/0x94a9bf9ee48b2ce199609097c62248312f2b4c827fbb8654154ac69e520aa088) |
-| The guard reacts and the hub releases, in one transaction | Reactive Lasna | [`0x00b7ede1…c490`](https://lasna.reactscan.net/tx/0x00b7ede19778ce71177897a3e500e803ed1dae23f611f7308b143b7dd93fc490) |
-| 2 s after the borrow (9 Base blocks, 1.8 s), the receiver repays 1.457240 USDC and health is back at 1.45 | Base Sepolia | [`0xe594ce9d…a56b`](https://sepolia.basescan.org/tx/0xe594ce9dfa6eb2007b7a29a11dfe158674fc42abb161571f7f57d26d8bc3a56b) |
-| The released part settles from the reserve on Unichain | Unichain Sepolia | [`0x0046de77…4932`](https://sepolia.uniscan.xyz/tx/0x0046de774da85c4f58cdca3338aa6a65351a696c93738fa309bb0fbda1704932) |
+| A Morpho borrow of 3.339053 USDC took the loan's health from 1.700 to under its 1.30 line | Base Sepolia | [`0xabdb7a13…7293`](https://sepolia.basescan.org/tx/0xabdb7a13d6b330a392a743f826c1c8d745286a7b1f9f331dcc9de526ed1d7293) |
+| The guard reacts and the hub releases, in one transaction | Reactive Lasna | [`0x16ebf319…59fd`](https://lasna.reactscan.net/tx/0x16ebf319ed6b5005a5be0b9f1f9cc630b3a5f9b7e89c98ec653fc8f1090f59fd) |
+| 5 Base blocks (1.0 s) after the borrow, the receiver repays 1.600332 USDC | Base Sepolia | [`0xe3d7f795…ea34`](https://sepolia.basescan.org/tx/0xe3d7f79572e41ae40ece3e86ca77d3c7880561ad143fc8ccce0816e6e574ea34) |
+| The released part settles from the reserve on Unichain | Unichain Sepolia | [`0x7e35d3ae…9681`](https://sepolia.uniscan.xyz/tx/0x7e35d3ae329fb7808402981ff92ab562d0d371e20826ceebb20da1406ba89681) |
 
-Before any of this, the reserve had to pass the same check as every other escrow: opened on Unichain
-([`0x7d6b6fc1…a116`](https://sepolia.uniscan.xyz/tx/0x7d6b6fc1748c793acc1545b949c51ff2721e945252de95c2e78add87d2cda116)),
-confirmed there 69 s later
-([`0x997505ba…84ed`](https://sepolia.uniscan.xyz/tx/0x997505ba4988a1c76f2521d23b97ca1f3a8da12559209059f8e023c0502084ed)).
-The first rescue, on v4, took 6 Base blocks (1.2 s); it is archived in
-[`harness/results/deployed-v4/rescue-testnet.json`](harness/results/deployed-v4/rescue-testnet.json).
+The ten: median 1.0 s, fastest 0.8 s, slowest 2.0 s ([benchmark](harness/results/benchmark-rescue-testnet.json)).
+Earlier deployments' rescues are archived under `harness/results/deployed-v5/` and `deployed-v4/`.
 
 **What watching costs.** Every event a reactive contract hears is a reaction it pays for. The first guard
 reacted to every ETH/USD update, 195 in 13.5 hours at 0.0145 lREACT each, and ran out: 5.3 lREACT a day.
@@ -218,7 +238,9 @@ src/
   ClearlineSpoke.sol         vault + escrow + payout queue (Base Sepolia, Unichain Sepolia)
   erc7683/                   ClearlineResolver, the ERC's interfaces, ERC-7930 addresses
   rescue/                    RescueGuard (a standing-order condition), RescueReceiver, Morpho and Chainlink interfaces
+  conditions/EventTrigger.sol   a condition anyone can name: pay or refund on one event, by a rule
   examples/ScheduledPayout.sol  a minimal condition: pays a standing order out in parts on a schedule
+  examples/DemoMarket.sol    a testnet market whose results EventTrigger demos act on
   interfaces/                IClearlineHub, IClearlineSpoke, IClearlineCondition, IClearlineRecipient
   libraries/OrderLib.sol     the order, the standing order and their ids
 test/
@@ -230,7 +252,8 @@ test/
   ClearlineSolver.t.sol      solver fills: held, queued and racing orders, reorgs, repayment
   ClearlineResolver.t.sol    the resolved order, and a fill built from nothing but it
   ClearlineRecovery.t.sol    a hub in debt, lost events, announcing orders and deposits again
-  ClearlineStanding.t.sol    standing orders: release, pay and call, parts returned, cancel and refund
+  ClearlineStanding.t.sol    standing orders: release, pay and call, parts returned, locks, cancel and refund
+  EventTrigger.t.sol         rules, pay or refund, filters, the gas of the busiest reaction, retries
   Rescue.t.sol               Rescue end to end against Morpho and Chainlink stand-ins: rescues, a crash
                              under 16 loans, the guard's three speeds
   invariant/                 random multi-chain traffic with safety and liveness invariants
@@ -240,11 +263,12 @@ script/
   DeployRescue.s.sol         the guard on Lasna; Morpho's oracle, a market and the receiver on Base
   deploy-rescue.sh           Rescue on top of a deployment
   verify.sh                  Sourcify verification of every deployed contract
-web/                         the web app: landing page, Send, Rescue, Proof, Build, Pool (Next.js)
+web/                         the web app: landing page, Send, Pay when, Rescue, Pool, Proof, Build (Next.js)
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
                              traffic bot, flow recorder (paths), an ERC-7683 solver,
                              JUDGES.md / write-up generator
-docs/                        SECURITY.md, LATENCY.md, REACTIVE-NOTES.md (what running on Lasna taught us), SUBMISSION.md (generated)
+docs/                        SECURITY.md, LATENCY.md, CONDITIONS.md (writing a condition), EVENT-TRIGGER.md,
+                             REACTIVE-NOTES.md (what running on Lasna taught us), SUBMISSION.md (generated)
 JUDGES.md                    generated: contracts, every flow with tx links, latency, fee requotes
 .github/workflows/ci.yml     fmt, build, tests, deep invariants, harness typecheck
 ```
@@ -254,7 +278,7 @@ JUDGES.md                    generated: contracts, every flow with tx links, lat
 Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
 
 ```bash
-forge test                                   # 167 tests: e2e, unit, fuzz, invariants, standing orders, Rescue
+forge test                                   # 200 tests: e2e, unit, fuzz, invariants, standing orders, Rescue, EventTrigger
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
 ```
 
@@ -332,37 +356,41 @@ subscription is still active.
 
 | Contract | Chain | Address |
 |---|---|---|
-| ClearlineHub | Reactive Lasna (5318007) | [`0xfca0BdB6E2C0DCFF3b133A5A2Aa9138C87B9BD42`](https://lasna.reactscan.net/address/0xfca0BdB6E2C0DCFF3b133A5A2Aa9138C87B9BD42) |
-| ClearlineHubModule | Reactive Lasna (5318007) | [`0x548A21B2746b1d2DD9E5f7c67c7D2de3217ff1a0`](https://lasna.reactscan.net/address/0x548A21B2746b1d2DD9E5f7c67c7D2de3217ff1a0) |
-| ClearlineSpoke | Base Sepolia (84532) | [`0x50FC02124386EfDc9A1bD4E39D9ca8bB27A9cce4`](https://sepolia.basescan.org/address/0x50FC02124386EfDc9A1bD4E39D9ca8bB27A9cce4) |
-| ClearlineSpoke | Unichain Sepolia (1301) | [`0x0240fE44B5CcFCef5A06E3dEbD4B5C57d79F9a92`](https://sepolia.uniscan.xyz/address/0x0240fE44B5CcFCef5A06E3dEbD4B5C57d79F9a92) |
-| ClearlineResolver | Base Sepolia (84532) | [`0x7F928B155797947cB2E6754d0Bb8dD1babdE19bB`](https://sepolia.basescan.org/address/0x7F928B155797947cB2E6754d0Bb8dD1babdE19bB) |
-| ClearlineResolver | Unichain Sepolia (1301) | [`0xc23fD520D66c53eBAAc4C750cA862D6b99E7b243`](https://sepolia.uniscan.xyz/address/0xc23fD520D66c53eBAAc4C750cA862D6b99E7b243) |
-| RescueGuard | Reactive Lasna (5318007) | [`0xC527ad1d6439C94B30E9574b0669E55d296f78E2`](https://lasna.reactscan.net/address/0xC527ad1d6439C94B30E9574b0669E55d296f78E2) |
-| RescueReceiver | Base Sepolia (84532) | [`0x2D3e685bC5d2e6985c084Ded19ee9c1F479CA00A`](https://sepolia.basescan.org/address/0x2D3e685bC5d2e6985c084Ded19ee9c1F479CA00A) |
+| ClearlineHub | Reactive Lasna (5318007) | [`0x2CF487db192434d9f84e048d9e97d02c7693Ecd5`](https://lasna.reactscan.net/address/0x2CF487db192434d9f84e048d9e97d02c7693Ecd5) |
+| ClearlineHubModule | Reactive Lasna (5318007) | [`0x6f057DF6D5BF742e1a22C68B84630f7224E1BA97`](https://lasna.reactscan.net/address/0x6f057DF6D5BF742e1a22C68B84630f7224E1BA97) |
+| ClearlineSpoke | Base Sepolia (84532) | [`0xAb713FfAEC50735438457ef7877eA38b2241a9A0`](https://sepolia.basescan.org/address/0xAb713FfAEC50735438457ef7877eA38b2241a9A0) |
+| ClearlineSpoke | Unichain Sepolia (1301) | [`0xD35f565A654A5336C03895C698a049a3D97C87f5`](https://sepolia.uniscan.xyz/address/0xD35f565A654A5336C03895C698a049a3D97C87f5) |
+| ClearlineResolver | Base Sepolia (84532) | [`0x1B0904de65906b1A8EC19888Ec8D53506B881127`](https://sepolia.basescan.org/address/0x1B0904de65906b1A8EC19888Ec8D53506B881127) |
+| ClearlineResolver | Unichain Sepolia (1301) | [`0x0A45d982f1D071022056819d5f997b639E86b430`](https://sepolia.uniscan.xyz/address/0x0A45d982f1D071022056819d5f997b639E86b430) |
+| RescueGuard | Reactive Lasna (5318007) | [`0xC968c576a342BD76EEAE292361F79dbeef907A63`](https://lasna.reactscan.net/address/0xC968c576a342BD76EEAE292361F79dbeef907A63) |
+| RescueReceiver | Base Sepolia (84532) | [`0x8bBb55aBAa1af575C4ef9B82FfaAd54dbBf0a109`](https://sepolia.basescan.org/address/0x8bBb55aBAa1af575C4ef9B82FfaAd54dbBf0a109) |
+| EventTrigger | Reactive Lasna (5318007) | [`0x16C9356ad12eaC7BFEfe74d593bce4D2122f4cA5`](https://lasna.reactscan.net/address/0x16C9356ad12eaC7BFEfe74d593bce4D2122f4cA5) |
+| ScheduledPayout (example) | Reactive Lasna (5318007) | [`0xa359529aF597b73D9b78afd18c98F66165758309`](https://lasna.reactscan.net/address/0xa359529aF597b73D9b78afd18c98F66165758309) |
+| DemoMarket (for EventTrigger demos) | Base Sepolia (84532) | [`0xeD09a258767Ec84BcC0d31a1F5C4568EaF7Ca6B2`](https://sepolia.basescan.org/address/0xeD09a258767Ec84BcC0d31a1F5C4568EaF7Ca6B2) |
 | Morpho Blue WETH/USDC market, 86% LLTV | Base Sepolia (84532) | market `0x8de7f457d348380a9d9bfc69f685025a854ae00d332598de7ca60d320d4ef434`, oracle [`0xa02Eda45862Ade2024922877f56469afF875DF45`](https://sepolia.basescan.org/address/0xa02Eda45862Ade2024922877f56469afF875DF45) |
 
 Source is verified on Sourcify for every contract we deployed (exact match; `./script/verify.sh`); Morpho Blue
-and its oracle factory are Morpho's own deployments. This is the fifth deployment. v5 checks the origin
-before paying against a held order, a standing order or an LP deposit, charges LP withdrawals the fee of a
-transfer into that chain, and lines up withdrawals that wait for liquidity. The four before it are tagged
-[`deployed-v4`](https://github.com/jerrymusaga/clearline/tree/deployed-v4) (standing orders, pay and call, Rescue),
+and its oracle factory are Morpho's own deployments. This is the sixth deployment. v6 adds a lock to
+standing orders, lets a condition refund the rest (`refundRest`), and adds `EventTrigger`. The five before it
+are tagged [`deployed-v5`](https://github.com/jerrymusaga/clearline/tree/deployed-v5) (its vaults are paused),
+[`deployed-v4`](https://github.com/jerrymusaga/clearline/tree/deployed-v4),
 [`deployed-v3`](https://github.com/jerrymusaga/clearline/tree/deployed-v3),
-[`deployed-v2`](https://github.com/jerrymusaga/clearline/tree/deployed-v2) (no `announce`; its vaults are paused) and
-[`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15) (no solver fills, inventory
-pricing or reorg halt). Their measurements are kept under `harness/results/`.
+[`deployed-v2`](https://github.com/jerrymusaga/clearline/tree/deployed-v2) and
+[`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15). Their measurements are
+kept under `harness/results/`.
 
 ## Latency
 
-On testnet the destination was paid 1 to 3 seconds after the origin block in all 60 timed orders on this
-deployment (16 at 1 s, 32 at 2 s, 12 at 3 s; 1.93 s on average, median 2 s), by block timestamps. Unichain
-to Base averaged 1.45 s, Base to Unichain 2.39 s. The orders timed on the earlier deployments fell in the
-same range. Ten live rescues repaid their loan a median of 1.0 s after the borrow that broke its line (fastest 0.6 s, slowest 1.6 s, counted in Base's 200 ms blocks), and five LP withdrawals that waited in line were each paid 2 s after liquidity arrived ([benchmarks](docs/LATENCY.md#benchmarks-v5-testnet)). In the recorded solver fill, the repayment landed on the origin 1 second after the fill, and an
-order the hub had missed was paid 3 seconds after it was announced again. An LP withdrawal that waited on
-a short Unichain was paid 2 seconds after a transfer's escrow settled there, by Unichain's own clock.
-Measured numbers, generated from on-chain evidence, are in [JUDGES.md](JUDGES.md#5-latency).
-Methodology: [docs/LATENCY.md](docs/LATENCY.md). Every measured order records its three transaction
-hashes (origin open, Lasna react, destination payout) so any number can be checked on an explorer.
+On testnet, all 100 transfers on the v6 contracts were paid 1 to 3 seconds after their origin block, by
+block timestamps: 50 in 1 s, 36 in 2 s, 14 in 3 s, 1.64 s on average. Unichain to Base was paid in 1 s in
+47 of 50 (1.06 s on average); Base to Unichain mostly in 2 s (2.22 s on average). Ten live rescues repaid
+their loan a median of 1.0 s after the borrow that broke its line (0.8 to 2.0 s, counted in Base's 200 ms
+blocks). EventTrigger paid on Base 1.2 s after a Chainlink update crossed an order's line and 0.6 s after
+a market resolved YES ([benchmarks](docs/LATENCY.md#benchmarks-v6-testnet)). An LP withdrawal that waited
+on a short chain was paid 2 seconds after a transfer's escrow settled there. Measured numbers, generated
+from on-chain evidence, are in [JUDGES.md](JUDGES.md#6-latency). Methodology: [docs/LATENCY.md](docs/LATENCY.md).
+Every measured order records its three transaction hashes (origin open, Lasna react, destination payout),
+so any number can be checked on an explorer.
 
 ## Notes from running on Reactive
 

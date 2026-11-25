@@ -1,1 +1,1 @@
-Clearline's home page: a real testnet transfer from Base Sepolia to Unichain Sepolia, paid 2 seconds after its origin block, drawn on three lanes with Reactive Network between the two chains.
+Clearline's home page: a real testnet payment made on Base 1.2 seconds after Chainlink's ETH/USD crossed its line, with Reactive Network deciding in the middle lane and the USDC coming from Unichain.

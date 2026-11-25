@@ -506,29 +506,34 @@ function submissionMd(settings: Awaited<ReturnType<typeof hubSettings>>): string
     ? ` Our labeled traffic bot has run **${bot.total} full loops** since ${new Date(Math.min(...botRows.map((r) => r.submitMs))).toISOString().slice(0, 10)}; that is our own test traffic, which shows liveness, not demand.`
     : "";
 
-  return `# Clearline: instant routes with no off-chain parts
+  return `# Clearline: if it happens there, it's paid here
 
-**USDC between Base Sepolia and Unichain Sepolia, ${headline}, with nothing off-chain in between and the pool's worst-case loss capped on-chain.**
+**When something happens on one chain, Clearline pays on the other about a second later. A contract on Reactive Network decides; nothing off-chain sits in between.**
 
 Track: **Every Second Counts** · ${links}
 
 ## The problem
 
-A new chain, or an app on one, needs USDC to move in and out in seconds. Every option today puts something off-chain in the middle:
+Money that should move between chains *when something happens* (a deposit, a loan falling under its line, a price crossing a level, a result coming in) is moved today by a person pressing send or by a bot someone keeps running. Even plain transfers put something off-chain in the middle:
 
-- **Intent bridges** are instant only where solvers show up. Solvers front their own inventory, integrate each route, and wait to be repaid; on Across a solver is repaid ${acrossWait} after a fill: ${acrossLine.replace("REPO", repoUrl)}. Reactive's own analysis is that [new protocols struggle to attract solvers](https://blog.reactive.network/intents-solvers-and-borrowed-certainty/), so markets fragment into walled gardens with thinner liquidity and worse prices.
-- **Circle's CCTP Fast Transfer** needs [about 8 seconds just for Circle to attest](https://developers.circle.com/cctp/required-block-confirmations) a transfer from Base or Unichain (20 from Ethereum), then someone submits the mint on the destination. It relies on Circle's attester and exists only where Circle supports the chain.
-- **Running your own relayer** means an off-chain key that has to stay online and be trusted.
+- **Intent bridges** are instant only where solvers show up. Solvers front their own inventory, integrate each route, and wait to be repaid; on Across a solver is repaid ${acrossWait} after a fill: ${acrossLine.replace("REPO", repoUrl)}. Reactive's own analysis is that [new protocols struggle to attract solvers](https://blog.reactive.network/intents-solvers-and-borrowed-certainty/).
+- **Circle's CCTP Fast Transfer** needs [about 8 seconds just for Circle to attest](https://developers.circle.com/cctp/required-block-confirmations) a transfer from Base or Unichain, then someone submits the mint.
+- **Keepers and relayers** mean an off-chain key that has to stay online, be funded and be trusted.
 
 ## What Clearline does
 
-A route is **two vaults and one reactive contract**. A user deposits on chain A. The hub, a reactive contract on Reactive Network, sees the deposit and tells the vault on chain B to pay the recipient from pooled liquidity, in the next Reactive block. The deposit then settles into the pool on chain A. Liquidity providers earn the fee: 5 bps while the pool is balanced, between 1 and 40 bps as it tilts.
+Reactive contracts can see every chain and decide, but on their own they cannot hold money or pay on another chain. Clearline is the part that pays: escrows on Base Sepolia and Unichain Sepolia, a pool of USDC on each, and a hub on Reactive Lasna that has the other chain pay the moment a reactive contract says so, in that same Reactive transaction. It is three building blocks:
 
-Launching a route needs only liquidity: no solver network, relayer or attester. \`script/deploy.sh\` deploys one from two token addresses.
+1. **Transfer.** Deposit on one chain; the hub sees it and the other chain's vault pays the recipient from its pool in the next Reactive block. Any order the pool holds back can be filled by a solver through an ERC-7683 resolver, repaid seconds later.
+2. **Standing order.** USDC escrowed on one chain and released to the other by a condition contract on Reactive Network, which calls \`release\` from inside its own \`react()\`, or \`refundRest\` to end it. The payout can call the recipient with data, and a lock stops the owner pulling out before the result.
+3. **Liquidity.** One pool across both chains, held as shares on the hub; LPs earn the route fee, and a withdrawal the chain cannot cover yet waits in line and is paid the moment liquidity arrives.
 
-**Standing orders** turn the route into something other contracts can use. A standing order is USDC escrowed on one chain that names a condition contract on Reactive Network, the only contract that can release it. When the condition holds, it calls \`release\` on the hub from inside its own \`react()\`, and the destination pays in that same Reactive transaction, optionally calling the recipient with data.
+What runs on them, each measured on testnet:
 
-**Rescue** is the first condition: it protects a Morpho Blue loan on Base Sepolia with USDC its owner keeps on Unichain Sepolia. When the loan's health falls under the owner's line, the guard releases what brings it back to the target, and the receiver on Base repays the loan inside the payout. It is the track's stop-loss idea applied to a loan, across chains.
+- **Send:** a transfer, paid on the other chain ${span ? `${span} after the origin block` : "about two seconds after the origin block"}.
+- **Rescue:** \`RescueGuard\` protects a Morpho Blue loan on Base with USDC its owner keeps on Unichain, and repaid it a median of **1.0 s** after the borrow that put it under its line, over 10 live rescues.
+- **Pay when:** \`EventTrigger\` is a condition anyone can name with a rule instead of a contract. It paid on Base **1.2 s** after a real Chainlink ETH/USD update crossed an order's line, and **0.6 s** after a market resolved YES; a NO refunded the owner on Unichain.
+- **Build:** a guide to writing your own condition, and the gas, loop, cron and reorg rules we learned writing three.
 
 ## Who uses it
 

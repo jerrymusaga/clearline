@@ -21,7 +21,7 @@ export function LatestResults({ limit = 6 }: { limit?: number }) {
             transactions.
           </>
         ) : (
-          <>Below, the latest transfers of the timed run{latest ? "" : ", while the newest are read from the chains"}. Every row opens its three transactions.</>
+          <>Below, the latest recorded transfers{latest ? "" : ", while the newest are read from the chains"}. Every row opens its three transactions.</>
         )}
       </p>
       <ResultsRows rows={rows} />

@@ -47,7 +47,11 @@ export function Uses() {
           ))}
         </ul>
         <p className={styles.proof}>
-          Measured on testnet: <b>{stats.count} of {stats.count}</b> transfers paid a median <b>{stats.median} s</b> after their origin block
+          Measured on testnet: <b>{stats.count} of {stats.count}</b> transfers paid{" "}
+          <b>
+            {stats.fastest} to {stats.slowest} s
+          </b>{" "}
+          after their origin block
           {bench ? (
             <>
               ; {bench.count} loans repaid a median <b>{bench.median.toFixed(1)} s</b> after the borrow that put them under their line
