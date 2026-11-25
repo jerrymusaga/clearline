@@ -1,0 +1,43 @@
+{
+  "what": "ScheduledPayout example condition, live: 3 USDC escrowed on Unichain Sepolia, released to Base Sepolia as 1 USDC every 1200 s. The condition listens to Cron1000, so a part goes out at the first tick after it falls due.",
+  "condition": "0xbA34d09dDFb73351201E4410DD9F8475822bc905",
+  "standingId": "0x5d871d3c0807fae0cac0c7d16fea4ea188c40704ef3680b272b8b672fef0e009",
+  "opened": {
+    "chain": "uni",
+    "tx": "0x257f5ce35560934087ba053a43efeab239d2cd94c5c8a48bbc36ada35619c2fd"
+  },
+  "armed": {
+    "chain": "lasna",
+    "tx": "0x16ed6560bc91c5e26acb1359cc70cefad9e90b02de4067f301d0d73ac1705294"
+  },
+  "confirmed": {
+    "chain": "lasna",
+    "tx": "0x991c214b2308a6daf4795a8714842ce9acbd25215324ec61f2beb6ddc6ab1d45"
+  },
+  "parts": [
+    {
+      "orderId": "0xd35fd546245dd5c53698db909c916c12b864e899072d527eddf2a3631eb26e60",
+      "release": "0xdcab879272af5bdd92d39fd9c606433a5bc60a61336f34194789c218cdf6ac88",
+      "payout": "0x44e8e9c32d74a4567435ebde636720f22222258e9ca5b990df8d315d5f5717fb",
+      "amountOut": "999500",
+      "releaseToPayoutS": 1,
+      "sinceFirstReleaseS": 0
+    },
+    {
+      "orderId": "0xe5ed4545780950d9e8f498a04a8f6048766fe03d51bc7bd042daba3eb90d52e1",
+      "release": "0xed8f90ae7cd7dffd8d38bb8c73e35be86b4d2de9bbf9a5db4dd645893e5427f3",
+      "payout": "0xb7a8f49f8761a21d01a2c8422c8835b3081a312a672618342e0e6dbe44c2507c",
+      "amountOut": "999500",
+      "releaseToPayoutS": 1,
+      "sinceFirstReleaseS": 2125
+    },
+    {
+      "orderId": "0x398c74af6940079833f99c7ac2295cbc63653b614bbb7e3539a0bde6f2a72abc",
+      "release": "0xab2a04878d5aed9afdc077be962cf2bd2bfc0b02544f2ab30b32ec44f1a6d0b1",
+      "payout": "0x5c4f17a23fc4b7157c58dbdde6d40999f39fe8ed59ddf3cf310d8bc126ea6771",
+      "amountOut": "999500",
+      "releaseToPayoutS": 1,
+      "sinceFirstReleaseS": 3187
+    }
+  ]
+}

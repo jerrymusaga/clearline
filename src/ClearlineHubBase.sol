@@ -248,6 +248,8 @@ abstract contract ClearlineHubBase is AbstractReactive, Ownable {
         bytes32 indexed standingId, bytes32 indexed orderId, uint256 amount, uint256 amountOut
     );
     event StandingCancelled(bytes32 indexed standingId, uint256 refundTotal);
+    /// @notice The condition ended the order; `refundTotal` goes back to the owner.
+    event StandingReturned(bytes32 indexed standingId, uint256 refundTotal);
     event RouteRepriced(
         uint256 indexed originChainId, uint256 indexed dstChainId, uint16 feeBps, uint256 dstRatio
     );

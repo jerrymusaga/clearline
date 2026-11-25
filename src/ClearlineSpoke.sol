@@ -69,6 +69,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         address owner;
         uint40 announcedAt;
         bool cancelRequested;
+        uint40 lockedUntil;
         uint128 held; //     still here: neither settled into liquidity nor refunded
         uint128 refunded; // returned to the owner so far
     }
@@ -90,6 +91,8 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     uint256 public constant PAYOUT_CALL_GAS = 300_000;
     /// @notice Longest condition or payout data a standing order may carry.
     uint256 public constant MAX_DATA_LENGTH = 512;
+    /// @notice Longest a standing order can be locked against cancelling.
+    uint64 public constant MAX_LOCK = 365 days;
 
     IERC20 public immutable token;
 
@@ -152,6 +155,8 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     error UnknownDeposit(uint256 depositId);
     error UnknownStanding(bytes32 standingId);
     error NotOwner();
+    error LockTooLong(uint64 lockedUntil);
+    error Locked(uint64 lockedUntil);
     error DataTooLong();
     error NotFillable(bytes32 orderId);
 
@@ -286,13 +291,15 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     ///         parts, to `recipient` on `dstChainId`. The route fee is fixed now.
     /// @param conditionData Read by the condition, for example which loan to protect.
     /// @param payoutData Passed to `recipient.onClearlinePayout`; empty for a plain transfer.
+    /// @param lockedUntil Unix seconds before which the owner cannot cancel; 0 for no lock.
     function openStanding(
         uint256 dstChainId,
         address recipient,
         uint256 amount,
         address condition,
         bytes calldata conditionData,
-        bytes calldata payoutData
+        bytes calldata payoutData,
+        uint64 lockedUntil
     ) external nonReentrant returns (bytes32 standingId) {
         if (paused) revert Paused();
         if (dstChainId == block.chainid || !isRoute[dstChainId]) revert UnsupportedRoute(dstChainId);
@@ -301,6 +308,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
         if (conditionData.length > MAX_DATA_LENGTH || payoutData.length > MAX_DATA_LENGTH) {
             revert DataTooLong();
         }
+        if (lockedUntil > block.timestamp + MAX_LOCK) revert LockTooLong(lockedUntil);
 
         token.safeTransferFrom(msg.sender, address(this), amount);
         OrderLib.Standing memory s = OrderLib.Standing({
@@ -312,6 +320,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             recipient: recipient,
             amount: amount,
             feeBps: feeFor(dstChainId),
+            lockedUntil: lockedUntil,
             condition: condition,
             conditionData: conditionData,
             payoutData: payoutData
@@ -321,6 +330,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
             owner: msg.sender,
             announcedAt: uint40(block.timestamp),
             cancelRequested: false,
+            lockedUntil: uint40(lockedUntil),
             held: uint128(amount),
             refunded: 0
         });
@@ -333,6 +343,7 @@ contract ClearlineSpoke is IClearlineSpoke, AbstractCallback, Ownable, Reentranc
     function cancelStanding(bytes32 standingId) external {
         StandingEscrow storage e = standingEscrows[standingId];
         if (msg.sender != e.owner || e.owner == address(0)) revert NotOwner();
+        if (block.timestamp < e.lockedUntil) revert Locked(e.lockedUntil);
         if (e.cancelRequested) _cooldown(e.announcedAt);
         e.cancelRequested = true;
         e.announcedAt = uint40(block.timestamp);

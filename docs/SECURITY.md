@@ -187,15 +187,28 @@ What the hub enforces on every release:
   (5 minutes), it returns to the standing order, or to the owner if they cancelled meanwhile
   (`test_anUnpaidPartReturnsToTheStandingOrder`,
   `test_cancelWhileAPartIsInFlightRefundsItTooIfItComesBack`).
-- **The owner can cancel at any time, and only the owner.** What was not released comes back
-  (`test_cancelRefundsWhatWasNotReleased`, `test_onlyTheOwnerCancels`).
+- **Only the owner cancels, and not before the order's lock.** `lockedUntil`, fixed when the order is
+  opened and at most a year ahead, stops the owner from pulling out before a result is known. 0 means
+  no lock. What was not released comes back (`test_cancelRefundsWhatWasNotReleased`,
+  `test_onlyTheOwnerCancels`, `test_aLockedOrderCannotBeCancelledUntilItsTime`,
+  `test_aLockOverAYearIsRefused`).
+- **The condition can end the order instead.** `refundRest` sends everything not released back to the
+  owner, lock or not. It has the same checks as `release`: only the named condition, only once the
+  escrow is confirmed, never from inside a notification. Parts already released still pay, and a part
+  that comes back afterwards goes to the owner (`test_theConditionRefundsWhatWasNotReleased`,
+  `test_onlyTheConditionRefunds`, `test_aRefundWhileAPartIsInFlightTakesThePartTooIfItComesBack`).
+- **A lost refund is sent again.** If the refund callback is lost, the owner cancelling again, or
+  anyone announcing the order again, makes the hub re-send it, so a locked order's refund does not
+  wait for its lock (`test_aLostRefundIsSentAgainWhenTheOwnerAsks`,
+  `test_aLostRefundOfALockedOrderIsSentAgainWhenAnyoneAnnouncesIt`).
 
 Neither contract on the side can block the hub or a payout:
 
 - The hub tells the condition what happened (`onArmed`, `onConfirmed`, `onReleaseClosed`, `onDisarmed`)
   with 250k gas,
-  copies nothing back and ignores a revert. A condition cannot release from inside one of these calls
-  (`test_aConditionThatRevertsCannotStopTheHub`, `test_aConditionCannotReleaseWhileBeingNotified`).
+  copies nothing back and ignores a revert. A condition cannot release or refund from inside one of
+  these calls (`test_aConditionThatRevertsCannotStopTheHub`,
+  `test_aConditionCannotReleaseWhileBeingNotified`).
 - The destination spoke pays the recipient, then calls its `onClearlinePayout` with the payout data and
   300k gas. A recipient that reverts or burns gas cannot undo the payout or make it cost more. If it
   reverts, it keeps the tokens (`test_aRecipientThatRevertsCannotUndoThePayout`,
@@ -324,8 +337,9 @@ hub's constructor and cannot be changed. Through the hub, it runs on the hub's s
 hub's owner. Called directly, it changes only its own storage, which nothing reads
 (`test_moduleActsOnTheHubOnlyThroughTheHub`).
 
-**Standing order owner:** cancel, and get back whatever was not released. Cannot change the condition,
-the recipient, the destination or the payout data after opening.
+**Standing order owner:** cancel once the order's lock has passed, and get back whatever was not
+released. Cannot change the condition, the recipient, the destination, the payout data or the lock
+after opening.
 
 **Rescue guard owner:** configure once, `setFeed`, `setMaxRescue`, `withdrawReact` (see
 [Rescue](#rescue)). Can make rescues start early or stop them. Cannot move a reserve anywhere but the
@@ -367,6 +381,7 @@ different amount or recipient than the one the user signed up for on the origin.
 | An order or deposit the hub never saw can be brought in by anyone, once | `announce`, `announceDeposit`; the hub ignores a tracked order and credits a deposit id once | fuzz `testFuzz_aHubThatWasInDebtCatchesUpOnceEverythingIsAnnounced`, `test_depositTheHubMissed_isCreditedOnceAnnounced_andOnlyOnce` |
 | The hub's books match the spokes whatever order events arrive in | a payout reported before its funding is carried as a shortfall and repaid by the next credit | `test_payoutFundedByADepositTheHubMissed_keepsTheBooksExact`, and the invariant runs, which lose events and put the hub in debt at random |
 | A standing order pays only when its condition says, only from a confirmed escrow, and only to its own recipient | `release` checks the caller, that the escrow was confirmed, and what remains; the recipient is fixed in the order | `test_onlyTheConditionReleases`, `test_nothingIsReleasedBeforeTheEscrowIsFinal`, `test_noMoreThanRemains` |
+| A locked standing order cannot be pulled out early, and its unreleased money always goes back to its owner | the spoke refuses a cancel before `lockedUntil`; `refundRest` has `release`'s checks; a lost refund is re-sent on the next cancel or announcement; the invariant run ends with every standing escrow paid out or refunded | `test_aLockedOrderCannotBeCancelledUntilItsTime`, `test_theConditionRefundsWhatWasNotReleased`, `test_aLostRefundOfALockedOrderIsSentAgainWhenAnyoneAnnouncesIt`, `invariant_standingEscrowsNeverGrow` |
 | A condition or a recipient cannot stop the hub or undo a payout | capped gas, reverts ignored, no release while the hub is notifying | `test_aConditionThatRevertsCannotStopTheHub`, `test_aConditionCannotReleaseWhileBeingNotified`, `test_aRecipientThatRevertsCannotUndoThePayout` |
 | A rescue repays only the borrower's own loan, from a plan the borrower opened | the guard checks each plan; the receiver accepts only the spoke and sends the rest to the borrower | `test_OnlyTheGuardReleasesAndOnlyClearlinePaysTheReceiver`, `test_APlanThatWouldNotRepayTheLoanIsIgnored`, `test_AStrangersPlanForTheLoanIsIgnored` |
 | A rescue restores the target and no more | the release is computed from the guard's copy of the loan, grossed up for the fee | `test_PriceDropRepaysTheLoanFromTheOtherChainInOneLoop` |
@@ -499,7 +514,11 @@ The test suite found the first five; the rest were found in review.
   The guard pays for its reactions from lREACT the operator deposits, and a guard that runs out stops
   watching every loan.
 - **A standing order's owner trusts its condition to decide when.** The condition can release everything
-  as soon as the escrow is confirmed. It cannot change where the money goes.
+  as soon as the escrow is confirmed, or refund it. It cannot change where the money goes. With a lock,
+  a condition that never decides keeps the money in escrow until the lock passes.
+- **EventTrigger acts on events Reactive has seen, not on events the origin chain has finalized.** That
+  is what lets it pay about two seconds after the event. If the event's block were reorganized away,
+  the payout would stand. See [EventTrigger](EVENT-TRIGGER.md#what-it-trusts).
 - **The hub's inventory figure is an estimate** that trails the spokes by one hop; the spokes are the source
   of truth and every payout is checked against their real balance.
 - **The protocol does not move inventory between chains.** Fees follow inventory and steer flow back (see

@@ -293,7 +293,11 @@ contract ClearlineHub is ClearlineHubBase {
             return;
         }
         StandingTrack storage st = _standings[standingId];
-        if (st.owner != address(0)) return; // announced again
+        if (st.owner != address(0)) {
+            // announced again: re-send a refund the origin has not confirmed
+            if (st.cancelled) _sendStandingRefund(standingId, st);
+            return;
+        }
         st.originChainId = chainId;
         st.dstChainId = s.dstChainId;
         st.owner = s.owner;
@@ -345,6 +349,20 @@ contract ClearlineHub is ClearlineHubBase {
         _advance(orderId, t, Stage.Delivering);
         _ensureCron();
         _reprice();
+    }
+
+    /// @notice Called by the standing order's condition from its react(): end the order and
+    ///         refund everything not released to the owner on the origin. Released parts still pay.
+    function refundRest(bytes32 standingId) external {
+        StandingTrack storage st = _standings[standingId];
+        if (msg.sender != st.condition || msg.sender == address(0)) revert NotCondition();
+        if (_notifying || st.cancelled || !st.confirmed) revert NotReleasable();
+        st.cancelled = true;
+        st.refundTotal += st.remaining;
+        st.remaining = 0;
+        emit StandingReturned(standingId, st.refundTotal);
+        _sendStandingRefund(standingId, st);
+        _notify(st.condition, abi.encodeCall(IClearlineCondition.onDisarmed, (standingId)));
     }
 
     /// @dev An unpaid part returns to the standing order, or to the owner if it was cancelled.

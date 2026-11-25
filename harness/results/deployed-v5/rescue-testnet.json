@@ -1,0 +1,77 @@
+{
+ "note": "Rescues on the v5 deployment, on testnet. Times are block timestamps; Base Sepolia makes a block every 200 ms, so the block count between the borrow and the payout gives the finer figure. Earlier guards and their rescues are archived in deployed-v4/rescue-testnet.json.",
+ "guards": [
+  {
+   "guard": "0xC527ad1d6439C94B30E9574b0669E55d296f78E2",
+   "followed": "every update within 10% of a line, Cron1000 within 25%, else Cron10000",
+   "end": null,
+   "reserves": "3 lREACT held by the guard for its reactions"
+  }
+ ],
+ "loan": {
+  "chain": "Base Sepolia (84532)",
+  "morpho": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+  "marketId": "0x8de7f457d348380a9d9bfc69f685025a854ae00d332598de7ca60d320d4ef434",
+  "borrower": "0xaA7B6944272a98F29Bd00337A0602080522212B6",
+  "collateralWeth": "0.012",
+  "triggerBps": 13000,
+  "targetBps": 14500,
+  "borrowedUsdc": "10"
+ },
+ "reserve": {
+  "chain": "Unichain Sepolia (1301)",
+  "standingId": "0x2eb1e8685a806c7b49266e50201ed97684fd4e7a8bf5839699727eb4e5540c4b",
+  "openTx": "0x7d6b6fc1748c793acc1545b949c51ff2721e945252de95c2e78add87d2cda116",
+  "openTime": 1795248877,
+  "confirmedTx": "0x997505ba4988a1c76f2521d23b97ca1f3a8da12559209059f8e023c0502084ed",
+  "confirmedTime": 1795248946,
+  "amount": "10.000000",
+  "guard": "0xC527ad1d6439C94B30E9574b0669E55d296f78E2"
+ },
+ "rescues": [
+  {
+   "trigger": {
+    "chain": "base",
+    "tx": "0x94a9bf9ee48b2ce199609097c62248312f2b4c827fbb8654154ac69e520aa088",
+    "block": 61644040,
+    "time": 1795250676,
+    "what": "a Morpho borrow of 3 USDC took the loan's health from 1.674 to 1.288, under its 1.30 line"
+   },
+   "release": {
+    "chain": "lasna",
+    "tx": "0x00b7ede19778ce71177897a3e500e803ed1dae23f611f7308b143b7dd93fc490",
+    "block": 8880012,
+    "time": 1795250676,
+    "what": "RescueGuard reacts to the Borrow and calls ClearlineHub.release in the same transaction, for 1.457968 USDC"
+   },
+   "payout": {
+    "chain": "base",
+    "tx": "0xe594ce9dfa6eb2007b7a29a11dfe158674fc42abb161571f7f57d26d8bc3a56b",
+    "block": 61644049,
+    "time": 1795250678,
+    "what": "Clearline pays RescueReceiver, which repays 1.457240 USDC of the Morpho loan in the same transaction"
+   },
+   "closed": {
+    "chain": "lasna",
+    "tx": "0x9b02e24bb0d80aef822af9f74c6c77f77277bcda8090e08a176a4df503388c57",
+    "block": 8880013,
+    "what": "the hub sees the payout and tells the guard"
+   },
+   "settled": {
+    "chain": "uni",
+    "tx": "0x0046de774da85c4f58cdca3338aa6a65351a696c93738fa309bb0fbda1704932",
+    "block": 68398252,
+    "time": 1795250680,
+    "what": "the released part settles into Unichain's pool"
+   },
+   "seconds": 2,
+   "baseBlocks": 9,
+   "blockSeconds": 1.8,
+   "repaidUsdc": "1.457240",
+   "guard": "0xC527ad1d6439C94B30E9574b0669E55d296f78E2",
+   "healthBefore": 1.6744,
+   "healthAfter": 1.288,
+   "healthRestored": 1.4506
+  }
+ ]
+}

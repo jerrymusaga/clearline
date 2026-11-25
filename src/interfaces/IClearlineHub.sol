@@ -10,6 +10,7 @@ import {ClearlineHubBase} from "../ClearlineHubBase.sol";
 interface IClearlineHub {
     function react(IReactive.LogRecord calldata log) external;
     function release(bytes32 standingId, uint256 amount) external returns (bytes32 orderId);
+    function refundRest(bytes32 standingId) external;
     function module() external view returns (address);
     function registerSpoke(uint256 chainId, address spoke) external;
     function setBudget(uint256 dstChainId, uint128 capacity, uint128 refillPerSecond) external;

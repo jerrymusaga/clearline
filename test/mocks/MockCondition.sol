@@ -5,6 +5,7 @@ import {OrderLib} from "../../src/libraries/OrderLib.sol";
 
 interface IReleaser {
     function release(bytes32 standingId, uint256 amount) external returns (bytes32 orderId);
+    function refundRest(bytes32 standingId) external;
 }
 
 /// @notice A condition contract for tests: releases when the test tells it to, and records what
@@ -41,6 +42,10 @@ contract MockCondition {
         return hub.release(standingId, amount);
     }
 
+    function refund(bytes32 standingId) external {
+        hub.refundRest(standingId);
+    }
+
     function onArmed(bytes32 standingId, OrderLib.Standing calldata s) external {
         if (revertOnNotify) revert("condition down");
         armedId = standingId;
@@ -58,11 +63,17 @@ contract MockCondition {
             try hub.release(standingId, 1e6) {
                 reentered = true;
             } catch {}
+            try hub.refundRest(standingId) {
+                reentered = true;
+            } catch {}
         }
     }
 
+    uint256 public disarmedCount;
+
     function onDisarmed(bytes32) external {
         disarmed = true;
+        disarmedCount++;
     }
 }
 

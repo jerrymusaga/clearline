@@ -130,7 +130,7 @@ contract RescueTest is ReactiveSim {
         usdcUni.mint(who, reserve);
         vm.startPrank(who);
         usdcUni.approve(address(spokeUni), reserve);
-        id = spokeUni.openStanding(BASE, to, reserve, address(guard), conditionData, payoutData);
+        id = spokeUni.openStanding(BASE, to, reserve, address(guard), conditionData, payoutData, 0);
         vm.stopPrank();
         standingOfBorrower[who] = id;
         _pump();

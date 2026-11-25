@@ -127,10 +127,10 @@ export const wethAbi = parseAbi([
 ]);
 
 export const standingAbi = parseAbi([
-  "function openStanding(uint256 dstChainId, address recipient, uint256 amount, address condition, bytes conditionData, bytes payoutData) returns (bytes32)",
+  "function openStanding(uint256 dstChainId, address recipient, uint256 amount, address condition, bytes conditionData, bytes payoutData, uint64 lockedUntil) returns (bytes32)",
   "function cancelStanding(bytes32 standingId)",
-  "function standingEscrows(bytes32) view returns (address owner, uint40 announcedAt, bool cancelRequested, uint128 held, uint128 refunded)",
-  "event StandingOpened(bytes32 indexed standingId, (uint256 originChainId, address originSpoke, uint256 dstChainId, uint256 nonce, address owner, address recipient, uint256 amount, uint16 feeBps, address condition, bytes conditionData, bytes payoutData) standing)",
+  "function standingEscrows(bytes32) view returns (address owner, uint40 announcedAt, bool cancelRequested, uint40 lockedUntil, uint128 held, uint128 refunded)",
+  "event StandingOpened(bytes32 indexed standingId, (uint256 originChainId, address originSpoke, uint256 dstChainId, uint256 nonce, address owner, address recipient, uint256 amount, uint16 feeBps, uint64 lockedUntil, address condition, bytes conditionData, bytes payoutData) standing)",
 ]);
 
 export const hubStandingAbi = parseAbi([

@@ -27,6 +27,7 @@ library OrderLib {
         address recipient; //     paid each released part on the destination
         uint256 amount;
         uint16 feeBps; //         fixed when opened, charged on each released part
+        uint64 lockedUntil; //    unix seconds; the owner cannot cancel before it (0: any time)
         address condition; //     the only contract that may release it
         bytes conditionData; //   for the condition (for example, the loan to protect)
         bytes payoutData; //      handed to the recipient with each payout; empty for a plain transfer

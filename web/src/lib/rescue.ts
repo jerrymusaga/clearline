@@ -229,7 +229,7 @@ export async function protect(account: Address, reserve: bigint, trigger: number
     address: uni.spoke,
     abi: standingAbi,
     functionName: "openStanding",
-    args: [BigInt(LEGS.base.chain.id), rescue.receiver, reserve, rescue.guard, conditionData, payoutData],
+    args: [BigInt(LEGS.base.chain.id), rescue.receiver, reserve, rescue.guard, conditionData, payoutData, 0n], // no lock: the borrower can always take the reserve back
   });
   const receipt = await sent("uni", tx);
   const [opened] = parseEventLogs({ abi: standingAbi, eventName: "StandingOpened", logs: receipt.logs });

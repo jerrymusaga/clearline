@@ -79,7 +79,9 @@ contract DeployRescueBase is Script {
     function run() external returns (RescueReceiver receiver) {
         address spoke = vm.envAddress("BASE_SPOKE");
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
-        address oracle = IMorphoOracleFactory(BaseSepolia.ORACLE_FACTORY)
+        // ORACLE: reuse an existing oracle, and so the market (and its liquidity) built on it
+        address oracle = vm.envOr("ORACLE", address(0));
+        if (oracle == address(0)) oracle = IMorphoOracleFactory(BaseSepolia.ORACLE_FACTORY)
             .createMorphoChainlinkOracleV2(
                 address(0),
                 1,

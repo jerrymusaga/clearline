@@ -1,0 +1,577 @@
+{
+  "network": "testnet",
+  "generatedAt": "2026-11-23T21:44:31.652Z",
+  "hub": "0xfca0BdB6E2C0DCFF3b133A5A2Aa9138C87B9BD42",
+  "paths": [
+    {
+      "id": "instant",
+      "title": "Instant delivery (Base Sepolia → Unichain Sepolia)",
+      "proves": "The full loop: origin event → hub react on Lasna → payout on the destination, then the escrow settles into the pool.",
+      "orderId": "0x6c37d63c135240cbf0b081cf998b627d5c4054ae95f0ea49a2dfc34fb5c547b7",
+      "amount": 0.5,
+      "entries": [
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0xfcbb3050dfc594d40d34a343bdaadcc561bcb379f473a2b7a178eb3517996c10",
+          "block": 61696279,
+          "ts": 1795261124,
+          "rank": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the payout on the destination",
+          "tx": "0x0faa94f4fca100430ce2748592abc392ff085f05620043fc18151c734ce8ac87",
+          "block": 8889871,
+          "ts": 1795261124,
+          "rank": 2
+        },
+        {
+          "chain": "uni",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0x076376f5e4330ae5e8af911ef39ae60ccddb3877ddfd36da0a587b75bf7ba5c0",
+          "block": 68408698,
+          "ts": 1795261126,
+          "rank": 7
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: releases the escrow into the pool on the origin",
+          "tx": "0x959c9efbac18de4237bf860809cb99c4fc4d571b9c7ebac169cecd64fc5fdf74",
+          "block": 8889873,
+          "ts": 1795261126,
+          "rank": 8
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0x1cb0013d2827d26d421cbbcfda86a62aa7d9ca08c1522e67583898ad01c9ebcb",
+          "block": 8889874,
+          "ts": 1795261127,
+          "rank": 10
+        },
+        {
+          "chain": "base",
+          "label": "Settled: escrow joins pool liquidity",
+          "tx": "0x76a7348578e4313cb51d92a513e20c35aa0ece2a8c474a4dd96a1f016c22bf56",
+          "block": 61696296,
+          "ts": 1795261128,
+          "rank": 9
+        }
+      ]
+    },
+    {
+      "id": "delayed",
+      "title": "Over the instant budget: waits for finality (Unichain Sepolia → Base Sepolia)",
+      "proves": "An order larger than the destination's instant budget is held for the 60s finality delay, then the hub asks the origin to confirm the escrow is still there, and only then pays. A deposit a reorg removed is never paid for.",
+      "orderId": "0x742a7d8600d615574303c2578144d2e441e31089fa3856a9a5f5c990eede38ba",
+      "amount": 0.5,
+      "entries": [
+        {
+          "chain": "lasna",
+          "label": "hub reacts: over the instant budget, holds for the finality delay",
+          "tx": "0x1136a367a8e7e0b1d474814f37ed167d3a32301f88597829e959cf0c1d96f8ea",
+          "block": 8889883,
+          "ts": 1795261136,
+          "rank": 1
+        },
+        {
+          "chain": "uni",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0x2dddadc2d7febd10ae219f8d5b24f8f1433c8b441158d147fb73da8e0a38eb90",
+          "block": 68408709,
+          "ts": 1795261137,
+          "rank": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: finality delay over, asks the origin to confirm the escrow",
+          "tx": "0x8bd20d9c43c4dd013ffd6f19129a35597b4f354305b0a2cdabfb32fbe4afd9e2",
+          "block": 8889941,
+          "ts": 1795261197,
+          "rank": 1.4
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: escrow confirmed, requests the payout",
+          "tx": "0x2247e7d305e400b1f8d41e5cdd0c7f69907d60231824889a1137b209092fb42d",
+          "block": 8889943,
+          "ts": 1795261199,
+          "rank": 2
+        },
+        {
+          "chain": "uni",
+          "label": "Confirmed: the origin still holds the escrow",
+          "tx": "0xff8701082114e7e03d3e3bc21291c89b3fe3c002e6cea3d79a53b6b6bf58341c",
+          "block": 68408772,
+          "ts": 1795261200,
+          "rank": 1.6
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: releases the escrow into the pool on the origin",
+          "tx": "0xd125dc52c1472dcb970faa6f78a1883ce8c0cfec26047aa3546073d97a1bdacf",
+          "block": 8889944,
+          "ts": 1795261200,
+          "rank": 8
+        },
+        {
+          "chain": "base",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0xf3a10201d3a3ad73aab1c5314feff7ef1da57c227175cbd01a700d4e4c893177",
+          "block": 61696664,
+          "ts": 1795261201,
+          "rank": 7
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0xa40926bf632c24039b3f6694d6eb8db0a4c50a974f76395e3956d17cac86944f",
+          "block": 8889946,
+          "ts": 1795261202,
+          "rank": 10
+        },
+        {
+          "chain": "uni",
+          "label": "Settled: escrow joins pool liquidity",
+          "tx": "0x27be7dc91f679b4207244e7193e886b63729dd97db3f60f185106ff54e360fcd",
+          "block": 68408775,
+          "ts": 1795261203,
+          "rank": 9
+        }
+      ]
+    },
+    {
+      "id": "solver",
+      "title": "Held for finality, filled by an ERC-7683 solver (Base Sepolia → Unichain Sepolia)",
+      "proves": "An order the pool will not pay instantly is open to any solver. The solver here is harness/src/solver.ts, which knows only the resolver's address: it resolves the order's payload, executes the one step it is given, and is repaid the escrow on the origin by the hub. Repaid 1 s after the fill by block timestamps (the resolver states 15 s). Assumptions the resolver named for the solver to check: clearline.origin-escrow, reactive-network.settlement.",
+      "orderId": "0xb4bd0ae13a7c2e949cfaf04310dd04cddc70716eddeda4de19b38534cc7f0e39",
+      "amount": 0.5,
+      "entries": [
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0xaded626f8ed44c021512f80942aef81cf37bd17dc4256596ced70bdac89853e5",
+          "block": 61696759,
+          "ts": 1795261220,
+          "rank": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: over the instant budget, holds for the finality delay",
+          "tx": "0x0640df9224f56311a80b2db86fbbf92191896248f90bbe25675290c0e8c5f13b",
+          "block": 8889963,
+          "ts": 1795261220,
+          "rank": 1
+        },
+        {
+          "chain": "uni",
+          "label": "Delivered: a solver paid the recipient from its own funds",
+          "tx": "0x87f478ada9a68148574de0f31111754d9a64a67d879353e47f2fa82ed5bcfacb",
+          "block": 68408799,
+          "ts": 1795261227,
+          "rank": 7
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: sees the fill, releases the escrow to the solver on the origin",
+          "tx": "0x7e2a3b65123d326c53c880f3403cedf6d122ad4dd150b7808ff635e57bcbcc29",
+          "block": 8889969,
+          "ts": 1795261227,
+          "rank": 8
+        },
+        {
+          "chain": "base",
+          "label": "Settled: escrow paid to the solver",
+          "tx": "0x726fb43fb10f283f03da3bd2face46be8bd32ce2af5ca48355ddd2806f6f0a75",
+          "block": 61696800,
+          "ts": 1795261228,
+          "rank": 9
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0x49ce0d85982bfeff7cbc779bf62653fdc3c7633a2be6e1f464674bd618060e2d",
+          "block": 8889970,
+          "ts": 1795261228,
+          "rank": 10
+        }
+      ]
+    },
+    {
+      "id": "missed",
+      "title": "Opened while the hub was in debt, announced again, then paid (Base Sepolia → Unichain Sepolia)",
+      "proves": "Reactive Network delivers nothing to a contract in debt, and does not deliver what it missed once the debt is paid. Here the hub is put in debt (its funds are withdrawn and it reacts to one more event), an order is opened, and the hub never hears of it. After the hub is funded again, announce(order) on the origin, which anyone may call, makes the vault emit OrderOpened a second time, and the order completes.",
+      "orderId": "0x0aeeab2949e5bb7f252587069235b7232187446dad2da32039f9f4f8f1a71636",
+      "amount": 0.5,
+      "entries": [
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0x3c898908a01f08921f2d52cc8becb66384c2657a30adac6c68e409b41057d811",
+          "block": 61696895,
+          "ts": 1795261247,
+          "rank": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "coverDebt(): the hub is funded again and pays what it owes",
+          "tx": "0xde7ead0f64367eea761c812b6dcfe3dffeab1f11e87f544b55a4aa55a600564c",
+          "block": 8890005,
+          "ts": 1795261265,
+          "rank": 1
+        },
+        {
+          "chain": "base",
+          "label": "OrderOpened again: announce(order) on the origin",
+          "tx": "0x56b2ef7de601d43ee1d0103dcf7493b703a8f78932b89b2062eb5689457db537",
+          "block": 61697204,
+          "ts": 1795261309,
+          "rank": 1
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the payout on the destination",
+          "tx": "0x913bb29bf1ab7a98d994e3f89fd585db162afa1bd4d57512ada82eb9c6ae8097",
+          "block": 8890047,
+          "ts": 1795261309,
+          "rank": 2
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: releases the escrow into the pool on the origin",
+          "tx": "0x50e6c2d37b0ce0e880950c3013a5ef75a3b1aaab57dc93b932b59d95a71e927b",
+          "block": 8890049,
+          "ts": 1795261311,
+          "rank": 8
+        },
+        {
+          "chain": "uni",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0x7a9f3d8bd0a0497ab3bcab084fe76cb14aaa14ab8a2f3af37f0ccc7bc2bdfafb",
+          "block": 68408884,
+          "ts": 1795261312,
+          "rank": 7
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0x6be92a54fea373e135e08a9b128f671d863ddeafc43e2c41db415c22df7a9204",
+          "block": 8890050,
+          "ts": 1795261312,
+          "rank": 10
+        },
+        {
+          "chain": "base",
+          "label": "Settled: escrow joins pool liquidity",
+          "tx": "0x572669f385a702074421b75025ce9637b380447967122a3a75d558af951fde3f",
+          "block": 61697224,
+          "ts": 1795261313,
+          "rank": 9
+        }
+      ]
+    },
+    {
+      "id": "expired",
+      "title": "Destination short, deadline passes: expired and refunded",
+      "proves": "The destination is the single place that decides paid vs expired; an unpaid order is expired there and refunded in full on the origin, with no action from the user. (Set up by withdrawing LP liquidity from Unichain first; the next flow deposits it back.)",
+      "orderId": "0x984f81f092b17124c3b4030c9e1273dda2cea9719878383a11a76fdf56150664",
+      "amount": 0.5,
+      "entries": [
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the payout on the destination",
+          "tx": "0x441471ceaf4da2101914e32149e2e0d998e51dfbcbb5abe800a972fde14af7c9",
+          "block": 8890075,
+          "ts": 1795261339,
+          "rank": 2
+        },
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0x430b57e598a00f712215b7f931f8c1dc1878b925d457d16278707e0ab98653cd",
+          "block": 61697356,
+          "ts": 1795261340,
+          "rank": 0
+        },
+        {
+          "chain": "uni",
+          "label": "Queued: destination short of liquidity",
+          "tx": "0xcf89b3d46c2c4031bbe9712a734d51e2492e8a7db7d391855c2a8c4f3d868e86",
+          "block": 68408913,
+          "ts": 1795261341,
+          "rank": 3
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: notes the payout is queued",
+          "tx": "0x4efbe6df0030aca7f85511d01708574ddd4a41f770342510be244f4fef552589",
+          "block": 8890077,
+          "ts": 1795261341,
+          "rank": 4
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: deadline passed, asks the destination to expire it",
+          "tx": "0x0ca00f350108df6039d3757e1ecff0a70d4f5461c36aff17cc6f91239cf7a4e7",
+          "block": 8890121,
+          "ts": 1795261388,
+          "rank": 5
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the full refund on the origin",
+          "tx": "0xd08017966358dc4d56e496406dc6b67385a67bc154068f467d2b3cae0b72d6f4",
+          "block": 8890123,
+          "ts": 1795261390,
+          "rank": 8
+        },
+        {
+          "chain": "uni",
+          "label": "Expired: destination will never pay",
+          "tx": "0xf1f368c2918e94f38918cfd2b7410bc902965b63d7ff0df368044adc171a2554",
+          "block": 68408963,
+          "ts": 1795261391,
+          "rank": 7
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (refunded)",
+          "tx": "0x8c21aa6d9469a48a7ef194589099066b79e416215e911d43c20365d9c0e1c646",
+          "block": 8890124,
+          "ts": 1795261391,
+          "rank": 10
+        },
+        {
+          "chain": "base",
+          "label": "Refunded: full amount back to sender",
+          "tx": "0xf9e065539c8604a422ce539e4a773eac281cfd46080fd6fc4830d26ae3478d3b",
+          "block": 61697618,
+          "ts": 1795261392,
+          "rank": 9
+        }
+      ]
+    },
+    {
+      "id": "drained",
+      "title": "Destination short, liquidity arrives: queued, then paid",
+      "proves": "A payout that cannot be covered waits in a FIFO queue and is paid in the same transaction that brings liquidity back.",
+      "orderId": "0x3015024ff0d7240699ec66df6bcfec12aa00e04be3083df7a69bc2c6b978ed0d",
+      "amount": 0.5,
+      "entries": [
+        {
+          "chain": "base",
+          "label": "OrderOpened: user escrows on origin",
+          "tx": "0xb552be271a81d0224e3f3f03b208a1552bfdd8e8f636af5ef2747218d2addcc9",
+          "block": 61697705,
+          "ts": 1795261409,
+          "rank": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: requests the payout on the destination",
+          "tx": "0xcf6bb281777ff673c07d195e7def614056f02e20f5bb2f097fc3041c7dd6c406",
+          "block": 8890141,
+          "ts": 1795261409,
+          "rank": 2
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: notes the payout is queued",
+          "tx": "0xde55ab6191816945cb3524a6c6d92230dbb7b4aa0aad4fd8348b641c3ea7b354",
+          "block": 8890143,
+          "ts": 1795261411,
+          "rank": 4
+        },
+        {
+          "chain": "uni",
+          "label": "Queued: destination short of liquidity",
+          "tx": "0x4eed612f440326e1a85775feeebeb7aabcf69b73d149a4cea1237c3d7fb2a7ee",
+          "block": 68408984,
+          "ts": 1795261412,
+          "rank": 3
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts: releases the escrow into the pool on the origin",
+          "tx": "0x52d2f4484c8d8622d4cc858d9411b2ce3fbf6ce93da679f3847683feed2dc508",
+          "block": 8890149,
+          "ts": 1795261417,
+          "rank": 8
+        },
+        {
+          "chain": "uni",
+          "label": "LiquidityDeposited: LP liquidity returns; the queue drains in this tx",
+          "tx": "0xd57970e4fffe5a88471cc4fa0f51eee09988fad80c7e7721da7eaab97726576c",
+          "block": 68408990,
+          "ts": 1795261418,
+          "rank": 6
+        },
+        {
+          "chain": "uni",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0xd57970e4fffe5a88471cc4fa0f51eee09988fad80c7e7721da7eaab97726576c",
+          "block": 68408990,
+          "ts": 1795261418,
+          "rank": 7
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: order closed (settled)",
+          "tx": "0xf9ac493e1e0f0a4727be11f7d9a1878a52e54c4bb91ea3fb45e8a15761465453",
+          "block": 8890151,
+          "ts": 1795261419,
+          "rank": 10
+        },
+        {
+          "chain": "base",
+          "label": "Settled: escrow joins pool liquidity",
+          "tx": "0x5e41fe5a5afc0db5cc45b146038d5bcb097162f111a99fc30cd5a88b22772862",
+          "block": 61697757,
+          "ts": 1795261420,
+          "rank": 9
+        }
+      ]
+    },
+    {
+      "id": "lpwait",
+      "title": "LP withdrawal waits for liquidity, paid the moment a transfer settles (Unichain Sepolia)",
+      "proves": "A withdrawal that the chain cannot cover is not refused: it waits in line on the hub, its shares still earning. When a transfer from Unichain settles its escrow into Unichain's pool, the hub approves the withdrawal in its reaction to that settlement, and the LP is paid one hop later.",
+      "amount": 0.573281,
+      "entries": [
+        {
+          "chain": "lasna",
+          "label": "hub: not enough free liquidity on Unichain; the withdrawal waits in line",
+          "tx": "0x4c01653c9acca2b251e7c3c69d7cbdf3c3d623a68caa93dfa5c78145e5cc60f9",
+          "block": 9086895,
+          "ts": 1795470248,
+          "rank": 1
+        },
+        {
+          "chain": "uni",
+          "label": "WithdrawalRequested: LP asks to withdraw on Unichain, which is short",
+          "tx": "0xda618c251474b52f48db90b3656c15d781dcf3815a3909adaee8fcdb7347c5a9",
+          "block": 68617821,
+          "ts": 1795470249,
+          "rank": 0
+        },
+        {
+          "chain": "uni",
+          "label": "OrderOpened: a user sends from Unichain to Base",
+          "tx": "0xb0c29c2409472e68d72a5430469f28bac03ee87c47b87258c0dabdab1aa7be95",
+          "block": 68617827,
+          "ts": 1795470255,
+          "rank": 2
+        },
+        {
+          "chain": "base",
+          "label": "Delivered: recipient paid on destination",
+          "tx": "0xad3d7ce27b847a2b0fe98755b7962e0d2994c1318a053eb5792652e1ec3c3f83",
+          "block": 62741937,
+          "ts": 1795470256,
+          "rank": 7
+        },
+        {
+          "chain": "lasna",
+          "label": "hub reacts to the settlement: approves the waiting withdrawal",
+          "tx": "0x90bb6cceafb137f574c781e0c60ffccb4bc34cc647bb575d5e84ad6c85bf6aa6",
+          "block": 9086904,
+          "ts": 1795470257,
+          "rank": 6
+        },
+        {
+          "chain": "uni",
+          "label": "Settled: a transfer's escrow joins Unichain's pool",
+          "tx": "0xbdd03fe97f4d2d0298c3731d09fd13f3c482eb827ae6dad5a28b64a1b7300e24",
+          "block": 68617830,
+          "ts": 1795470258,
+          "rank": 5
+        },
+        {
+          "chain": "uni",
+          "label": "LpPaid: the waiting LP is paid on Unichain Sepolia",
+          "tx": "0xba5af8cb4d3557c43313829eb9f990ce6f02e446554a2c29eeaf4b7f9e465a04",
+          "block": 68617832,
+          "ts": 1795470260,
+          "rank": 7
+        }
+      ],
+      "measured": {
+        "label": "from the settlement that freed liquidity to the LP's payout",
+        "seconds": 2
+      }
+    },
+    {
+      "id": "lp",
+      "title": "Liquidity provider: deposit confirmed, shares on the hub, withdrawal",
+      "proves": "LP shares live on the hub, the only contract that sees the pool on both chains. A deposit becomes shares only once its chain confirms it after the finality delay, and a withdrawal pays the fee a transfer into that chain pays, which stays in the pool.",
+      "amount": 1,
+      "entries": [
+        {
+          "chain": "base",
+          "label": "LiquidityDeposited: LP deposits on Base Sepolia",
+          "tx": "0xe6f587278b51789e2ca130ed4c79d57caa94e05a4ed0cec907e7ad82e4877e53",
+          "block": 61697855,
+          "ts": 1795261439,
+          "rank": 0
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: deposit seen, usable on Base at once, shares once it is confirmed",
+          "tx": "0x132533618d8440bda4941ab955248c232fb6e950c9e3f25f3852337fd92405a1",
+          "block": 8890169,
+          "ts": 1795261439,
+          "rank": 1
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: shares minted (1)",
+          "tx": "0xcc7ee35d819b0f08991e8b5397108a8f6fbdd136b3d05ee71c799c08e88220f1",
+          "block": 8890232,
+          "ts": 1795261504,
+          "rank": 3
+        },
+        {
+          "chain": "base",
+          "label": "Confirmed: after the finality delay, Base still holds the deposit",
+          "tx": "0xac1df040e09d99be437815550c2659d3ab4d40d4d8b1b4fdaa51e12c5c11f807",
+          "block": 61698184,
+          "ts": 1795261505,
+          "rank": 2
+        },
+        {
+          "chain": "base",
+          "label": "WithdrawalRequested: LP redeems those shares on Base Sepolia",
+          "tx": "0x5148b42af60cb1363ffd861f5f0f2d4e20f8dad534b3ffc231509f6cc1ff2553",
+          "block": 61698220,
+          "ts": 1795261512,
+          "rank": 4
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: withdrawal approved against uncommitted liquidity, fee 0.0005 USDC kept by the pool",
+          "tx": "0x9922ea19fff737a5917af29fb07ef2646732800188fbe85f607ef4279e06796b",
+          "block": 8890239,
+          "ts": 1795261512,
+          "rank": 5
+        },
+        {
+          "chain": "lasna",
+          "label": "hub: withdrawal closed",
+          "tx": "0x38c4e08cffe72cbf5d54cc1dbf087fd997956449aaf3b2cfdb0b998c3af99876",
+          "block": 8890240,
+          "ts": 1795261513,
+          "rank": 7
+        },
+        {
+          "chain": "base",
+          "label": "LpPaid: LP paid on Base Sepolia",
+          "tx": "0x76a41a19df763edf85d52c7e50fd865ee34eec51d26c763cb9798841e816b60f",
+          "block": 61698227,
+          "ts": 1795261514,
+          "rank": 6
+        }
+      ]
+    }
+  ]
+}

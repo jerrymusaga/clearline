@@ -37,13 +37,20 @@ contract ClearlineStandingTest is ReactiveSim {
         internal
         returns (bytes32 id, OrderLib.Standing memory s)
     {
+        return _standingLocked(amount, payoutData, 0);
+    }
+
+    function _standingLocked(uint256 amount, bytes memory payoutData, uint64 lockedUntil)
+        internal
+        returns (bytes32 id, OrderLib.Standing memory s)
+    {
         vm.chainId(UNI);
         usdcUni.mint(owner, amount);
         vm.startPrank(owner);
         usdcUni.approve(address(spokeUni), amount);
         uint256 nonceBefore = spokeUni.nonce();
         id = spokeUni.openStanding(
-            BASE, address(rcpt), amount, address(cond), abi.encode("which loan"), payoutData
+            BASE, address(rcpt), amount, address(cond), abi.encode("which loan"), payoutData, lockedUntil
         );
         vm.stopPrank();
         s = OrderLib.Standing({
@@ -55,6 +62,7 @@ contract ClearlineStandingTest is ReactiveSim {
             recipient: address(rcpt),
             amount: amount,
             feeBps: spokeUni.feeFor(BASE),
+            lockedUntil: lockedUntil,
             condition: address(cond),
             conditionData: abi.encode("which loan"),
             payoutData: payoutData
@@ -75,7 +83,7 @@ contract ClearlineStandingTest is ReactiveSim {
     }
 
     function _held(bytes32 id) internal view returns (uint256 held) {
-        (,,, held,) = spokeUni.standingEscrows(id);
+        (,,,, held,) = spokeUni.standingEscrows(id);
     }
 
     function _remaining(bytes32 id) internal view returns (uint256 remaining) {
@@ -346,6 +354,148 @@ contract ClearlineStandingTest is ReactiveSim {
         vm.chainId(UNI);
         vm.expectRevert(ClearlineSpoke.NotOwner.selector);
         spokeUni.cancelStanding(id);
+    }
+
+    // =====================================================================================
+    //                              The condition refunds the rest
+    // =====================================================================================
+
+    function test_theConditionRefundsWhatWasNotReleased() public {
+        (bytes32 id,) = _standing(500e6, PAYOUT_DATA);
+        _armed(id);
+        _release(id, 200e6);
+        _pump();
+        vm.chainId(LASNA);
+        cond.refund(id);
+        _collectCallbacks();
+        _pump();
+        assertEq(usdcUni.balanceOf(owner), 300e6, "the unreleased 300 back to the owner");
+        assertEq(usdcBase.balanceOf(address(rcpt)), _amountOut(200e6), "the released part still paid");
+        assertEq(_held(id), 0);
+        assertEq(_remaining(id), 0);
+        assertEq(cond.disarmedCount(), 1, "told once");
+        vm.chainId(LASNA);
+        vm.expectRevert(ClearlineHubBase.NotReleasable.selector);
+        cond.fire(id, 1);
+        vm.expectRevert(ClearlineHubBase.NotReleasable.selector);
+        cond.refund(id);
+        _settled();
+    }
+
+    function test_onlyTheConditionRefunds() public {
+        (bytes32 id,) = _standing(500e6, PAYOUT_DATA);
+        _armed(id);
+        vm.chainId(LASNA);
+        vm.prank(owner);
+        vm.expectRevert(ClearlineHubBase.NotCondition.selector);
+        hub.refundRest(id);
+        vm.expectRevert(ClearlineHubBase.NotCondition.selector);
+        hub.refundRest(bytes32(uint256(123)));
+    }
+
+    function test_nothingIsRefundedBeforeTheEscrowIsFinal() public {
+        (bytes32 id,) = _standing(500e6, PAYOUT_DATA);
+        vm.chainId(LASNA);
+        vm.expectRevert(ClearlineHubBase.NotReleasable.selector);
+        cond.refund(id);
+    }
+
+    function test_aRefundWhileAPartIsInFlightTakesThePartTooIfItComesBack() public {
+        (bytes32 id,) = _standing(500e6, PAYOUT_DATA);
+        _armed(id);
+        _drainBase();
+        _release(id, 200e6);
+        _pump();
+        vm.chainId(LASNA);
+        cond.refund(id);
+        _collectCallbacks();
+        _pump();
+        assertEq(usdcUni.balanceOf(owner), 300e6);
+        _ticks(8, hub.RELEASE_WINDOW() / 4);
+        _ticks(3, 30);
+        assertEq(usdcUni.balanceOf(owner), 500e6, "the returned part followed");
+        assertEq(_held(id), 0);
+    }
+
+    function test_aLostRefundIsSentAgainWhenTheOwnerAsks() public {
+        (bytes32 id,) = _standing(500e6, PAYOUT_DATA);
+        _armed(id);
+        vm.chainId(LASNA);
+        cond.refund(id);
+        _collectCallbacks();
+        dropNextCallbacks = 1;
+        _pump();
+        assertEq(usdcUni.balanceOf(owner), 0, "lost");
+        vm.chainId(UNI);
+        vm.prank(owner);
+        spokeUni.cancelStanding(id);
+        _pump();
+        assertEq(usdcUni.balanceOf(owner), 500e6);
+        _settled();
+    }
+
+    function test_aLostRefundOfALockedOrderIsSentAgainWhenAnyoneAnnouncesIt() public {
+        (bytes32 id, OrderLib.Standing memory s) =
+            _standingLocked(500e6, PAYOUT_DATA, uint64(block.timestamp + 30 days));
+        _armed(id);
+        vm.chainId(LASNA);
+        cond.refund(id);
+        _collectCallbacks();
+        dropNextCallbacks = 1;
+        _pump();
+        assertEq(usdcUni.balanceOf(owner), 0, "lost");
+        vm.chainId(UNI);
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(ClearlineSpoke.Locked.selector, s.lockedUntil));
+        spokeUni.cancelStanding(id);
+        vm.warp(block.timestamp + spokeUni.ANNOUNCE_COOLDOWN());
+        vm.prank(makeAddr("anyone"));
+        spokeUni.announceStanding(s);
+        _pump();
+        assertEq(usdcUni.balanceOf(owner), 500e6);
+        _settled();
+    }
+
+    // =====================================================================================
+    //                                         Locks
+    // =====================================================================================
+
+    function test_aLockedOrderCannotBeCancelledUntilItsTime() public {
+        uint64 lock = uint64(block.timestamp + 1 days);
+        (bytes32 id, OrderLib.Standing memory s) = _standingLocked(500e6, PAYOUT_DATA, lock);
+        assertEq(id, OrderLib.id(s), "the lock is part of the id");
+        _armed(id);
+        vm.chainId(UNI);
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(ClearlineSpoke.Locked.selector, lock));
+        spokeUni.cancelStanding(id);
+        vm.warp(lock);
+        vm.prank(owner);
+        spokeUni.cancelStanding(id);
+        _pump();
+        assertEq(usdcUni.balanceOf(owner), 500e6);
+    }
+
+    function test_theConditionCanRefundALockedOrder() public {
+        (bytes32 id,) = _standingLocked(500e6, PAYOUT_DATA, uint64(block.timestamp + 30 days));
+        _armed(id);
+        vm.chainId(LASNA);
+        cond.refund(id);
+        _collectCallbacks();
+        _pump();
+        assertEq(usdcUni.balanceOf(owner), 500e6);
+    }
+
+    function test_aLockOverAYearIsRefused() public {
+        vm.chainId(UNI);
+        uint64 lock = uint64(block.timestamp + 365 days + 1);
+        usdcUni.mint(owner, 500e6);
+        vm.startPrank(owner);
+        usdcUni.approve(address(spokeUni), 500e6);
+        vm.expectRevert(abi.encodeWithSelector(ClearlineSpoke.LockTooLong.selector, lock));
+        spokeUni.openStanding(BASE, address(rcpt), 500e6, address(cond), "", "", lock);
+        spokeUni.openStanding(BASE, address(rcpt), 500e6, address(cond), "", "", lock - 1);
+        vm.stopPrank();
     }
 
     // =====================================================================================

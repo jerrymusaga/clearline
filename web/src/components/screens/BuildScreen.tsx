@@ -21,12 +21,14 @@ const CHAIN_NAME: Record<Chain, string> = { lasna: "Reactive Lasna", base: LEGS.
 
 const INTERFACES = `// On the origin vault, by the owner
 function openStanding(uint256 dstChainId, address recipient, uint256 amount,
-    address condition, bytes calldata conditionData, bytes calldata payoutData)
+    address condition, bytes calldata conditionData, bytes calldata payoutData,
+    uint64 lockedUntil) // the owner cannot cancel before this; 0 for no lock
     returns (bytes32 standingId);
 function cancelStanding(bytes32 standingId);
 
 // On the hub, by the standing order's condition, from inside its react()
 function release(bytes32 standingId, uint256 amount) returns (bytes32 orderId);
+function refundRest(bytes32 standingId); // end it: what was not released goes back to the owner
 
 // What the hub calls on your condition (250,000 gas each)
 interface IClearlineCondition {
@@ -52,30 +54,31 @@ contract ScheduledPayout is AbstractReactive, IClearlineCondition {
     function onConfirmed(bytes32 id) external onlyHub {
         plans[id].live = true; // the escrow is final: start paying
         plans[id].next = uint64(block.timestamp);
-        ids.push(id);
-        // first plan: start listening to Reactive's cron
-        SYSTEM.subscribe(block.chainid, CRON_SOURCE, cronTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        _add(id); // into the list of plans with something left; the first one subscribes to the cron
     }
 
     function react(LogRecord calldata log) external onlySystem {
         if (log.contractAddress != CRON_SOURCE || log.topic0 != cronTopic) return;
-        for (uint256 i; i < ids.length; ++i) {
-            Plan storage p = plans[ids[i]];
-            if (!p.live || p.left == 0 || block.timestamp < p.next) continue;
+        for (uint256 i; i < due.length; ++i) { // at most 32: one tick's work stays bounded
+            Plan storage p = plans[due[i]];
+            if (block.timestamp < p.next) continue;
             uint256 amount = p.part < p.left ? p.part : p.left;
             p.next += p.every;
             // paid on the other chain by the callback this same transaction requests
-            try IClearlineRelease(hub).release(ids[i], amount) { p.left -= uint128(amount); } catch {}
+            try IClearlineRelease(hub).release(due[i], amount) {
+                p.left -= uint128(amount);
+                if (p.left == 0) _remove(due[i]); // the last plan out unsubscribes: no idle cron fees
+            } catch {}
             return;
         }
     }
 
-    function onReleaseClosed(bytes32 id, bytes32, bool, uint256 remaining) external onlyHub { plans[id].left = uint128(remaining); }
-    function onDisarmed(bytes32 id) external onlyHub { plans[id].live = false; }
+    function onReleaseClosed(bytes32 id, bytes32, bool, uint256 remaining) external onlyHub { /* a returned part is paid again */ }
+    function onDisarmed(bytes32 id) external onlyHub { plans[id].live = false; _remove(id); }
 }
 
 // Open one: 300 USDC on Unichain, paid to a recipient on Base as 100 USDC every hour
-spokeUni.openStanding(BASE, recipient, 300e6, address(scheduledPayout), abi.encode(uint128(100e6), uint64(1 hours)), "");`;
+spokeUni.openStanding(BASE, recipient, 300e6, address(scheduledPayout), abi.encode(uint128(100e6), uint64(1 hours)), "", 0);`;
 
 const AGENT = `// 1. What the recipient gets, fixed as the minimum (if the fee moves first, the open reverts)
 const [amountOut] = await src.readContract({ address: vault, abi, functionName: "quote", args: [dstChainId, amount] });
@@ -137,10 +140,12 @@ export function BuildScreen() {
               </p>
             </li>
             <li>
-              <h3>Cancel</h3>
+              <h3>Cancel or refund</h3>
               <p>
-                The owner calls <code className="code">cancelStanding</code> on the origin. The hub calls <code className="code">onDisarmed</code>{" "}
-                and refunds whatever was never released.
+                The owner calls <code className="code">cancelStanding</code> on the origin, once the order&rsquo;s lock has passed. Or the
+                condition ends the order itself with <code className="code">hub.refundRest(standingId)</code>. Either way the hub calls{" "}
+                <code className="code">onDisarmed</code> and refunds whatever was never released. A lock lets a recipient rely on the escrow: the
+                owner cannot pull out before a result is in.
               </p>
             </li>
           </ol>

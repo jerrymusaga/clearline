@@ -28,7 +28,7 @@ contract ScheduledPayoutTest is ReactiveSim {
         vm.startPrank(owner);
         usdcUni.approve(address(spokeUni), 300e6);
         id = spokeUni.openStanding(
-            BASE, bob, 300e6, address(payout), abi.encode(uint128(100e6), uint64(1 hours)), ""
+            BASE, bob, 300e6, address(payout), abi.encode(uint128(100e6), uint64(1 hours)), "", 0
         );
         vm.stopPrank();
         _pump();
@@ -56,6 +56,9 @@ contract ScheduledPayoutTest is ReactiveSim {
 
         _tickAll(1 hours, CRON1);
         assertEq(usdcBase.balanceOf(bob), 3 * _part(), "nothing left to release");
+        assertFalse(payout.listening(), "stops listening once paid out");
+        assertEq(sys.subscriptionCount(address(payout)), 0);
+        assertEq(payout.dueCount(), 0);
         _assertSpokeSolvent(BASE);
         _assertSpokeSolvent(UNI);
     }
@@ -71,6 +74,8 @@ contract ScheduledPayoutTest is ReactiveSim {
         _tickAll(1 hours, CRON1);
         assertEq(usdcBase.balanceOf(bob), _part(), "one part paid before the cancel");
         assertEq(usdcUni.balanceOf(owner), 200e6, "the unreleased 200 back to the owner");
+        assertFalse(payout.listening());
+        assertEq(sys.subscriptionCount(address(payout)), 0);
     }
 
     function test_onlyTheHubCanArmIt() public {

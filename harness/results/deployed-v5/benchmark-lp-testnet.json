@@ -1,0 +1,105 @@
+{
+ "note": "Five LP withdrawals that each waited in line on a short Unichain Sepolia, recorded on 2026-11-23 with npm run paths -- --only lpwait. Each: the LP asks for more than Unichain holds free, the withdrawal waits on the hub, a transfer from Unichain settles its escrow into Unichain's pool, and the hub approves the withdrawal in its reaction to that settlement. Seconds are from the settlement's block to the LP's payout block, both on Unichain. A sixth run that overlapped the rescue benchmark is left out: a rescue's settlement freed the liquidity first, so the LP was paid before the transfer it was paired with.",
+ "summary": {
+  "count": 5,
+  "seconds": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ]
+ },
+ "runs": [
+  {
+   "requested": {
+    "chain": "uni",
+    "tx": "0xe408927e2257a9c18f3dcf3ac0b44abe88034f00b4bb8644035f2896109f0504",
+    "ts": 1795468541
+   },
+   "settled": {
+    "chain": "uni",
+    "tx": "0x49ece9514d6d8c7b12af11a193fc81d2660e876fa7e5f554a73123dfa54a6c47",
+    "ts": 1795468557
+   },
+   "paid": {
+    "chain": "uni",
+    "tx": "0x229e8c062eca4292ad2a927473ef0d18968838b895c66e41ea7e82732511b339",
+    "ts": 1795468559
+   },
+   "seconds": 2
+  },
+  {
+   "requested": {
+    "chain": "uni",
+    "tx": "0x56ff72341721e127f30c15d7495acce67437a12ef5e048d266bcaf4d06777c4d",
+    "ts": 1795468671
+   },
+   "settled": {
+    "chain": "uni",
+    "tx": "0xad11f29f6efc17cb2a3c0ee4f6d94cd479e7bd15b063e7c5f6438b2863f7136a",
+    "ts": 1795468681
+   },
+   "paid": {
+    "chain": "uni",
+    "tx": "0xd6329c246c95f22b0939c375cb35887525d10bbd364b8cdcd333b1f32dfcd533",
+    "ts": 1795468683
+   },
+   "seconds": 2
+  },
+  {
+   "requested": {
+    "chain": "uni",
+    "tx": "0x82a54218e83ea4c6e62c059e092e0048a15ea415302c0cebe0cb91aafd346c70",
+    "ts": 1795468777
+   },
+   "settled": {
+    "chain": "uni",
+    "tx": "0xf516ac80ecb6715316d1cc3233ca44760b4ee45af9a2e6d5db87b3f38ce2b356",
+    "ts": 1795468785
+   },
+   "paid": {
+    "chain": "uni",
+    "tx": "0x5e480a1dc1e305e09841bd5ddfca8ba1da5acd7af10ffb622c495683f0c2df5a",
+    "ts": 1795468787
+   },
+   "seconds": 2
+  },
+  {
+   "requested": {
+    "chain": "uni",
+    "tx": "0xb863ec4e4a16869d9a9c01c187cec560fa24ec08320f5db1f0212d9fcb9df8c8",
+    "ts": 1795468880
+   },
+   "settled": {
+    "chain": "uni",
+    "tx": "0xe7eefd2a12f17c763c25f19dc1c0105210954b46b7ec733d13b7c7b5a6edeab4",
+    "ts": 1795468889
+   },
+   "paid": {
+    "chain": "uni",
+    "tx": "0x6d42a2581b67c0e6b4ccc5718108b8421417c9a97cfee386e04633e3fb8ae427",
+    "ts": 1795468891
+   },
+   "seconds": 2
+  },
+  {
+   "requested": {
+    "chain": "uni",
+    "tx": "0x008d4923f3c7b45722fd9aa74ad9c15a6b7444ae284bb989be2187fc36a92b42",
+    "ts": 1795468990
+   },
+   "settled": {
+    "chain": "uni",
+    "tx": "0x6d96622f013356990375b4bd4ee5a2989674e664270b909f310f7b52ca607271",
+    "ts": 1795468998
+   },
+   "paid": {
+    "chain": "uni",
+    "tx": "0xf5580af6ccec85601dc67a7e2bae982d6ba638cf226e0a07d6b87765c39d93d6",
+    "ts": 1795469000
+   },
+   "seconds": 2
+  }
+ ]
+}
