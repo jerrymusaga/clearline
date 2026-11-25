@@ -161,3 +161,70 @@
 .demo + p {
   margin-top: 2rem;
 }
+
+/* The market's question takes the row's width; its input is reading text, not a figure. */
+.row:has(.question) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+}
+
+.question input {
+  font-size: var(--step-0);
+  font-weight: 600;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+  max-width: 44rem;
+  margin-top: 0.75rem;
+}
+
+.address input {
+  font-family: var(--font-code, ui-monospace, monospace);
+  font-size: var(--step-0);
+  font-weight: 600;
+}
+
+/* The live price, read from Chainlink's feed on Base. Computed by Chainlink, not measured by us: ink, never yellow. */
+.price {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 3px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+  max-width: 44rem;
+}
+
+.price span {
+  font-weight: 700;
+}
+
+.price b {
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 2.25rem;
+  line-height: 1;
+}
+
+.price small {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+/* While Chainlink decides: the status line in track blue, as for anything live. */
+.live {
+  border: 3px solid var(--track);
+  color: var(--track);
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  max-width: 44rem;
+}
+
+@media (max-width: 40rem) {
+  .price {
+    grid-template-columns: 1fr;
+  }
+}

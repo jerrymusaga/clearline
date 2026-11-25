@@ -1,6 +1,5 @@
 import { HUB, LEGS, REPO, addressUrl, txUrl, type LegKey } from "@/lib/config";
 import { conditions, rescue, type TriggerRun } from "@/lib/recorded";
-import { TriggerDemo } from "../TriggerDemo";
 import w from "../work.module.css";
 import s from "./BuildScreen.module.css";
 
@@ -146,12 +145,10 @@ export function BuildScreen() {
               event to wait for, and one value in it to test. If the test passes, the whole order is paid to the recipient. If it fails, the order
               waits for the next event, or is refunded to the owner. Lock the order so the owner cannot pull out before the result.
             </p>
-            <h3 className={s.sub}>Try it with your wallet</h3>
             <p>
-              Three transactions: a market on Base, an escrow on Unichain that it decides, and its result. You need a little test USDC on Unichain
-              Sepolia and gas on both chains.
+              To try it with your own wallet, open <a href="/when">Pay when</a>: pay someone on Base when Chainlink&rsquo;s ETH/USD price on Base
+              crosses a line you set.
             </p>
-            <TriggerDemo />
             {conditions.triggerRuns.length > 0 ? (
               <>
                 <h3 className={s.sub}>Live on testnet</h3>

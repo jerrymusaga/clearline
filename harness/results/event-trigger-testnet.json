@@ -63,6 +63,38 @@
         "tx": "0x09061f085c1220aedac99f925a75ba801d151e8c310070cf62d04b7c48a020b4"
       },
       "seconds": 3
+    },
+    {
+      "mode": "price",
+      "line": "1638.43",
+      "observed": "1636.12722613",
+      "direction": "below",
+      "amount": "25000000",
+      "standingId": "0xc2d8db23b32188985a0a59f73d027a05181eff15c0abea9abd20a48d41d5e7a1",
+      "owner": "0xaE8cd05048cE89e1cFc99b8FE4903b7A2AB21F9a",
+      "recipient": "0xaA7B6944272a98F29Bd00337A0602080522212B6",
+      "opened": {
+        "chain": "uni",
+        "tx": "0xdc1640e191822cf50d148c146daf6ceb833398e8925f08afd16e583d1c4c2c43"
+      },
+      "event": {
+        "chain": "base",
+        "tx": "0x7da2f254766faf1aa7b6c7d0e257db83e598ccf31550deb99412fb6c36632e1c"
+      },
+      "decided": {
+        "chain": "lasna",
+        "tx": "0x0083fb76a220ad4851a164c6aa727ce1023a8b0ccd240b0acd89304c8650c55a"
+      },
+      "release": {
+        "chain": "lasna",
+        "tx": "0x0083fb76a220ad4851a164c6aa727ce1023a8b0ccd240b0acd89304c8650c55a"
+      },
+      "outcomeTx": {
+        "chain": "base",
+        "tx": "0xe12c0c6448af1e3697b331a9d9829a6a41ee495a944a6ec4ae29ab2749dbf898"
+      },
+      "baseBlocks": 6,
+      "note": "Opened from MetaMask on the site; a real Chainlink ETH/USD update on Base below the line paid the recipient. Updates in the first two minutes after opening were ignored by the rule's fromBlock."
     }
   ]
 }
