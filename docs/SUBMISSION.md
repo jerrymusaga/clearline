@@ -2,7 +2,7 @@
 
 **When something happens on one chain, Clearline pays on the other about a second later. A contract on Reactive Network decides; nothing off-chain sits in between.**
 
-Track: **Every Second Counts** · [Live app](https://clearline-transfer.vercel.app) · [Repository](https://github.com/jerrymusaga/clearline) · Demo video: _link_ · [JUDGES.md: verify in two minutes](https://github.com/jerrymusaga/clearline/blob/main/JUDGES.md)
+Track: **Every Second Counts** · [Live app](https://useclearline.vercel.app) · [Repository](https://github.com/jerrymusaga/clearline) · Demo video: _link_ · [JUDGES.md: verify in two minutes](https://github.com/jerrymusaga/clearline/blob/main/JUDGES.md)
 
 ## The problem
 

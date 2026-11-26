@@ -11,10 +11,10 @@ or pay on another chain. Clearline is the part that pays: escrows on Base Sepoli
 pool of USDC on each, and a hub on Reactive Lasna that has the other chain pay the moment a reactive
 contract says so.
 
-**Live app: [clearline-transfer.vercel.app](https://clearline-transfer.vercel.app).** Send test USDC from
-your own wallet, pay someone when a price crosses your line on [Pay when](https://clearline-transfer.vercel.app/when),
-protect a loan on [Rescue](https://clearline-transfer.vercel.app/rescue), or open
-[Proof](https://clearline-transfer.vercel.app/results#verify), where your browser checks every transfer
+**Live app: [useclearline.vercel.app](https://useclearline.vercel.app).** Send test USDC from
+your own wallet, pay someone when a price crosses your line on [Pay when](https://useclearline.vercel.app/when),
+protect a loan on [Rescue](https://useclearline.vercel.app/rescue), or open
+[Proof](https://useclearline.vercel.app/results#verify), where your browser checks every transfer
 against the chains.
 
 ## Measured on testnet
@@ -44,7 +44,7 @@ otherwise it runs from one chain's block timestamp to the other's. Every row's t
 
 Send, Pay when, Rescue and Pool on the site are these blocks in use.
 
-[![Clearline's home page: a payment made on Base 1.2 s after Chainlink's ETH/USD crossed its line, with Reactive Network deciding in the middle lane](web/src/app/opengraph-image.png)](https://clearline-transfer.vercel.app)
+[![Clearline's home page: a payment made on Base 1.2 s after Chainlink's ETH/USD crossed its line, with Reactive Network deciding in the middle lane](web/src/app/opengraph-image.png)](https://useclearline.vercel.app)
 
 **Judges:** [JUDGES.md](JUDGES.md) verifies everything in two minutes. The DoraHacks write-up is [docs/SUBMISSION.md](docs/SUBMISSION.md).
 The web app's source is in [web/](web/).

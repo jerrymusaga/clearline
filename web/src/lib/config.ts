@@ -89,7 +89,7 @@ export const CIRCLE_ATTEST_SECONDS = 8;
 export const CIRCLE_TIMES_URL = "https://developers.circle.com/cctp/required-block-confirmations";
 export const REPO = "https://github.com/jerrymusaga/clearline";
 /** Where the app is served in production; link previews are built from it. */
-export const SITE = "https://clearline-transfer.vercel.app";
+export const SITE = "https://useclearline.vercel.app";
 
 export const other = (key: LegKey): LegKey => (key === "base" ? "uni" : "base");
 export const direction = (from: LegKey): Direction => (from === "base" ? "base->uni" : "uni->base");

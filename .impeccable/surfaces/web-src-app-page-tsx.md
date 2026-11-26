@@ -25,7 +25,7 @@ Watching needs no wallet. Plain words; a term appears only if the contracts use 
 
 ## Unresolved
 
-The app's domain beyond clearline-transfer.vercel.app.
+The app moved to useclearline.vercel.app (the old address was flagged by MetaMask); a custom domain is still open.
 
 ## Direction contract
 
