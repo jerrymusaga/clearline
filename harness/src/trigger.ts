@@ -8,7 +8,9 @@
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { encodeAbiParameters, parseAbi, parseEventLogs, parseUnits, toEventSelector, type Address, type Hex, type Log } from "viem";
+import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, toHex, parseEventLogs, parseUnits, toEventSelector, type Address, type Hex, type Log } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { sepolia } from "viem/chains";
 import { legClients, lasnaClient } from "./clients.js";
 import { arg, loadNetwork, ROOT, sleep } from "./config.js";
 
@@ -127,6 +129,120 @@ async function marketRun(outcome: bigint, amount: bigint) {
   return { ...common, outcomeTx: tx("uni", refunded.transactionHash), seconds };
 }
 
+/**
+ * Three chains in one decision: the market resolves on Ethereum Sepolia, the escrow is on Unichain,
+ * the payment is made on Base. Timed from the resolution's Ethereum block to the payout's Base block.
+ */
+async function threeChainRun(amount: bigint) {
+  const ethMarket = json("demo-11155111.json").market as Address;
+  const rpc = http("https://ethereum-sepolia-rpc.publicnode.com");
+  const eth = createPublicClient({ chain: sepolia, transport: rpc });
+  const ethWallet = createWalletClient({ account: privateKeyToAccount(net.keys[0]), chain: sepolia, transport: rpc });
+  const created = await eth.waitForTransactionReceipt({
+    hash: await ethWallet.writeContract({ address: ethMarket, abi: marketAbi, functionName: "create", args: ["Clearline: three chains, one decision"] }),
+  });
+  const marketId = parseEventLogs({ abi: marketAbi, eventName: "Created", logs: created.logs })[0].args.marketId;
+  console.log(`market ${marketId} created on Ethereum Sepolia: ${created.transactionHash}`);
+  const rule = [BigInt(sepolia.id), ethMarket, BigInt(toEventSelector("Resolved(uint256,uint256)")), marketId, 4, EQ, YES, true, Number(created.blockNumber)] as const;
+  const o = await open(rule, amount, BigInt(Math.floor(Date.now() / 1000) + 3600));
+  const listening = await waitFor("EventTrigger to listen", async () => {
+    const plan = await lasna.readContract({ address: trigger, abi: parseAbi(["function plans(bytes32) view returns (uint128,uint48,uint32,uint8,uint8,uint8,bool,bool,bytes32,uint256)"]), functionName: "plans", args: [o.standingId] });
+    return plan[5] === 1 ? true : plan[5] === 3 ? false : undefined;
+  }, 120_000);
+  if (!listening) throw new Error("EventTrigger refused the rule");
+  const resolveHash = await ethWallet.writeContract({ address: ethMarket, abi: marketAbi, functionName: "resolve", args: [marketId, YES] });
+  const resolved = await eth.waitForTransactionReceipt({ hash: resolveHash });
+  console.log(`resolved YES on Ethereum Sepolia: ${resolveHash}`);
+  const decided = await decision(o.standingId, o.lasnaFrom);
+  const released = await waitFor("the release", async () => (await lasna.getLogs({ address: net.hub, event: hubAbi[2], args: { standingId: o.standingId }, fromBlock: o.lasnaFrom }))[0]);
+  const baseFrom = (await base.client.getBlockNumber()) - 150n;
+  const paid = await waitFor("the payout on Base", async () =>
+    (await base.client.getLogs({ address: base.leg.spoke, event: spokeAbi[3], args: { orderId: released.args.orderId! }, fromBlock: baseFrom }))[0]);
+  const [a, b] = await Promise.all([eth.getBlock({ blockNumber: resolved.blockNumber }), base.client.getBlock({ blockNumber: paid.blockNumber! })]);
+  const seconds = Number(b.timestamp - a.timestamp);
+  console.log(`paid ${paid.args.amountOut} on Base ${seconds} s after the Ethereum block: ${paid.transactionHash}`);
+  return {
+    mode: "three", outcome: "yes", amount: amount.toString(), marketId: marketId.toString(), standingId: o.standingId, eventChain: "sepolia",
+    opened: tx("uni", o.opened), confirmed: tx("lasna", o.confirmed), event: tx("sepolia", resolveHash), decided: tx("lasna", decided.transactionHash),
+    release: tx("lasna", released.transactionHash), outcomeTx: tx("base", paid.transactionHash), seconds,
+  };
+}
+
+/** A standing order on `from`'s vault paying `recipient` on the other chain, decided by `rule`. */
+async function openOn(from: typeof base, to: typeof base, recipient: Address, rule: readonly [bigint, Address, bigint, bigint, number, number, bigint, boolean, number], amount: bigint, lockedUntil: bigint) {
+  await from.client.waitForTransactionReceipt({
+    hash: await from.wallet.writeContract({ address: from.leg.token, abi: erc20, functionName: "approve", args: [from.leg.spoke, amount], chain: from.leg.chain, account: from.account }),
+  });
+  const hash = await from.wallet.writeContract({
+    address: from.leg.spoke, abi: spokeAbi, functionName: "openStanding",
+    args: [BigInt(to.leg.chain.id), recipient, amount, trigger, encodeAbiParameters(RULE, rule), "0x", lockedUntil],
+    chain: from.leg.chain, account: from.account,
+  });
+  const receipt = await from.client.waitForTransactionReceipt({ hash });
+  const standingId = parseEventLogs({ abi: spokeAbi, eventName: "StandingOpened", logs: receipt.logs })[0].args.standingId as Hex;
+  console.log(`order ${standingId} opened on ${from.leg.key}: ${hash}`);
+  return { standingId, opened: hash };
+}
+
+/**
+ * A chain reaction across three chains: a market resolves on Ethereum Sepolia; Bob is paid on Base
+ * from an escrow on Unichain; Bob being paid (the Base vault's Delivered event) releases a second
+ * escrow, held on Base, to Carol on Unichain. Nobody acts after the market resolves.
+ */
+async function chainRun(amount: bigint) {
+  const ethMarket = json("demo-11155111.json").market as Address;
+  const rpc = http("https://ethereum-sepolia-rpc.publicnode.com");
+  const eth = createPublicClient({ chain: sepolia, transport: rpc });
+  const ethWallet = createWalletClient({ account: privateKeyToAccount(net.keys[0]), chain: sepolia, transport: rpc });
+  // fresh addresses, so no other payout can set off the second step
+  const salt = Date.now().toString();
+  const bob = `0x${keccak256(toHex(`clearline bob ${salt}`)).slice(26)}` as Address;
+  const carol = `0x${keccak256(toHex(`clearline carol ${salt}`)).slice(26)}` as Address;
+  const created = await eth.waitForTransactionReceipt({
+    hash: await ethWallet.writeContract({ address: ethMarket, abi: marketAbi, functionName: "create", args: ["Clearline: one result, two payments, three chains"] }),
+  });
+  const marketId = parseEventLogs({ abi: marketAbi, eventName: "Created", logs: created.logs })[0].args.marketId;
+  console.log(`market ${marketId} created on Ethereum Sepolia: ${created.transactionHash}`);
+  const lock = BigInt(Math.floor(Date.now() / 1000) + 3600);
+  const lasnaFrom = (await lasna.getBlockNumber()) - 5n;
+  const first = await openOn(uni, base, bob, [BigInt(sepolia.id), ethMarket, BigInt(toEventSelector("Resolved(uint256,uint256)")), marketId, 4, EQ, YES, true, Number(created.blockNumber)], amount, lock);
+  const baseHead = await base.client.getBlockNumber();
+  const second = await openOn(base, uni, carol, [BigInt(base.leg.chain.id), base.leg.spoke, BigInt(toEventSelector("Delivered(bytes32,address,uint256,address)")), ANY, 2, EQ, BigInt(bob), false, Number(baseHead)], amount / 2n, lock);
+  for (const id of [first.standingId, second.standingId]) {
+    const listening = await waitFor("EventTrigger to listen", async () => {
+      const plan = await lasna.readContract({ address: trigger, abi: parseAbi(["function plans(bytes32) view returns (uint128,uint48,uint32,uint8,uint8,uint8,bool,bool,bytes32,uint256)"]), functionName: "plans", args: [id] });
+      return plan[5] === 1 && plan[7] ? true : plan[5] === 3 ? false : undefined;
+    }, 180_000);
+    if (!listening) throw new Error(`EventTrigger refused the rule of ${id}`);
+  }
+  console.log("both escrows confirmed, EventTrigger listening for both");
+  const resolveHash = await ethWallet.writeContract({ address: ethMarket, abi: marketAbi, functionName: "resolve", args: [marketId, YES] });
+  const resolved = await eth.waitForTransactionReceipt({ hash: resolveHash });
+  console.log(`resolved YES on Ethereum Sepolia: ${resolveHash}`);
+  // Base serves logs over at most 200 blocks (40 s), so look from shortly before the release.
+  const step = async (standingId: Hex, dst: typeof base) => {
+    const released = await waitFor("a release", async () => (await lasna.getLogs({ address: net.hub, event: hubAbi[2], args: { standingId }, fromBlock: lasnaFrom }))[0]);
+    const from = (await dst.client.getBlockNumber()) - 150n;
+    const paid = await waitFor("a payout", async () =>
+      (await dst.client.getLogs({ address: dst.leg.spoke, event: spokeAbi[3], args: { orderId: released.args.orderId! }, fromBlock: from }))[0]);
+    return { released, paid, block: await dst.client.getBlock({ blockNumber: paid.blockNumber! }) };
+  };
+  const p1 = await step(first.standingId, base);
+  const p2 = await step(second.standingId, uni);
+  const ethBlock = await eth.getBlock({ blockNumber: resolved.blockNumber });
+  const toBob = Number(p1.block.timestamp - ethBlock.timestamp);
+  const toCarol = Number(p2.block.timestamp - p1.block.timestamp);
+  console.log(`Bob paid on Base ${toBob} s after the Ethereum block: ${p1.paid.transactionHash}`);
+  console.log(`Carol paid on Unichain ${toCarol} s after Bob was paid: ${p2.paid.transactionHash}`);
+  return {
+    mode: "chain", amount: amount.toString(), marketId: marketId.toString(), bob, carol, eventChain: "sepolia",
+    first: { standingId: first.standingId, opened: tx("uni", first.opened), release: tx("lasna", p1.released.transactionHash), paid: tx("base", p1.paid.transactionHash), seconds: toBob },
+    second: { standingId: second.standingId, opened: tx("base", second.opened), release: tx("lasna", p2.released.transactionHash), paid: tx("uni", p2.paid.transactionHash), seconds: toCarol },
+    event: tx("sepolia", resolveHash),
+    seconds: toBob + toCarol,
+  };
+}
+
 async function priceRun(delta: number, amount: bigint) {
   const now = await base.client.readContract({ address: aggregator, abi: feedAbi, functionName: "latestAnswer" });
   const line = now + BigInt(Math.round(delta * 1e8));
@@ -161,6 +277,10 @@ const out = resolve(ROOT, "harness", "results", "event-trigger-testnet.json");
 const runs: unknown[] = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")).runs : [];
 const result = mode === "price"
   ? await priceRun(arg("below", "") ? -Number(arg("below", "3")) : Number(arg("above", "3")), amount)
-  : await marketRun(arg("outcome", "yes") === "yes" ? YES : NO, amount);
+  : mode === "three"
+    ? await threeChainRun(amount)
+    : mode === "chain"
+      ? await chainRun(amount)
+    : await marketRun(arg("outcome", "yes") === "yes" ? YES : NO, amount);
 runs.push(result);
 writeFileSync(out, JSON.stringify({ trigger, market, aggregator, runs }, null, 2) + "\n");

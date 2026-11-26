@@ -49,6 +49,17 @@ aggregator, `topic1 = ANY`, `field = 1`, `op = SLT`, `value = 2000e8`, `refundOt
 42: `topic1 = 42`, `field = 1`, `op = EQ`, `value = 42`. Lock the order until the delivery date,
 so that if it never comes, the owner can cancel after the date.
 
+**An event on a third chain.** `chainId` is any chain Reactive Network watches, not only Base and
+Unichain. On testnet a market resolved YES on Ethereum Sepolia, and an escrow on Unichain was paid
+on Base 2 s after the Ethereum block.
+
+**A payment that sets off the next.** A Clearline vault's own payouts are events too. Pay Carol
+when Base's vault pays Bob: `Delivered(bytes32 indexed orderId, address indexed recipient,
+uint256 amountOut, address filler)` on the Base vault, `topic1 = ANY`, `field = 2`, `op = EQ`,
+`value = Bob`. On testnet, one market result on Ethereum Sepolia paid Bob on Base, and Bob's payment
+arriving paid Carol on Unichain 2 s later. Use a recipient address that only this flow pays, or any
+payment to it will set off the next step. Both runs are in [JUDGES.md](../JUDGES.md).
+
 ## The lock
 
 `lockedUntil` stops the owner from cancelling before that time, at most one year ahead. Without it,

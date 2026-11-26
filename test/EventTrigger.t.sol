@@ -5,6 +5,7 @@ import {console} from "forge-std/Test.sol";
 import {IReactive} from "@reactive/src/interfaces/IReactive.sol";
 import {EventTrigger} from "../src/conditions/EventTrigger.sol";
 import {ClearlineSpoke} from "../src/ClearlineSpoke.sol";
+import {IClearlineSpoke} from "../src/interfaces/IClearlineSpoke.sol";
 import {OrderLib} from "../src/libraries/OrderLib.sol";
 import {MockMarket, MockAnswerFeed} from "./mocks/MockEmitters.sol";
 import {ReactiveSim} from "./utils/ReactiveSim.sol";
@@ -339,6 +340,53 @@ contract EventTriggerTest is ReactiveSim {
             assertEq(uint8(_status(ids[i])), uint8(EventTrigger.Status.Done));
         }
         assertEq(sys.subscriptionCount(address(trigger)), 0, "nothing left to listen to");
+        _settled();
+    }
+
+    /// @dev One payment's arrival releases the next: Clearline's own Delivered event is the trigger.
+    ///      Unichain -> Base when the market resolves YES, then Base -> Unichain when Base pays bob.
+    function test_onePaymentArrivingReleasesTheNext() public {
+        bytes32 first = _bet(100e6); // pays bob on Base if market 7 resolves YES
+
+        address carol = makeAddr("carol");
+        EventTrigger.Rule memory whenBobIsPaid = EventTrigger.Rule({
+            chainId: BASE,
+            emitter: address(spokeBase),
+            topic0: uint256(IClearlineSpoke.Delivered.selector),
+            topic1: any,
+            field: 2, // the recipient
+            op: trigger.EQ(),
+            value: uint256(uint160(bob)),
+            refundOtherwise: false,
+            fromBlock: 0
+        });
+        vm.chainId(BASE);
+        usdcBase.mint(owner, 50e6);
+        vm.startPrank(owner);
+        usdcBase.approve(address(spokeBase), 50e6);
+        bytes32 second = spokeBase.openStanding(
+            UNI,
+            carol,
+            50e6,
+            address(trigger),
+            abi.encode(whenBobIsPaid),
+            "",
+            uint64(block.timestamp + 1 days)
+        );
+        vm.stopPrank();
+        _pump();
+        _finalize();
+
+        _resolve(MARKET_ID, YES);
+        assertEq(usdcBase.balanceOf(bob), _paid(100e6), "the first payment, on Base");
+        assertEq(
+            usdcUni.balanceOf(carol),
+            50e6 - (50e6 * uint256(spokeBase.feeFor(UNI))) / 10_000,
+            "the second, on Unichain"
+        );
+        assertEq(uint8(_status(first)), uint8(EventTrigger.Status.Done));
+        assertEq(uint8(_status(second)), uint8(EventTrigger.Status.Done));
+        assertEq(sys.subscriptionCount(address(trigger)), 0, "both filters dropped");
         _settled();
     }
 

@@ -40,7 +40,11 @@ Every `react()` must fit 900,000 gas. That rules out loops over everything:
   cron ticks every block and starts the next.
 - LP withdrawals waiting in line are approved one per event.
 
-Our worst measured reaction is 478k gas, the guard during a crash that puts 16 loans under their
+- EventTrigger decides at most 8 orders per event filter. One event can settle all of them in one
+  reaction, and it pays one per reaction; a one-block cron pays the rest.
+
+Our heaviest reaction is 668k gas, in the simulator: EventTrigger deciding eight orders on one
+event and paying one. The guard's heaviest is 478k, during a crash that puts 16 loans under their
 lines.
 
 ## Reactive contracts can call each other
@@ -68,6 +72,31 @@ reorganizes it away. So:
   origin vault whether the money is still there, and pays only if it is.
 - Evidence of a reorg (a settle reaching a vault with no escrow) halts instant payouts from that
   chain until the owner resumes them.
+
+## What we would ask for
+
+Five changes that would have removed code from Clearline or saved lREACT. Each comes from
+something above that happened to us.
+
+1. **Warn before debt, or hold the events.** The hub sat deaf for 16 hours, and every event in
+   that time was lost. We built re-asks and `announce` to recover. An event emitted to the
+   contract when its reserve falls under a threshold would let it slow itself down or ask for
+   funds. Holding missed events for replay once the debt is paid would make recovery code
+   unnecessary.
+2. **Let a reactive contract see its own balance.** Code inside the ReactVM can't read its
+   reserve on Lasna, so it can't decide to stop following a feed when funds run low. The guard's
+   three listening speeds were set by hand from measured spend.
+3. **Ranges in subscriptions.** A subscription matches exact topic values only. A rule like "pay
+   when ETH/USD goes under 1,600" has to subscribe to every `AnswerUpdated` and test the price in
+   `react()`, paying for every miss: about 0.8 lREACT an hour on Base Sepolia's Chainlink feed. A
+   less-than or greater-than on an indexed topic would deliver only the crossing.
+4. **A spend cap per subscription.** A queued payout kept the hub's cron running for about 40
+   minutes until the hub fell into debt. A budget on a subscription (or "at most once every N
+   blocks") would bound a bug or a busy feed without the contract having to notice.
+5. **The origin block's timestamp and finality in `LogRecord`.** Neither is there today. Without
+   the timestamp, a condition can't reason about when an event happened; Lasna's own clock can
+   read a second earlier than the event's block. Without finality, every safe payout waits a
+   fixed delay and then asks the origin vault again whether the money is still there.
 
 ## Small things
 

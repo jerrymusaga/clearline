@@ -37,7 +37,7 @@ const repoUrl = process.env.REPO_URL ?? "https://github.com/jerrymusaga/clearlin
 const appUrl = process.env.APP_URL ?? "https://clearline-transfer.vercel.app";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 200;
+const TEST_COUNT = 201;
 /** Highest react() gas in the suite, against Reactive's 900k cap: the Rescue guard during a crash
  *  that puts 16 loans under their lines at once (`forge test --mt Crash -vv`); the hub's own worst
  *  is 472k, approving a waiting LP withdrawal (`--mt GasCap -vv`). */
@@ -83,9 +83,16 @@ const firstRescue = rescueResults?.rescues?.[0];
 const conditionsDep = dep("conditions-lasna.json");
 const demoDep = dep("demo-84532.json");
 type TriggerStep = { chain: "base" | "uni" | "lasna"; tx: string };
-type TriggerRun = { mode: "market" | "price"; outcome?: string; line?: string; observed?: string; amount: string; opened: TriggerStep; confirmed?: TriggerStep; event: TriggerStep; decided: TriggerStep; release?: TriggerStep; outcomeTx: TriggerStep; baseBlocks?: number; seconds?: number };
+type TriggerRun = { mode: "market" | "price"; outcome?: string; line?: string; observed?: string; direction?: "above" | "below"; amount: string; opened: TriggerStep; confirmed?: TriggerStep; event: TriggerStep; decided: TriggerStep; release?: TriggerStep; outcomeTx: TriggerStep; baseBlocks?: number; seconds?: number };
 const triggerFile = resolve(resultsDir, `event-trigger-${network}.json`);
-const triggerRuns: TriggerRun[] = existsSync(triggerFile) ? JSON.parse(readFileSync(triggerFile, "utf8")).runs : [];
+const allTriggerRuns = existsSync(triggerFile) ? JSON.parse(readFileSync(triggerFile, "utf8")).runs : [];
+const triggerRuns: TriggerRun[] = allTriggerRuns.filter((r: { mode: string }) => r.mode === "market" || r.mode === "price");
+/** The runs that stretch the rail: an event on Ethereum Sepolia, and one payment setting off the next. */
+type ReachLeg = { opened: TriggerStep; release: TriggerStep; paid: TriggerStep; seconds: number };
+const threeRun = [...allTriggerRuns].reverse().find((r: { mode: string }) => r.mode === "three") as (TriggerRun & { seconds: number }) | undefined;
+const chainRun = [...allTriggerRuns].reverse().find((r: { mode: string }) => r.mode === "chain") as
+  | { amount: string; event: TriggerStep; first: ReachLeg; second: ReachLeg; seconds: number }
+  | undefined;
 const bot: Summary | undefined = botRows.length ? summarize(botRows) : undefined;
 
 function botAddress(): string | undefined {
@@ -129,6 +136,7 @@ const TX: Record<string, string> = network === "local" ? {} : {
   base: "https://sepolia.basescan.org/tx/",
   uni: "https://sepolia.uniscan.xyz/tx/",
   lasna: process.env.LASNA_TX_URL ?? "https://lasna.reactscan.net/tx/",
+  sepolia: "https://sepolia.etherscan.io/tx/",
 };
 const ADDR: Record<string, string> = network === "local" ? {} : {
   base: "https://sepolia.basescan.org/address/",
@@ -327,7 +335,7 @@ function triggerSection(): string {
   if (!triggerRuns.length) return PENDING("npm run trigger -- --mode market --outcome yes");
   const what = (r: TriggerRun) =>
     r.mode === "price"
-      ? `Chainlink ETH/USD on Base goes above $${Number(r.line).toFixed(2)} (to $${Number(r.observed).toFixed(2)}): pay ${Number(r.amount) / 1e6} USDC on Base`
+      ? `Chainlink ETH/USD on Base goes ${r.direction ?? "above"} $${Number(r.line).toFixed(2)} (to $${Number(r.observed).toFixed(2)}): pay ${Number(r.amount) / 1e6} USDC on Base`
       : r.outcome === "yes"
         ? `The market resolves YES on Base: pay ${Number(r.amount) / 1e6} USDC on Base`
         : `The market resolves NO on Base: refund ${Number(r.amount) / 1e6} USDC to the owner on Unichain`;
@@ -341,8 +349,23 @@ function triggerSection(): string {
 | the event and what it decides | event | Reactive decides | outcome | event to outcome |
 |---|---|---|---|---|
 ${rows.join("\n")}
-
+${reachRuns()}
 How the rule works, its limits and what it trusts: [docs/EVENT-TRIGGER.md](docs/EVENT-TRIGGER.md).`;
+}
+
+/** The same rule, stretched: a third chain's event, and a payment that releases the next. */
+function reachRuns(): string {
+  if (!threeRun && !chainRun) return "";
+  const parts: string[] = ["\n**How far it goes.** Neither run needed a new Clearline contract: each is a standing order with an EventTrigger rule.\n"];
+  if (threeRun)
+    parts.push(
+      `- **The event on a third chain.** A market resolves YES on Ethereum Sepolia (${txLink("sepolia", threeRun.event.tx)}); EventTrigger decides on Lasna (${txLink("lasna", threeRun.decided.tx)}); ${Number(threeRun.amount) / 1e6} USDC escrowed on Unichain is paid on Base (${txLink(threeRun.outcomeTx.chain, threeRun.outcomeTx.tx)}), **${threeRun.seconds} s** after the Ethereum block.`,
+    );
+  if (chainRun)
+    parts.push(
+      `- **One payment sets off the next.** A market resolves YES on Ethereum Sepolia (${txLink("sepolia", chainRun.event.tx)}). Bob is paid on Base from an escrow on Unichain (${txLink("lasna", chainRun.first.release.tx)}, ${txLink("base", chainRun.first.paid.tx)}), **${chainRun.first.seconds} s** after the Ethereum block. A second escrow, on Base, has the rule "the Base vault delivers to Bob": Bob's payment arriving releases it, and Carol is paid on Unichain (${txLink("lasna", chainRun.second.release.tx)}, ${txLink("uni", chainRun.second.paid.tx)}), **${chainRun.second.seconds} s** after Bob. Nobody acted after the market resolved.`,
+    );
+  return parts.join("\n") + "\n";
 }
 
 /** The first rescue, step by step, and how the guard watches. */

@@ -34,13 +34,16 @@ contract DeployConditions is Script {
     }
 }
 
-/// @notice On Base Sepolia: deploy the demo market EventTrigger demos resolve.
+/// @notice On any chain Reactive watches: deploy the demo market EventTrigger demos resolve.
 contract DeployDemoMarket is Script {
     function run() external {
         vm.startBroadcast(vm.envUint("PRIVATE_KEY"));
         DemoMarket market = new DemoMarket();
         vm.stopBroadcast();
         console.log("DemoMarket", address(market));
-        vm.writeJson(vm.serializeAddress("demo", "market", address(market)), "deployments/demo-84532.json");
+        vm.writeJson(
+            vm.serializeAddress("demo", "market", address(market)),
+            string.concat("deployments/demo-", vm.toString(block.chainid), ".json")
+        );
     }
 }
