@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { createWalletClient, custom, http, type Address, type Hex, type WalletClient } from "viem";
-import { LOCAL, type Leg } from "./config";
+import { createWalletClient, custom, http, type Address, type WalletClient } from "viem";
+import { DEV_ACCOUNT } from "@/lib/devkey";
+import type { Leg } from "./config";
 
 // A small wallet connection for browser-extension wallets, on viem alone. Wallets are found
 // through EIP-6963 (each announces itself), with window.ethereum as the fallback for older ones.
@@ -24,8 +25,6 @@ export type WalletState = {
   error?: string;
 };
 
-/** Local devnet only: sign with a well-known anvil key instead of a wallet, so flows can be tested headlessly. */
-const DEV_KEY = LOCAL ? (process.env.NEXT_PUBLIC_DEV_KEY as Hex | undefined) : undefined;
 const REMEMBER = "clearline:wallet";
 
 const SERVER: WalletState = { status: "disconnected", options: [] };
@@ -64,7 +63,7 @@ function start() {
   if (started || typeof window === "undefined") return;
   started = true;
 
-  if (DEV_KEY) {
+  if (DEV_ACCOUNT) {
     void devConnect();
     return;
   }
@@ -97,14 +96,13 @@ function start() {
 }
 
 async function devConnect() {
-  const { privateKeyToAccount } = await import("viem/accounts");
-  set({ status: "connected", address: privateKeyToAccount(DEV_KEY as Hex).address, walletName: "Local dev key" });
+  set({ status: "connected", address: DEV_ACCOUNT!.address, walletName: "Local dev key" });
 }
 
 /** Ask a wallet for an account. With several wallets installed, pass the one the visitor picked. */
 export async function connect(optionId?: string): Promise<boolean> {
   start();
-  if (DEV_KEY && state.status !== "connected") await devConnect();
+  if (DEV_ACCOUNT && state.status !== "connected") await devConnect();
   if (state.status === "connected") return true;
   const option = state.options.find((o) => o.id === optionId) ?? state.options[0];
   if (!option) {
@@ -135,7 +133,7 @@ export function disconnect() {
 
 /** Have the wallet switch to `leg`, adding the chain first if the wallet does not know it. */
 export async function switchTo(leg: Leg): Promise<void> {
-  if (DEV_KEY || !active || state.chainId === leg.chain.id) return;
+  if (DEV_ACCOUNT || !active || state.chainId === leg.chain.id) return;
   const chainId = `0x${leg.chain.id.toString(16)}`;
   try {
     await active.request({ method: "wallet_switchEthereumChain", params: [{ chainId }] });
@@ -155,9 +153,8 @@ export async function switchTo(leg: Leg): Promise<void> {
 
 /** A viem wallet client for `leg`, signing with the connected account. */
 export async function walletClient(leg: Leg): Promise<WalletClient> {
-  if (DEV_KEY) {
-    const { privateKeyToAccount } = await import("viem/accounts");
-    return createWalletClient({ account: privateKeyToAccount(DEV_KEY), chain: leg.chain, transport: http(leg.rpc[0]) });
+  if (DEV_ACCOUNT) {
+    return createWalletClient({ account: DEV_ACCOUNT, chain: leg.chain, transport: http(leg.rpc[0]) });
   }
   if (!active || !state.address) throw new Error("Connect a wallet first.");
   return createWalletClient({ account: state.address, chain: leg.chain, transport: custom(active) });
