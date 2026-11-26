@@ -321,6 +321,23 @@ export function BuildScreen() {
         </div>
       </section>
 
+      <section className={`sheet ${w.work}`} aria-labelledby="asks-title">
+        <div className={`wrap ${s.read}`}>
+          <h2 id="asks-title">What we would ask of Reactive Network</h2>
+          <p>
+            Five changes that would have removed code from Clearline or saved lREACT. Each comes from something that happened to us on testnet,
+            written up in <a href={source("docs/REACTIVE-NOTES.md")}>REACTIVE-NOTES.md</a>.
+          </p>
+          <ol>
+            <li>Warn a contract before it falls into debt, or hold the events it misses. Our hub once missed 16 hours of them.</li>
+            <li>Let a reactive contract read its own balance, so it can stop following a feed before funds run out.</li>
+            <li>Ranges in subscriptions. &ldquo;Under 1,600&rdquo; today means paying for every price update, about 0.8 lREACT an hour.</li>
+            <li>A spend cap per subscription, so a stuck cron can&rsquo;t drain a contract into debt.</li>
+            <li>The origin block&rsquo;s timestamp and finality in each event, so a condition can reason about when, and how safely, it happened.</li>
+          </ol>
+        </div>
+      </section>
+
       <section className={`sheet ${w.work}`} aria-labelledby="contracts-title">
         <div className="wrap">
           <h2 id="contracts-title">Contracts</h2>

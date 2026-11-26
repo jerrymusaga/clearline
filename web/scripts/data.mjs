@@ -157,6 +157,21 @@ const rescue =
       }
     : null;
 
+// The runs that stretch the rail: an event on a third chain, and one payment setting off the next.
+function reachOf(runs) {
+  const three = [...runs].reverse().find((r) => r.mode === "three");
+  const chain = [...runs].reverse().find((r) => r.mode === "chain");
+  const leg = (s) => ({ opened: s.opened, release: s.release, paid: s.paid, seconds: s.seconds });
+  return {
+    three: three
+      ? { amount: Number(three.amount) / 1e6, opened: three.opened, event: three.event, decided: three.decided, paid: three.outcomeTx, seconds: three.seconds }
+      : null,
+    chain: chain
+      ? { amount: Number(chain.amount) / 1e6, event: chain.event, first: leg(chain.first), second: leg(chain.second), seconds: chain.seconds }
+      : null,
+  };
+}
+
 // Conditions anyone can name (deployments/conditions-lasna.json) and EventTrigger's recorded runs
 // (harness/results/event-trigger-<network>.json).
 const conditionsFile = optional(resolve(root, "deployments", `${prefix}conditions-lasna.json`));
@@ -166,7 +181,7 @@ const conditions = conditionsFile
       eventTrigger: conditionsFile.eventTrigger,
       scheduledPayout: conditionsFile.scheduledPayout,
       market: optional(resolve(root, "deployments", `${prefix}demo-84532.json`))?.market ?? null,
-      triggerRuns: (triggerFile?.runs ?? []).map((r) => ({
+      triggerRuns: (triggerFile?.runs ?? []).filter((r) => r.mode === "market" || r.mode === "price").map((r) => ({
         mode: r.mode,
         outcome: r.outcome ?? null,
         line: r.line ?? null,
@@ -181,6 +196,7 @@ const conditions = conditionsFile
         baseBlocks: r.baseBlocks ?? null,
         seconds: r.seconds ?? null,
       })),
+      reach: reachOf(triggerFile?.runs ?? []),
     }
   : null;
 

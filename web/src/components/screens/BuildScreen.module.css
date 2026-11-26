@@ -22,6 +22,34 @@
   font-weight: 700;
 }
 
+/* What we would ask of Reactive Network: a ruled, numbered list. */
+.read > ol {
+  max-width: 70ch;
+  margin-top: 1rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: ask;
+  border-top: 3px solid var(--ink);
+}
+
+.read > ol li {
+  counter-increment: ask;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  padding-block: 0.625rem;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 500;
+}
+
+.read > ol li::before {
+  content: counter(ask);
+  font-family: var(--font-stencil);
+  font-weight: 800;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  color: var(--track);
+}
+
 .how {
   display: grid;
   gap: 1.25rem;

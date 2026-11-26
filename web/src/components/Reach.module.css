@@ -1,0 +1,193 @@
+/* How far it goes: two real runs on the hero's lanes, plus Ethereum's. Track blue, paint lines,
+   numbered plates; the list under each says what each plate was, with its transaction. */
+
+.sheet {
+  background: var(--track);
+  color: var(--paint);
+  padding-block: clamp(2.25rem, 5vh, 3.5rem) clamp(2.5rem, 6vh, 4rem);
+  border-top: var(--line) solid var(--paint);
+}
+
+.head {
+  font-size: var(--step-4);
+  line-height: 0.9;
+  margin-bottom: clamp(1.25rem, 3vh, 2rem);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.5rem, 3vw, 3rem);
+}
+
+.title {
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 0.875rem;
+}
+
+/* The lanes: a name column and a course; the plates and lines sit over the course. */
+.lanes {
+  --row: 3.25rem;
+  --who: 9.5rem;
+  position: relative;
+  border-top: 2px solid rgb(255 255 255 / 0.5);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--who) minmax(0, 1fr);
+  height: var(--row);
+  border-bottom: 2px solid rgb(255 255 255 / 0.5);
+}
+
+.row[data-rn] {
+  background: var(--track-deep);
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.125rem;
+  padding-right: 0.5rem;
+  line-height: 1;
+}
+
+.who > span {
+  font-size: 1.125rem;
+}
+
+.who small {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--time);
+}
+
+.short {
+  display: none;
+}
+
+.over {
+  position: absolute;
+  inset: 0 1.25rem 0 calc(var(--who) + 1.25rem);
+  pointer-events: none;
+}
+
+.over svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Solid where money is paid; dashed where Reactive Network sees an event. */
+.over line {
+  stroke: var(--paint);
+  stroke-width: 3;
+}
+
+.over line[data-seen] {
+  stroke: rgb(255 255 255 / 0.75);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+
+.plate,
+.n {
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  background: var(--paint);
+  color: var(--track);
+  font-family: var(--font-stencil);
+  font-weight: 800;
+  font-size: 1.125rem;
+  padding-top: 0.125rem;
+}
+
+.plate {
+  position: absolute;
+  translate: -50% -50%;
+}
+
+/* Reactive Network's plates (the even steps in both runs) take its lane's shade. */
+.plate[data-rn],
+.steps li:nth-child(even) .n {
+  color: var(--track-deep);
+}
+
+.steps {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.n {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.9375rem;
+}
+
+.steps p {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.time {
+  color: var(--time);
+  font-weight: 800;
+}
+
+.steps a {
+  color: var(--paint);
+  font-weight: 700;
+  font-size: var(--step--1);
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+}
+
+.foot {
+  margin-top: clamp(1.5rem, 3vh, 2.25rem);
+  padding-top: 1rem;
+  border-top: 2px solid rgb(255 255 255 / 0.5);
+  max-width: 72ch;
+  font-weight: 600;
+}
+
+@media (max-width: 64rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 34rem) {
+  .lanes {
+    --who: 5.75rem;
+  }
+
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .over {
+    inset: 0 1rem 0 calc(var(--who) + 1rem);
+  }
+}

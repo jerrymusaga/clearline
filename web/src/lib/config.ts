@@ -98,8 +98,8 @@ export const originOf = (d: Direction): LegKey => (d === "base->uni" ? "base" : 
 export const legByChainId = (id: number): Leg | undefined => Object.values(LEGS).find((l) => l.chain.id === id);
 
 /** Explorer links. A chain key, or "lasna" for the hub's reactions. */
-export function txUrl(chain: LegKey | "lasna", hash: string): string {
-  const explorer = chain === "lasna" ? lasna.blockExplorers.default.url : LEGS[chain].explorer;
+export function txUrl(chain: LegKey | "lasna" | "sepolia", hash: string): string {
+  const explorer = chain === "lasna" ? lasna.blockExplorers.default.url : chain === "sepolia" ? "https://sepolia.etherscan.io" : LEGS[chain].explorer;
   return `${explorer}/tx/${hash}`;
 }
 export function addressUrl(chain: LegKey | "lasna", address: string): string {

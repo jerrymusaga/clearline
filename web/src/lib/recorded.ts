@@ -95,11 +95,26 @@ export type TriggerRun = {
   seconds: number | null;
 };
 
+/** A transaction and the chain it is on. */
+export type ChainTx = { chain: LegKey | "lasna" | "sepolia"; tx: `0x${string}` };
+
+/** One step of a chain reaction: an escrow released by its rule and paid on the other chain. */
+export type ReachLeg = { opened: ChainTx; release: ChainTx; paid: ChainTx; seconds: number };
+
+/** Runs that stretch the rail past two chains and one payment. */
+export type Reach = {
+  /** A market resolves on Ethereum Sepolia; an escrow on Unichain pays on Base. */
+  three: { amount: number; opened: ChainTx; event: ChainTx; decided: ChainTx; paid: ChainTx; seconds: number } | null;
+  /** The same, and that payment arriving releases a second escrow, on Base, paid on Unichain. */
+  chain: { amount: number; event: ChainTx; first: ReachLeg; second: ReachLeg; seconds: number } | null;
+};
+
 export type ConditionsData = {
   eventTrigger: `0x${string}`;
   scheduledPayout: `0x${string}`;
   market: `0x${string}` | null;
   triggerRuns: TriggerRun[];
+  reach?: Reach;
 };
 
 /** Conditions anyone can name, and EventTrigger's recorded runs; null before they are deployed. */
