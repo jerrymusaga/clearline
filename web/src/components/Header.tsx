@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { shortHash } from "@/lib/format";
 import { useRoute } from "@/lib/route";
-import { connect, disconnect, useWallet } from "@/lib/wallet";
+import { disconnect, useWallet } from "@/lib/wallet";
+import { ConnectButton } from "./ConnectButton";
 import styles from "./Header.module.css";
 
 const LINKS = [
@@ -48,9 +49,7 @@ export function Header() {
               <span className="visually-hidden">, disconnect</span>
             </button>
           ) : (
-            <button type="button" className={styles.wallet} onClick={() => void connect()} disabled={wallet.status === "connecting"}>
-              {wallet.status === "connecting" ? "Connecting" : "Connect wallet"}
-            </button>
+            <ConnectButton className={styles.wallet} align="end" />
           )}
         </div>
       </div>

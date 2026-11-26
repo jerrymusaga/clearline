@@ -121,6 +121,15 @@ export async function connect(optionId?: string): Promise<boolean> {
   }
 }
 
+/** The id of the wallet this browser last connected with, if any. */
+export function lastWallet(): string | null {
+  try {
+    return localStorage.getItem(REMEMBER);
+  } catch {
+    return null;
+  }
+}
+
 export function disconnect() {
   active = undefined;
   try {
