@@ -449,3 +449,9 @@
     rotate: 90deg;
   }
 }
+
+/* Pay when: the choice of event, above the steps. */
+.whenPick {
+  margin-bottom: 1.5rem;
+  max-width: 34rem;
+}

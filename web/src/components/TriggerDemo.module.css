@@ -152,6 +152,21 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The rule reads top to bottom: the event, then what it pays. */
+  .rule {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rule dt {
+    white-space: normal;
+    padding-bottom: 0.25rem;
+    border-bottom: 0;
+  }
+
+  .rule dd {
+    padding-top: 0;
+  }
+
   .steps li > button {
     max-width: none;
   }
@@ -163,6 +178,11 @@
 }
 
 /* The market's question takes the row's width; its input is reading text, not a figure. */
+/* An address beside its chain: the address takes the room, Base or Unichain stays compact. */
+.row:has(.address) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .row:has(.question) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
 }
@@ -226,5 +246,18 @@
 @media (max-width: 40rem) {
   .price {
     grid-template-columns: 1fr;
+  }
+}
+
+/* The finished run on the lanes, as on the landing's How far it goes. */
+.relay {
+  margin-top: 1.5rem;
+  padding: 1.25rem clamp(1rem, 2.5vw, 1.75rem) 1.5rem;
+}
+
+@media (max-width: 40rem) {
+  /* After the desktop rule above, so it wins: on a phone the address takes the full width, its chain under it. */
+  .row:has(.address) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -2,7 +2,7 @@ import { txUrl } from "@/lib/config";
 import { conditions, type ChainTx } from "@/lib/recorded";
 import styles from "./Reach.module.css";
 
-type Lane = "eth" | "base" | "rn" | "uni";
+export type Lane = "eth" | "base" | "rn" | "uni";
 const LANES: { key: Lane; name: string; short: string }[] = [
   { key: "eth", name: "Ethereum Sepolia", short: "Ethereum" },
   { key: "base", name: "Base Sepolia", short: "Base" },
@@ -11,21 +11,22 @@ const LANES: { key: Lane; name: string; short: string }[] = [
 ];
 
 /** A numbered stop on a lane, at a point along it (0 to 100), and what it says in the list. */
-type Stop = { lane: Lane; at: number; text: string; time?: string; tx: ChainTx; link: string };
+export type Stop = { lane: Lane; at: number; text: string; time?: string; tx: ChainTx; link: string };
 
 const usdc = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} USDC`;
 
 /**
- * A run drawn on the hero's lanes, plus Ethereum's. From each stop to the next the line is dashed
- * where Reactive Network sees an event, and solid where money is paid.
+ * A run drawn on the hero's lanes, plus Ethereum's (or only the lanes it names). From each stop to the
+ * next the line is dashed where Reactive Network sees an event, and solid where money is paid.
  */
-function Relay({ title, stops, notes, label }: { title: string; stops: Stop[]; notes: Partial<Record<Lane, string>>; label: string }) {
-  const y = (lane: Lane) => LANES.findIndex((l) => l.key === lane) * 10 + 5;
+export function Relay({ title, stops, notes, label, only }: { title?: string; stops: Stop[]; notes: Partial<Record<Lane, string>>; label: string; only?: Lane[] }) {
+  const lanes = only ? LANES.filter((l) => only.includes(l.key)) : LANES;
+  const y = (lane: Lane) => lanes.findIndex((l) => l.key === lane) * 10 + 5;
   return (
     <article className={styles.relay}>
-      <h3 className={styles.title}>{title}</h3>
+      {title ? <h3 className={styles.title}>{title}</h3> : null}
       <div className={styles.lanes} role="img" aria-label={label}>
-        {LANES.map((l) => (
+        {lanes.map((l) => (
           <div key={l.key} className={styles.row} data-rn={l.key === "rn" || undefined}>
             <div className={styles.who}>
               <span className="track-voice">
@@ -38,7 +39,7 @@ function Relay({ title, stops, notes, label }: { title: string; stops: Stop[]; n
           </div>
         ))}
         <div className={styles.over}>
-          <svg viewBox={`0 0 100 ${LANES.length * 10}`} preserveAspectRatio="none" aria-hidden="true">
+          <svg viewBox={`0 0 100 ${lanes.length * 10}`} preserveAspectRatio="none" aria-hidden="true">
             {stops.slice(1).map((s, i) => (
               <line
                 key={i}
@@ -56,7 +57,7 @@ function Relay({ title, stops, notes, label }: { title: string; stops: Stop[]; n
               key={i}
               className={styles.plate}
               data-rn={s.lane === "rn" || undefined}
-              style={{ left: `${s.at}%`, top: `${(y(s.lane) / (LANES.length * 10)) * 100}%` }}
+              style={{ left: `${s.at}%`, top: `${(y(s.lane) / (lanes.length * 10)) * 100}%` }}
               aria-hidden="true"
             >
               {i + 1}
