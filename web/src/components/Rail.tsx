@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { txUrl, type LegKey } from "@/lib/config";
-import { conditions, rescue, timed } from "@/lib/recorded";
+import { conditions, flow, rescue, timed } from "@/lib/recorded";
 import { External } from "./Icons";
 import { Clock, type ClockHandle } from "./track/Clock";
 import { Ruler } from "./track/Ruler";
@@ -37,7 +37,7 @@ const REST = 3.6; // hold the finished picture before the next run
 const NAME: Record<LegKey, string> = { base: "Base", uni: "Unichain" };
 const money = (v: string) => `$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-/** One run of each kind, from the recorded evidence: a transfer, a rescue, a price and a result. */
+/** One run of each kind, from the recorded evidence: a transfer, a rescue, a price, and liquidity returning to a waiting LP. */
 function buildRuns(): Run[] {
   const runs: Run[] = [];
   // The most common outcome of the recorded transfers: one paid in 1 s, sent from Unichain.
@@ -107,24 +107,27 @@ function buildRuns(): Run[] {
       },
     });
   }
-  const result = conditions?.triggerRuns.find((x) => x.mode === "market" && x.outcome === "yes" && x.baseBlocks !== null);
-  if (result) {
+  // An LP withdrawal waiting on a short Unichain, paid when a transfer's escrow settles into the pool.
+  const lp = flow("lpwait");
+  const settled = lp?.steps.find((x) => x.label.startsWith("Settled"));
+  const approved = lp?.steps.find((x) => x.label.startsWith("hub reacts"));
+  const lpPaid = lp?.steps.find((x) => x.label.startsWith("LpPaid"));
+  if (lp?.measured && settled && lpPaid) {
     runs.push({
-      key: "result",
-      label: "A result comes in",
-      when: "When a market on Base resolves YES",
-      decided: "outcome = YES",
+      key: "liquidity",
+      label: "Liquidity returns",
+      when: "When USDC lands in Unichain's pool while an LP waits to withdraw",
+      decided: "pool can pay",
       paid: "paid",
-      seconds: (result.baseBlocks ?? 0) * 0.2,
-      event: "base",
-      pay: "base",
-      from: "uni",
-      tx: { event: result.event, reactive: result.decided, paid: result.outcomeTx },
-      notes: { base: "The market, and the winner.", uni: "The escrow it is paid from." },
+      seconds: lp.measured.seconds,
+      event: "uni",
+      pay: "uni",
+      tx: { event: settled.tx, reactive: approved?.tx, paid: lpPaid.tx },
+      notes: { base: "Where the transfer that brought it was paid.", uni: "The pool, and the LP in line." },
       plain: {
-        waits: "USDC set aside on Unichain for a bet.",
-        happens: "The result comes in: YES.",
-        arrives: `Paid to the winner on Base, ${((result.baseBlocks ?? 0) * 0.2).toFixed(1)} s later.`,
+        waits: "An LP asks to withdraw, but Unichain's pool is short, so it waits.",
+        happens: "A transfer's USDC lands in the pool.",
+        arrives: `The LP is paid on Unichain, ${lp.measured.seconds.toFixed(1)} s later.`,
       },
     });
   }

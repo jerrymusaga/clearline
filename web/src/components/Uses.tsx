@@ -16,7 +16,12 @@ const USES = [
     href: "/rescue",
     action: "Protect a loan",
   },
-  { name: "Earn", text: "Every payment comes from one pool on both chains. Add USDC to it and earn its fee.", href: "/pool", action: "See the pool" },
+  {
+    name: "Earn",
+    text: "Every payment comes from one pool on both chains. Add USDC and earn its fee; if the pool is short when you withdraw, you are paid the moment USDC lands.",
+    href: "/pool",
+    action: "See the pool",
+  },
   {
     name: "Build",
     text: "Write your own when: a contract on Reactive Network that decides, and Clearline pays for it.",
