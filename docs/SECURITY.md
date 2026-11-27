@@ -310,8 +310,8 @@ fall at least 30% within one middle-band wait (about 19 minutes), or 38% within 
 - **One rescue per reaction:** a release uses about 320k of a reaction's 900k gas. When several loans are
   under their lines at once, a cron ticks every block and starts one rescue per block
   (`test_ACrashUnderManyLoansRescuesOnePerBlock`).
-- **Funding:** the guard pays for its reactions from lREACT the operator deposits. Measured: about
-  0.26 lREACT a day while every loan is far from its line. While it follows every update it is about
+- **Funding:** the guard pays for its reactions from lREACT the operator deposits. Measured: 0.258
+  lREACT over its first 20 hours while every loan was far from its line, about 0.31 a day. While it follows every update it is about
   5.3 a day, measured on the first guard.
 
 ## What each owner can do

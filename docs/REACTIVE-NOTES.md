@@ -28,8 +28,8 @@ condition `ScheduledPayout` subscribes when its first plan is confirmed.
 
 The first Rescue guard followed every ETH/USD update: 195 reactions in 13.5 hours, about 5.3
 lREACT a day. It ran out. The guard now follows every update only while a loan is within 10% of
-its line. Within 25% it looks again every 1,000 Lasna blocks; further away, every 10,000. Resting,
-it spends about 0.26 lREACT a day, about 20 times less. A borrow still wakes it at once, because
+its line. Within 25% it looks again every 1,000 Lasna blocks; further away, every 10,000. Over its
+first 20 hours resting it spent 0.258 lREACT, about 0.31 a day: about 17 times less. A borrow still wakes it at once, because
 the guard always listens to the market's own events.
 
 ## The 900k gas cap shapes the design
