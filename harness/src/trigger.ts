@@ -270,9 +270,16 @@ async function uniswapRun(amount: bigint) {
   }, 180_000);
   if (!listening) throw new Error("EventTrigger refused the rule");
   console.log(`listening: pay when the pool's ETH price goes under $${(Number(usdFor(line)) / 1e8).toFixed(2)} (now $${(Number(usdFor(before)) / 1e8).toFixed(2)})`);
-  const swap = await sellEth(parseEther(arg("sell", "0.0004")));
+  // sell in small steps until the price is under the line; the swap that crosses it is the event
+  const step = parseEther(arg("sell", "0.004")); // about five steps to move a 0.1 ETH, ±5% pool by 1%
+  let swap: Hex | undefined;
+  let after = before;
+  for (let i = 0; i < 25 && after >= line; i++) {
+    swap = await sellEth(step);
+    after = await poolPrice();
+  }
+  if (!swap || after >= line) throw new Error("the pool's price did not reach the line");
   const swapBlock = (await base.client.getTransactionReceipt({ hash: swap })).blockNumber;
-  const after = await poolPrice();
   console.log(`sold ETH into the pool: $${(Number(usdFor(after)) / 1e8).toFixed(2)} now: ${swap}`);
   const released = await waitFor("the release", async () => (await lasna.getLogs({ address: net.hub, event: hubAbi[2], args: { standingId: o.standingId }, fromBlock: lasnaFrom }))[0]);
   const from = (await base.client.getBlockNumber()) - 150n;

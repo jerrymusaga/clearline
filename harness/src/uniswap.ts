@@ -2,7 +2,8 @@
  * Our Uniswap v4 pool on Base Sepolia, on Uniswap's own PoolManager: native ETH and USDC, created at
  * Chainlink's ETH/USD and seeded with a little liquidity, so a run can move its price on purpose.
  *
- *   npm run uniswap -- setup            create and seed the pool (once), record it in deployments/
+ *   npm run uniswap -- setup --eth 0.1 --band 5   create the pool (once) and add liquidity: about 0.1 ETH
+ *                                                   and its worth in USDC, within 5% either side of the price
  *   npm run uniswap -- price            the pool's price now
  *
  * The addresses are Uniswap's v4 deployments on Base Sepolia (developers.uniswap.org, v4 deployments).
@@ -22,7 +23,6 @@ export const UNISWAP = {
 /** An unusual fee, so the pool is ours alone: 0.3333%. */
 const FEE = 3333;
 const TICK_SPACING = 60;
-const FULL_RANGE = 887220;
 const MIN_LIMIT = 4295128739n + 1n;
 
 export type PoolKey = { currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address };
@@ -37,6 +37,8 @@ export const PRICE_FIELD = 6;
 
 const managerAbi = parseAbi([`function initialize(${KEY_TUPLE} key, uint160 sqrtPriceX96) returns (int24)`]);
 const stateAbi = parseAbi(["function getSlot0(bytes32 poolId) view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)"]);
+/** sqrtPriceX96 at a tick, as a float: close enough to size a position (the router settles exact amounts). */
+const sqrtAt = (tick: number) => Math.pow(1.0001, tick / 2) * 2 ** 96;
 const liquidityAbi = parseAbi([
   `function modifyLiquidity(${KEY_TUPLE} key, (int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt) params, bytes hookData) payable returns (int256)`,
 ]);
@@ -95,20 +97,27 @@ async function setup() {
     await base.client.waitForTransactionReceipt({ hash: h });
     console.log(`pool created at Chainlink's $${(Number(answer) / 1e8).toFixed(2)}: ${h}`);
   }
-  const sqrt = await poolPrice();
-  const eth = parseEther(arg("eth", "0.02"));
-  const liquidity = (eth * sqrt) / 2n ** 96n; // full range: about `eth` of ETH and its worth of USDC
+  const [sqrt, tick] = await base.client.readContract({ address: UNISWAP.stateView, abi: stateAbi, functionName: "getSlot0", args: [poolId(key)] });
+  const eth = parseEther(arg("eth", "0.1"));
+  // Concentrated, as real LPs do: `band`% either side of the price, on the pool's tick spacing. A
+  // position this narrow is about 40 times deeper than the same money spread over every price.
+  const band = Math.round(Math.log(1 + Number(arg("band", "5")) / 100) / Math.log(1.0001));
+  const tickLower = Math.floor((tick - band) / TICK_SPACING) * TICK_SPACING;
+  const tickUpper = Math.ceil((tick + band) / TICK_SPACING) * TICK_SPACING;
+  const p = Number(sqrt), pb = sqrtAt(tickUpper);
+  // amount0 = L * (pb - p) * 2^96 / (p * pb): solve for L with `eth` as amount0
+  const liquidity = BigInt(Math.floor((Number(eth) * p * pb) / ((pb - p) * 2 ** 96)));
   await base.client.waitForTransactionReceipt({
     hash: await base.wallet.writeContract({ address: base.leg.token, abi: erc20, functionName: "approve", args: [UNISWAP.liquidityRouter, 2n ** 255n], chain: base.leg.chain, account: base.account }),
   });
   const h = await base.wallet.writeContract({
     address: UNISWAP.liquidityRouter, abi: liquidityAbi, functionName: "modifyLiquidity", value: (eth * 11n) / 10n,
-    args: [key, { tickLower: -FULL_RANGE, tickUpper: FULL_RANGE, liquidityDelta: liquidity, salt: `0x${"0".repeat(64)}` }, "0x"],
+    args: [key, { tickLower, tickUpper, liquidityDelta: liquidity, salt: `0x${"0".repeat(64)}` }, "0x"],
     chain: base.leg.chain, account: base.account,
   });
   await base.client.waitForTransactionReceipt({ hash: h });
-  console.log(`liquidity added (${liquidity}): ${h}`);
-  writeFileSync(file, JSON.stringify({ ...record(), poolKey: key, poolId: poolId(key), seeded: h }, null, 2) + "\n");
+  console.log(`liquidity added between ticks ${tickLower} and ${tickUpper} (${liquidity}): ${h}`);
+  writeFileSync(file, JSON.stringify({ ...record(), poolKey: key, poolId: poolId(key), range: { tickLower, tickUpper }, seeded: h }, null, 2) + "\n");
   console.log(`pool ${poolId(key)} at $${(Number(usdFor(await poolPrice())) / 1e8).toFixed(2)}, recorded in ${file}`);
 }
 
