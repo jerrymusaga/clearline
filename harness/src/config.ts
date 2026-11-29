@@ -120,3 +120,16 @@ export function arg(name: string, fallback: string): string {
 }
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * USDC amounts for a run. "2" is 2 USDC every time; "0.5-20" draws each one between the two, weighted
+ * toward small amounts (log-uniform, as real payments are), in whole cents. Every amount is recorded
+ * with its run, so a varied batch is as checkable as a fixed one.
+ */
+export function amountPicker(spec: string): { next: () => bigint; max: bigint; label: string } {
+  const cents = (usdc: number) => BigInt(Math.round(usdc * 100)) * 10_000n;
+  const [lo, hi] = spec.split("-").map(Number);
+  if (!(lo > 0) || (hi !== undefined && !(hi >= lo))) throw new Error(`--amount ${spec}: give a number, or a range like 0.5-20`);
+  if (hi === undefined) return { next: () => cents(lo), max: cents(lo), label: `${lo} USDC` };
+  return { next: () => cents(Math.exp(Math.log(lo) + Math.random() * (Math.log(hi) - Math.log(lo)))), max: cents(hi), label: `${lo} to ${hi} USDC, varied` };
+}

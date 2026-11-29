@@ -24,11 +24,12 @@ import { privateKeyToAccount } from "viem/accounts";
 import { erc20Abi, hubAbi, payableAbi, spokeAbi } from "./abi.js";
 import { solve } from "./solver.js";
 import { recordRequotes } from "./requotes.js";
-import { arg, lasna as lasnaChain, LASNA_TIP, loadNetwork, sleep } from "./config.js";
+import { amountPicker, arg, lasna as lasnaChain, LASNA_TIP, loadNetwork, sleep } from "./config.js";
 import { legClients, type LegClients } from "./clients.js";
 import {
   ensureFunds, ev, makeCtx, openOrder, orderTimeline, usdcBalance, waitHubStage, waitLog, waitOutcome, type Entry, type Ctx,
   blockAt, watchLogs, type Opened,
+  assertHubCanReact,
 } from "./measure.js";
 
 const DELAYED = 1;
@@ -439,7 +440,7 @@ async function lpWaitingFlow(): Promise<PathResult> {
   if (why) return { ...meta, entries: [], skipped: why };
   const lp = legClients(uni.leg, net.keys[1]);
   const chainId = BigInt(uni.leg.chain.id);
-  const want = (await liquidity(uni)) + parseUnits("0.3", 6); // more than Unichain holds now
+  const want = (await liquidity(uni)) + amountPicker("0.3-3").next(); // more than Unichain holds now, by a varied amount
   const [assets, total, mine] = await Promise.all([
     ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "totalAssets" }),
     ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "totalShares" }),
@@ -530,6 +531,7 @@ async function main() {
       continue;
     }
     for (let i = 1; i <= repeat; i++) {
+      await assertHubCanReact(ctx); // a long batch stops on its own before the hub runs dry
       log(`running ${id}${repeat > 1 ? ` (${i} of ${repeat})` : ""}`);
       try {
         const r = await flow();
@@ -555,7 +557,10 @@ async function main() {
   const previous: PathResult[] = before?.hub === net.hub ? (before.paths ?? []) : [];
   const merged = Object.keys(FLOWS)
     .map((id) => {
-      const now = results.find((r) => r.id === id);
+      // with --repeat, the run closest to the batch's median stands for the flow
+      const runs = results.filter((r) => r.id === id && r.entries.length > 0);
+      const mid = runs.map((r) => r.measured?.seconds ?? 0).sort((x, y) => x - y)[Math.floor(runs.length / 2)];
+      const now = runs.find((r) => (r.measured?.seconds ?? 0) === mid) ?? results.find((r) => r.id === id);
       const before = previous.find((r) => r.id === id && r.entries.length > 0);
       return now && (now.entries.length > 0 || !before) ? now : before;
     })

@@ -18,7 +18,7 @@ import { resolve } from "node:path";
 import { createWalletClient, formatEther, formatUnits, http, parseEther, parseUnits } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { erc20Abi, hubAbi, payableAbi } from "./abi.js";
-import { arg, lasna as lasnaChain, LASNA_TIP, loadNetwork } from "./config.js";
+import { amountPicker, arg, lasna as lasnaChain, LASNA_TIP, loadNetwork } from "./config.js";
 import { makeCtx } from "./measure.js";
 
 const SYSTEM = "0x8888888888888888888888888888888888888888" as const;
@@ -30,7 +30,7 @@ const ctx = makeCtx(net);
 const orders = Number(arg("orders", "100"));
 const batch = Number(arg("batch", "10"));
 const amountText = arg("amount", "0.5");
-const amount = parseUnits(amountText, 6);
+const amount = amountPicker(amountText).max; // the most one order can need
 const hubMin = parseEther(arg("hub-min", "0.3"));
 const hubTopup = parseEther(arg("hub-topup", "1"));
 const walletReserve = parseEther(arg("wallet-reserve", "0.02")); // lREACT kept back for the wallet's own gas

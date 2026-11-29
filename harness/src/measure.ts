@@ -127,22 +127,30 @@ const SYSTEM: Address = "0x8888888888888888888888888888888888888888";
 /** One order cost the hub about 0.1 REACT in reactions on Lasna (measured over 10 orders). */
 const HUB_MIN_PER_ORDER = parseEther(process.env.HUB_MIN_REACT ?? "0.12");
 
+/** Below this much lREACT (reserves plus balance), every run stops before it opens another order. */
+export const HUB_FLOOR = parseEther(process.env.HUB_FLOOR ?? "0.5");
+
 /**
- * Refuse to open an order the hub cannot follow. Reactive Network delivers nothing to a contract in
- * debt, and an event emitted meanwhile is not delivered later, so an order opened then would sit in
- * escrow, unknown to the hub, until someone announced it again (`npm run announce`).
+ * Refuse to start anything a reactive contract cannot follow. Reactive Network delivers nothing to a
+ * contract in debt, and an event emitted meanwhile is not delivered later, so an order opened then
+ * would sit in escrow, unknown to the hub, until someone announced it again (`npm run announce`).
+ * Reactive charges a contract's reserves on the system contract first, then its balance: both count.
+ * On 2026-11-29 a benchmark that checked neither drained the hub into debt in about an hour.
  */
-export async function assertHubCanReact(ctx: Ctx) {
-  const [balance, debt] = await Promise.all([
-    ctx.lasna.getBalance({ address: ctx.net.hub }),
-    ctx.lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "debt", args: [ctx.net.hub] }).catch(() => 0n),
+export async function assertFunded(lasna: Ctx["lasna"], who: Address, name: string, floor = HUB_FLOOR) {
+  const [balance, reserves, debt] = await Promise.all([
+    lasna.getBalance({ address: who }),
+    lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "reserves", args: [who] }).catch(() => 0n),
+    lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "debt", args: [who] }).catch(() => 0n),
   ]);
-  if (debt > 0n) {
-    throw new Error(`the hub owes ${formatEther(debt)} REACT and is not reacting: fund it and call coverDebt() before opening orders`);
+  if (debt > 0n) throw new Error(`${name} owes ${formatEther(debt)} REACT and is not reacting: fund it (system depositTo) before going on`);
+  if (balance + reserves < floor) {
+    throw new Error(`${name} holds ${formatEther(balance + reserves)} REACT, under the ${formatEther(floor)} floor: fund it before going on`);
   }
-  if (balance < HUB_MIN_PER_ORDER) {
-    throw new Error(`the hub holds ${formatEther(balance)} REACT, less than one order costs: fund it before opening orders`);
-  }
+}
+
+export async function assertHubCanReact(ctx: Ctx) {
+  await assertFunded(ctx.lasna, ctx.net.hub, "the hub", HUB_FLOOR > HUB_MIN_PER_ORDER ? HUB_FLOOR : HUB_MIN_PER_ORDER);
 }
 
 export async function openOrder(

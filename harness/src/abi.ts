@@ -118,6 +118,7 @@ export const STAGES = [
 /** IPayable: the system contract and every callback proxy expose debt(). */
 export const payableAbi = parseAbi([
   "function debt(address) view returns (uint256)",
+  "function reserves(address) view returns (uint256)",
   // Local devnet only: the mock system contract's test hook for a fee that could not be collected.
   "function charge(address who, uint256 amount)",
 ]);

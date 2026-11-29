@@ -16,7 +16,7 @@ import { resolve } from "node:path";
 import { createWalletClient, formatEther, http, parseEther, parseUnits, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { hubAbi, payableAbi, spokeAbi } from "./abi.js";
-import { arg, lasna as lasnaChain, LASNA_TIP, loadNetwork, sleep } from "./config.js";
+import { amountPicker, arg, lasna as lasnaChain, LASNA_TIP, loadNetwork, sleep } from "./config.js";
 import type { LegClients } from "./clients.js";
 import { ensureFunds, makeCtx, measureOrder, usdcBalance } from "./measure.js";
 import { COLUMNS } from "./report.js";
@@ -26,7 +26,8 @@ const SYSTEM: Address = "0x8888888888888888888888888888888888888888";
 const net = loadNetwork();
 const ctx = makeCtx(net);
 const everyS = Number(arg("every", "180"));
-const amount = parseUnits(arg("amount", "0.2"), 6);
+const amounts = amountPicker(arg("amount", "0.2"));
+const amount = amounts.max; // the most one order can need, for balance checks
 const windowS = Number(arg("window", "600"));
 const timeoutS = Number(arg("timeout", "120"));
 const once = process.argv.includes("--once");
@@ -95,7 +96,7 @@ async function pick(n: number): Promise<[LegClients, LegClients] | undefined> {
 async function main() {
   mkdirSync(resolve(out, ".."), { recursive: true });
   if (!existsSync(out)) writeFileSync(out, COLUMNS.join(",") + "\n");
-  log(`bot on ${net.name} as ${ctx.base.account.address}: ${Number(amount) / 1e6} USDC every ${everyS}s${topup ? ", auto top-up on" : ""}`);
+  log(`bot on ${net.name} as ${ctx.base.account.address}: ${amounts.label} every ${everyS}s${topup ? ", auto top-up on" : ""}`);
   if (net.mintable) {
     await ensureFunds(ctx, ctx.base, amount * 1000n);
     await ensureFunds(ctx, ctx.uni, amount * 1000n);
@@ -110,7 +111,7 @@ async function main() {
       if (!dir) {
         log("no USDC left on either chain for the bot; top up its wallet");
       } else {
-        const row = await measureOrder(ctx, n, dir[0], dir[1], amount, windowS, timeoutS);
+        const row = await measureOrder(ctx, n, dir[0], dir[1], amounts.next(), windowS, timeoutS);
         appendFileSync(out, COLUMNS.map((c) => String(row[c])).join(",") + "\n");
         log(`#${n} ${row.direction} ${row.outcome} | user-felt ${row.userFeltMs} ms | chain ${row.chainLoopS}s | ${row.openTx}`);
       }

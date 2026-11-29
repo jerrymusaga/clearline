@@ -8,11 +8,12 @@
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, toHex, parseEventLogs, parseUnits, toEventSelector, type Address, type Hex, type Log } from "viem";
+import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, toHex, parseEther, parseEventLogs, toEventSelector, type Address, type Hex, type Log } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 import { legClients, lasnaClient } from "./clients.js";
-import { arg, loadNetwork, ROOT, sleep } from "./config.js";
+import { amountPicker, arg, loadNetwork, ROOT, sleep } from "./config.js";
+import { assertFunded } from "./measure.js";
 
 const net = loadNetwork("testnet");
 const base = legClients(net.base, net.keys[0]);
@@ -272,7 +273,9 @@ async function priceRun(delta: number, amount: bigint) {
 }
 
 const mode = arg("mode", "market");
-const amount = parseUnits(arg("amount", "5"), 6);
+const amount = amountPicker(arg("amount", "5")).next();
+await assertFunded(lasna, net.hub, "the hub");
+await assertFunded(lasna, trigger, "EventTrigger", parseEther("0.2"));
 const out = resolve(ROOT, "harness", "results", "event-trigger-testnet.json");
 const runs: unknown[] = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")).runs : [];
 const result = mode === "price"
