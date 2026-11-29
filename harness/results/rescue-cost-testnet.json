@@ -1,0 +1,70 @@
+{
+  "note": "What each recorded rescue paid Clearline (StandingReleased amount minus amountOut, in its Lasna transaction), against what a Morpho Blue liquidation of the same debt would pay the liquidator: the liquidation incentive factor min(1.15, 1 / (1 - 0.3 * (1 - LLTV))) at the market's 86% LLTV. The rescues fire at the owner's line, before any liquidation: this compares costs, it does not claim a liquidation was avoided.",
+  "repaid": 16.00332,
+  "fee": 0.008,
+  "feeBps": 5,
+  "liquidationIncentivePct": 4.38,
+  "liquidationCost": 0.701607,
+  "rows": [
+    {
+      "release": "0x16ebf319ed6b5005a5be0b9f1f9cc630b3a5f9b7e89c98ec653fc8f1090f59fd",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    },
+    {
+      "release": "0x8532cdb869b376bba5539562aea4166ad0c4120a4f8de1a8fe2edf76183a25d6",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    },
+    {
+      "release": "0xa3616bfc2589686835d51a678735f11fdc462a1453053a96cdd3d9bfc7c4c065",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    },
+    {
+      "release": "0xdc3e993b66bf8ba4be32ee057ce38014b9f09cc101f2709c3f3294157ce839a5",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    },
+    {
+      "release": "0x5c51d0f2ee11d649d06edc02b1982a037122b93d4142592a11f74b0867f92128",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    },
+    {
+      "release": "0x4f7915c9598be9d90eec14af7a03c7b17429b9186258162644156bb40aaaeae4",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    },
+    {
+      "release": "0xa27663b265a7335b17fbfbc3b50743707a6ff63a5e04d65350ce0894efb6b228",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    },
+    {
+      "release": "0x03489d5ae80d2e3f9f151c24a0912bc88260f7628123c7187afea349461c93d1",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    },
+    {
+      "release": "0xc31b6fd45dec43b60c86bab41822844987daa6115b825e86cfffc523e2af1661",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    },
+    {
+      "release": "0xf75235bff1e133c889c0f82287036ee43ced63e3a0d64bee35af436be45de051",
+      "released": 1.601132,
+      "repaid": 1.600332,
+      "fee": 0.0007999999999999119
+    }
+  ]
+}

@@ -51,6 +51,8 @@ const net = loadNetwork();
 const ctx: Ctx = makeCtx(net);
 const amount = parseUnits(arg("amount", "0.5"), 6);
 const only = arg("only", "instant,delayed,solver,missed,expired,drained,lpwait,lp").split(",");
+/** Run each flow this many times in a row. With lpwait, the runs are also written as a benchmark. */
+const repeat = Math.max(1, Number(arg("repeat", "1")));
 const owner = privateKeyToAccount(net.keys[0]);
 const lasnaWallet = createWalletClient({
   account: owner,
@@ -488,10 +490,37 @@ const FLOWS: Record<string, () => Promise<PathResult>> = {
   instant, delayed, solver: solverFlow, missed: missedFlow, expired, drained, lpwait: lpWaitingFlow, lp: lpFlow,
 };
 
+/**
+ * Repeated lpwait runs as a benchmark: for each, the request, the settlement that freed liquidity and
+ * the LP's payout, timed from the settlement's block to the payout's block (both on Unichain). An earlier
+ * deployment's runs in the same file are kept as `earlierBatch`.
+ */
+function writeLpBenchmark(runs: PathResult[]) {
+  const out = resolve(import.meta.dirname, "..", "results", `benchmark-lp-${net.name}.json`);
+  const before = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : undefined;
+  const step = (r: PathResult, prefix: string) => {
+    const e = r.entries.find((x) => x.label.startsWith(prefix))!;
+    return { chain: e.chain, tx: e.tx, ts: e.ts };
+  };
+  const rows = runs.map((r) => ({ requested: step(r, "WithdrawalRequested"), settled: step(r, "Settled"), paid: step(r, "LpPaid"), seconds: r.measured!.seconds }));
+  const seconds = rows.map((x) => x.seconds).sort((a, b) => a - b);
+  const median = seconds.length % 2 ? seconds[(seconds.length - 1) / 2] : (seconds[seconds.length / 2 - 1] + seconds[seconds.length / 2]) / 2;
+  const file = {
+    note: `${rows.length} LP withdrawals that each waited in line on a short Unichain Sepolia, on the hub ${net.hub}, recorded with npm run paths -- --only lpwait --repeat ${rows.length}. Each: the LP asks for more than Unichain holds free, the withdrawal waits on the hub, a transfer from Unichain settles its escrow into Unichain's pool, and the hub approves the withdrawal in its reaction to that settlement. Seconds are from the settlement's block to the LP's payout block, both on Unichain.`,
+    hub: net.hub,
+    summary: { count: rows.length, median, fastest: seconds[0], slowest: seconds[seconds.length - 1], seconds },
+    runs: rows,
+    ...(before && before.hub !== net.hub ? { earlierBatch: { note: before.note, summary: before.summary, runs: before.runs } } : before?.earlierBatch ? { earlierBatch: before.earlierBatch } : {}),
+  };
+  writeFileSync(out, JSON.stringify(file, null, 2) + "\n");
+  log(`wrote ${out}: ${rows.length} runs, median ${median} s (${seconds[0]} to ${seconds[seconds.length - 1]} s)`);
+}
+
 async function main() {
   const hubOwner = await ctx.lasna.readContract({ address: net.hub, abi: hubAbi, functionName: "owner" }) as Address;
   const isOwner = hubOwner.toLowerCase() === owner.address.toLowerCase();
   const results: PathResult[] = [];
+  const lpRuns: PathResult[] = [];
   const lasnaStart = await ctx.lasna.getBlockNumber();
   for (const id of only) {
     const flow = FLOWS[id];
@@ -500,17 +529,21 @@ async function main() {
       results.push({ id, title: id, proves: "", entries: [], skipped: "needs the hub owner key" });
       continue;
     }
-    log(`running ${id}`);
-    try {
-      const r = await flow();
-      results.push(r);
-      log(`${id}: ${r.skipped ? `skipped (${r.skipped})` : `${r.entries.length} transactions`}`);
-    } catch (e) {
-      log(`${id} failed: ${(e as Error).message.split("\n")[0]}`);
-      if (process.env.DEBUG) console.error(e);
-      results.push({ id, title: id, proves: "", entries: [], skipped: `failed: ${(e as Error).message.split("\n")[0]}` });
+    for (let i = 1; i <= repeat; i++) {
+      log(`running ${id}${repeat > 1 ? ` (${i} of ${repeat})` : ""}`);
+      try {
+        const r = await flow();
+        results.push(r);
+        log(`${id}: ${r.skipped ? `skipped (${r.skipped})` : `${r.entries.length} transactions${r.measured ? `, ${r.measured.seconds} s` : ""}`}`);
+        if (id === "lpwait" && r.entries.length) lpRuns.push(r);
+      } catch (e) {
+        log(`${id} failed: ${(e as Error).message.split("\n")[0]}`);
+        if (process.env.DEBUG) console.error(e);
+        results.push({ id, title: id, proves: "", entries: [], skipped: `failed: ${(e as Error).message.split("\n")[0]}` });
+      }
     }
   }
+  if (lpRuns.length > 1) writeLpBenchmark(lpRuns);
   // Never leave the destination short, whatever happened above.
   if (withdrawn > 0n) await putLiquidityBack(ctx.uni);
   await recordRequotes(ctx, lasnaStart).catch((e) => log(`requotes not recorded: ${(e as Error).message.split("\n")[0]}`));

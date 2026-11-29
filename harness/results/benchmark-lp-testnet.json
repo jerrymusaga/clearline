@@ -1,105 +1,347 @@
 {
- "note": "Five LP withdrawals that each waited in line on a short Unichain Sepolia, recorded on 2026-11-23 with npm run paths -- --only lpwait. Each: the LP asks for more than Unichain holds free, the withdrawal waits on the hub, a transfer from Unichain settles its escrow into Unichain's pool, and the hub approves the withdrawal in its reaction to that settlement. Seconds are from the settlement's block to the LP's payout block, both on Unichain. A sixth run that overlapped the rescue benchmark is left out: a rescue's settlement freed the liquidity first, so the LP was paid before the transfer it was paired with.",
- "summary": {
-  "count": 5,
-  "seconds": [
-   2,
-   2,
-   2,
-   2,
-   2
-  ]
- },
- "runs": [
-  {
-   "requested": {
-    "chain": "uni",
-    "tx": "0xe408927e2257a9c18f3dcf3ac0b44abe88034f00b4bb8644035f2896109f0504",
-    "ts": 1795468541
-   },
-   "settled": {
-    "chain": "uni",
-    "tx": "0x49ece9514d6d8c7b12af11a193fc81d2660e876fa7e5f554a73123dfa54a6c47",
-    "ts": 1795468557
-   },
-   "paid": {
-    "chain": "uni",
-    "tx": "0x229e8c062eca4292ad2a927473ef0d18968838b895c66e41ea7e82732511b339",
-    "ts": 1795468559
-   },
-   "seconds": 2
+  "note": "12 LP withdrawals that each waited in line on a short Unichain Sepolia, on the hub 0x2CF487db192434d9f84e048d9e97d02c7693Ecd5, recorded with npm run paths -- --only lpwait --repeat 12. Each: the LP asks for more than Unichain holds free, the withdrawal waits on the hub, a transfer from Unichain settles its escrow into Unichain's pool, and the hub approves the withdrawal in its reaction to that settlement. Seconds are from the settlement's block to the LP's payout block, both on Unichain.",
+  "hub": "0x2CF487db192434d9f84e048d9e97d02c7693Ecd5",
+  "summary": {
+    "count": 12,
+    "median": 2,
+    "fastest": 2,
+    "slowest": 3,
+    "seconds": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3
+    ]
   },
-  {
-   "requested": {
-    "chain": "uni",
-    "tx": "0x56ff72341721e127f30c15d7495acce67437a12ef5e048d266bcaf4d06777c4d",
-    "ts": 1795468671
-   },
-   "settled": {
-    "chain": "uni",
-    "tx": "0xad11f29f6efc17cb2a3c0ee4f6d94cd479e7bd15b063e7c5f6438b2863f7136a",
-    "ts": 1795468681
-   },
-   "paid": {
-    "chain": "uni",
-    "tx": "0xd6329c246c95f22b0939c375cb35887525d10bbd364b8cdcd333b1f32dfcd533",
-    "ts": 1795468683
-   },
-   "seconds": 2
-  },
-  {
-   "requested": {
-    "chain": "uni",
-    "tx": "0x82a54218e83ea4c6e62c059e092e0048a15ea415302c0cebe0cb91aafd346c70",
-    "ts": 1795468777
-   },
-   "settled": {
-    "chain": "uni",
-    "tx": "0xf516ac80ecb6715316d1cc3233ca44760b4ee45af9a2e6d5db87b3f38ce2b356",
-    "ts": 1795468785
-   },
-   "paid": {
-    "chain": "uni",
-    "tx": "0x5e480a1dc1e305e09841bd5ddfca8ba1da5acd7af10ffb622c495683f0c2df5a",
-    "ts": 1795468787
-   },
-   "seconds": 2
-  },
-  {
-   "requested": {
-    "chain": "uni",
-    "tx": "0xb863ec4e4a16869d9a9c01c187cec560fa24ec08320f5db1f0212d9fcb9df8c8",
-    "ts": 1795468880
-   },
-   "settled": {
-    "chain": "uni",
-    "tx": "0xe7eefd2a12f17c763c25f19dc1c0105210954b46b7ec733d13b7c7b5a6edeab4",
-    "ts": 1795468889
-   },
-   "paid": {
-    "chain": "uni",
-    "tx": "0x6d42a2581b67c0e6b4ccc5718108b8421417c9a97cfee386e04633e3fb8ae427",
-    "ts": 1795468891
-   },
-   "seconds": 2
-  },
-  {
-   "requested": {
-    "chain": "uni",
-    "tx": "0x008d4923f3c7b45722fd9aa74ad9c15a6b7444ae284bb989be2187fc36a92b42",
-    "ts": 1795468990
-   },
-   "settled": {
-    "chain": "uni",
-    "tx": "0x6d96622f013356990375b4bd4ee5a2989674e664270b909f310f7b52ca607271",
-    "ts": 1795468998
-   },
-   "paid": {
-    "chain": "uni",
-    "tx": "0xf5580af6ccec85601dc67a7e2bae982d6ba638cf226e0a07d6b87765c39d93d6",
-    "ts": 1795469000
-   },
-   "seconds": 2
+  "runs": [
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0xae458a3b45281d9770e3928b0040681723247293e7cd453f1cc09fafc148f21e",
+        "ts": 1795920387
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0xbe8262ad01c001908f8233fe0b3317a79a77484bba8a8a56c8f455ed0d9237c1",
+        "ts": 1795920399
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0x1065122b9e58441cce0a5373ae1b616850eed22cd8a617b458d2bf67bd4fab63",
+        "ts": 1795920402
+      },
+      "seconds": 3
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0x9d86901110d4d8c4f95946a8d91305acebd18ac0b60dc66232c0cda28ba63b49",
+        "ts": 1795920414
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0x731c1126c99f28e13f623a51e7b8864a4af331c6a170a4dae56a00fb1c31c90f",
+        "ts": 1795920423
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0x64f91a2bf3b8a2c6104f9ed50e361dd15734e8b2a3be72cb2983ea8dff42a55d",
+        "ts": 1795920426
+      },
+      "seconds": 3
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0xa513f2c246dee425d242fb20e113cd09cd34090250ef6774ae69d17d84c841b1",
+        "ts": 1795920440
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0x8a896089c8d18f404fdfe2913af66930be2ceac650cbefca593e94411b1a6f75",
+        "ts": 1795920448
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0x10e0f1008e275c6faa799bee577fa89b9a2fde9027c27aca64a0c809c71440bc",
+        "ts": 1795920450
+      },
+      "seconds": 2
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0xba7d9565c8cff5710f55795edb7d50493ba3f69bf280000218a4a4b065f741b7",
+        "ts": 1795920461
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0xd4b212f56822d9d76d4eafb000e984eee5d48505aee764a2629b49c1d29f99ea",
+        "ts": 1795920468
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0x60c718f51c50791fba8bd78d00246c8c8a7ebabcd74f9c5375079db072552844",
+        "ts": 1795920471
+      },
+      "seconds": 3
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0x45a5642478e6abc6572876a5f1ad7c6d6efe65b2f3e82760d10c668fc4b4cab3",
+        "ts": 1795920481
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0x2903522a979111b9a1be1a0abc2e285f1e133915c5d16622d3b235b9bc22eb57",
+        "ts": 1795920490
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0xbb6b1d46fbca0155aefa73702417a9de1d246fe1c93b6acdef02091276d3bdf9",
+        "ts": 1795920493
+      },
+      "seconds": 3
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0xdd8247175290753c23f261c2766488c0986099d212f73420e2187604ffaabfea",
+        "ts": 1795920505
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0x78a7af61211c21f49b56d41e09f7d61f97896f2d3269e08e6ff7920f9a8c6a4c",
+        "ts": 1795920514
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0xf93c00e4fde7635a113fa43652f32d05a2c5ffaf2a0b7d73395c092df1701242",
+        "ts": 1795920516
+      },
+      "seconds": 2
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0xe8dd4b4b4dd2f45a90b2c6a6e565f30370755236af0c7c3d4c79a2c05e670f60",
+        "ts": 1795920527
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0x32690831d980ccf5ff3294b875b446df1b66f047d1b805e9b135d37825414c7b",
+        "ts": 1795920538
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0x830ef97bf43d63fd24ef4a184cb146561a530affaad261188309efd923564589",
+        "ts": 1795920540
+      },
+      "seconds": 2
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0x8005901949807fca5a3a66f0f69e22f0c369d3471b279bdad5beb819a6d24406",
+        "ts": 1795920553
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0x7fb28775e570907adb8012de9fb7b0bf555b5bf88688e41a9d8cf75e01b954a8",
+        "ts": 1795920562
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0x2fdcf00d704a2874ec8895767b5895bd4b18e52538daee094ec7fbe4c8869fa7",
+        "ts": 1795920565
+      },
+      "seconds": 3
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0x1c6623720405440fc82c4406a7ef216738ed4374d9579af49b97bec22b2bd404",
+        "ts": 1795920576
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0x33d2d9c12c4c4083ad46851cc80122e3ab4126ad32d944a55aab3885e2e8bad7",
+        "ts": 1795920584
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0x35bef5d7352ebc0ccfc0523d27bca9f45716f8535886bd62de805d037d7d1290",
+        "ts": 1795920586
+      },
+      "seconds": 2
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0x9028d6b21805f9429badef60ed0d59d39ac729783d571071df17dc442007da1b",
+        "ts": 1795920597
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0x4e4025e3670df1e3bb75c691d208778dcb3eb702c4788ac9fa28b305cae39e31",
+        "ts": 1795920607
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0xfebc555e46acd30bff9bed42febdb28a64cc12a5de214ab9a9029506706de161",
+        "ts": 1795920609
+      },
+      "seconds": 2
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0xa92a19f966bb401c1fdbdb7653d13c1ad4aaf2e427d82bb728c22396873a6520",
+        "ts": 1795920621
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0x096394007db660721e15d0760da27cef4f8cada6968c7d830b661b32cf8f83c7",
+        "ts": 1795920630
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0xbd965d3eec426d06fdf424fa1f520bcf958c9ad894d84d649085b2fdd4f34f5e",
+        "ts": 1795920632
+      },
+      "seconds": 2
+    },
+    {
+      "requested": {
+        "chain": "uni",
+        "tx": "0xdb1b22cb07a44aa372647176a9c15bcfebf3d59bd28fea2da8836fa7486c6819",
+        "ts": 1795920642
+      },
+      "settled": {
+        "chain": "uni",
+        "tx": "0xb78ab6a07c56f911e2bbeb606cc13a20914263a81a47affd6374a6e2bea52a2e",
+        "ts": 1795920649
+      },
+      "paid": {
+        "chain": "uni",
+        "tx": "0x503241beddbc52b0004ff27c1d0b2c51aece6845497239569e509bf9acfa6f7f",
+        "ts": 1795920651
+      },
+      "seconds": 2
+    }
+  ],
+  "earlierBatch": {
+    "note": "Five LP withdrawals that each waited in line on a short Unichain Sepolia, recorded on 2026-11-23 with npm run paths -- --only lpwait. Each: the LP asks for more than Unichain holds free, the withdrawal waits on the hub, a transfer from Unichain settles its escrow into Unichain's pool, and the hub approves the withdrawal in its reaction to that settlement. Seconds are from the settlement's block to the LP's payout block, both on Unichain. A sixth run that overlapped the rescue benchmark is left out: a rescue's settlement freed the liquidity first, so the LP was paid before the transfer it was paired with.",
+    "summary": {
+      "count": 5,
+      "seconds": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "runs": [
+      {
+        "requested": {
+          "chain": "uni",
+          "tx": "0xe408927e2257a9c18f3dcf3ac0b44abe88034f00b4bb8644035f2896109f0504",
+          "ts": 1795468541
+        },
+        "settled": {
+          "chain": "uni",
+          "tx": "0x49ece9514d6d8c7b12af11a193fc81d2660e876fa7e5f554a73123dfa54a6c47",
+          "ts": 1795468557
+        },
+        "paid": {
+          "chain": "uni",
+          "tx": "0x229e8c062eca4292ad2a927473ef0d18968838b895c66e41ea7e82732511b339",
+          "ts": 1795468559
+        },
+        "seconds": 2
+      },
+      {
+        "requested": {
+          "chain": "uni",
+          "tx": "0x56ff72341721e127f30c15d7495acce67437a12ef5e048d266bcaf4d06777c4d",
+          "ts": 1795468671
+        },
+        "settled": {
+          "chain": "uni",
+          "tx": "0xad11f29f6efc17cb2a3c0ee4f6d94cd479e7bd15b063e7c5f6438b2863f7136a",
+          "ts": 1795468681
+        },
+        "paid": {
+          "chain": "uni",
+          "tx": "0xd6329c246c95f22b0939c375cb35887525d10bbd364b8cdcd333b1f32dfcd533",
+          "ts": 1795468683
+        },
+        "seconds": 2
+      },
+      {
+        "requested": {
+          "chain": "uni",
+          "tx": "0x82a54218e83ea4c6e62c059e092e0048a15ea415302c0cebe0cb91aafd346c70",
+          "ts": 1795468777
+        },
+        "settled": {
+          "chain": "uni",
+          "tx": "0xf516ac80ecb6715316d1cc3233ca44760b4ee45af9a2e6d5db87b3f38ce2b356",
+          "ts": 1795468785
+        },
+        "paid": {
+          "chain": "uni",
+          "tx": "0x5e480a1dc1e305e09841bd5ddfca8ba1da5acd7af10ffb622c495683f0c2df5a",
+          "ts": 1795468787
+        },
+        "seconds": 2
+      },
+      {
+        "requested": {
+          "chain": "uni",
+          "tx": "0xb863ec4e4a16869d9a9c01c187cec560fa24ec08320f5db1f0212d9fcb9df8c8",
+          "ts": 1795468880
+        },
+        "settled": {
+          "chain": "uni",
+          "tx": "0xe7eefd2a12f17c763c25f19dc1c0105210954b46b7ec733d13b7c7b5a6edeab4",
+          "ts": 1795468889
+        },
+        "paid": {
+          "chain": "uni",
+          "tx": "0x6d42a2581b67c0e6b4ccc5718108b8421417c9a97cfee386e04633e3fb8ae427",
+          "ts": 1795468891
+        },
+        "seconds": 2
+      },
+      {
+        "requested": {
+          "chain": "uni",
+          "tx": "0x008d4923f3c7b45722fd9aa74ad9c15a6b7444ae284bb989be2187fc36a92b42",
+          "ts": 1795468990
+        },
+        "settled": {
+          "chain": "uni",
+          "tx": "0x6d96622f013356990375b4bd4ee5a2989674e664270b909f310f7b52ca607271",
+          "ts": 1795468998
+        },
+        "paid": {
+          "chain": "uni",
+          "tx": "0xf5580af6ccec85601dc67a7e2bae982d6ba638cf226e0a07d6b87765c39d93d6",
+          "ts": 1795469000
+        },
+        "seconds": 2
+      }
+    ]
   }
- ]
 }

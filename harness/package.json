@@ -19,7 +19,10 @@
     "across": "tsx src/across.ts",
     "campaign": "tsx src/campaign.ts",
     "agent": "tsx src/agent.ts",
-    "trigger": "tsx src/trigger.ts"
+    "trigger": "tsx src/trigger.ts",
+    "callbacks": "tsx src/callbacks.ts",
+    "settlement": "tsx src/settlement.ts",
+    "rescue-cost": "tsx src/rescue-cost.ts"
   },
   "dependencies": {
     "viem": "^2.21.0"

@@ -72,6 +72,42 @@
       "dst": 1301,
       "feeBps": 5,
       "dstRatio": 11031
+    },
+    {
+      "tx": "0x50917926308f3ea3400a124e29b3145b1cf7f49dea631210758f82b3143fcf35",
+      "block": 9503452,
+      "ts": 1795920378,
+      "origin": 1301,
+      "dst": 84532,
+      "feeBps": 1,
+      "dstRatio": 19953
+    },
+    {
+      "tx": "0x50917926308f3ea3400a124e29b3145b1cf7f49dea631210758f82b3143fcf35",
+      "block": 9503452,
+      "ts": 1795920378,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 40,
+      "dstRatio": 46
+    },
+    {
+      "tx": "0x621a1a11db8e7ea15ab0eba3648040ef51ce50d4b2199874e95dfb3ea0dd8d29",
+      "block": 9503664,
+      "ts": 1795920606,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 40,
+      "dstRatio": 1860
+    },
+    {
+      "tx": "0x8352c9c03f0d6ec75d8eeb21e803e90d4ddb30a0a6012ebdc64afab345dbbacf",
+      "block": 9503685,
+      "ts": 1795920629,
+      "origin": 84532,
+      "dst": 1301,
+      "feeBps": 20,
+      "dstRatio": 4003
     }
   ]
 }
