@@ -1,0 +1,17 @@
+{
+  "poolManager": "0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408",
+  "swapOnArrival": "0x906EB5222e13af1dBf60d567DfFd2318EC285439",
+  "poolKey": {
+    "currency0": "0x0000000000000000000000000000000000000000",
+    "currency1": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "fee": 3333,
+    "tickSpacing": 60,
+    "hooks": "0x0000000000000000000000000000000000000000"
+  },
+  "poolId": "0xb058b0f09667f66baedefd9e0c9a87e5894cc685d6f55cfb72346cefa7edaebf",
+  "range": {
+    "tickLower": -202920,
+    "tickUpper": -201900
+  },
+  "seeded": "0x4000054ef556522208b629e3658f31bd8caaf34440911b62d1870a3f694e2bb3"
+}

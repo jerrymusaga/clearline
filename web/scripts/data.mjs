@@ -197,6 +197,11 @@ const conditions = conditionsFile
         seconds: r.seconds ?? null,
       })),
       reach: reachOf(triggerFile?.runs ?? []),
+      // Our Uniswap v4 pool on Base Sepolia and the receiver that swaps a payout on arrival.
+      uniswap: (() => {
+        const u = optional(resolve(root, "deployments", `${prefix}uniswap-84532.json`));
+        return u?.poolKey ? { poolManager: u.poolManager, swapOnArrival: u.swapOnArrival, poolKey: u.poolKey, poolId: u.poolId } : null;
+      })(),
     }
   : null;
 

@@ -330,6 +330,17 @@ const mode = arg("mode", "market");
 const amount = amountPicker(arg("amount", "5")).next();
 await assertFunded(lasna, net.hub, "the hub");
 await assertFunded(lasna, trigger, "EventTrigger", parseEther("0.2"));
+// The paying chain's pool must hold the payment free, or it waits in the queue and the run is not timed.
+// On 2026-11-29 a 50 USDC run queued on a Base pool the morning's runs had drawn down to 8 USDC.
+{
+  const pays = mode === "chain" ? [base, uni] : [base];
+  for (const leg of pays) {
+    const free = await leg.client.readContract({ address: leg.leg.spoke, abi: parseAbi(["function liquidity() view returns (uint256)"]), functionName: "liquidity" });
+    if (free < amount + amount / 10n) {
+      throw new Error(`${leg.leg.key}'s pool holds ${Number(free) / 1e6} USDC free, under this run's ${Number(amount) / 1e6} USDC and a margin: add liquidity or rebalance first`);
+    }
+  }
+}
 const out = resolve(ROOT, "harness", "results", "event-trigger-testnet.json");
 const runs: unknown[] = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")).runs : [];
 const result = mode === "price"

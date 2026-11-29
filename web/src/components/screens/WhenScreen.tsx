@@ -8,6 +8,7 @@ import { conditions, rescue } from "@/lib/recorded";
 import { External } from "../Icons";
 import { PaidDemo } from "../PaidDemo";
 import { TriggerDemo, useChainlinkPrice } from "../TriggerDemo";
+import { UniswapDemo, dollars as usd, useUniswapPrice } from "../UniswapDemo";
 import w from "../work.module.css";
 import s from "./RescueScreen.module.css";
 
@@ -43,22 +44,24 @@ function useTriggerFunds(): Funds | undefined {
 
 const dollars = (v: bigint) => `$${(Number(v) / 1e8).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-type When = "price" | "paid";
+type When = "price" | "uniswap" | "paid";
 const WHENS: { key: When; label: string }[] = [
   { key: "price", label: "A price crosses a line" },
+  { key: "uniswap", label: "ETH on Uniswap" },
   { key: "paid", label: "Someone is paid" },
 ];
 
-/** Which rule the page shows: the price by default, "#paid" for the other. */
+/** Which rule the page shows: the price by default, "#uniswap" or "#paid" for the others. */
 function useWhen(): [When, (w: When) => void] {
   const [when, setWhen] = useState<When>("price");
   useEffect(() => {
     if (window.location.hash === "#paid") setWhen("paid");
+    if (window.location.hash === "#uniswap") setWhen("uniswap");
   }, []);
   const choose = (w: When) => {
     setWhen(w);
     try {
-      window.history.replaceState(null, "", w === "paid" ? "#paid" : window.location.pathname);
+      window.history.replaceState(null, "", w === "price" ? window.location.pathname : `#${w}`);
     } catch {}
   };
   return [when, choose];
@@ -70,6 +73,8 @@ function useWhen(): [When, (w: When) => void] {
  */
 export function WhenScreen() {
   const { price, updates } = useChainlinkPrice();
+  const poolPrice = useUniswapPrice();
+  const pool = conditions?.uniswap;
   const funds = useTriggerFunds();
   const [when, setWhen] = useWhen();
   const blocked = funds === "closed" ? "EventTrigger is out of funds, so it hears no events until it is funded again. Nothing can be paid now." : undefined;
@@ -86,7 +91,41 @@ export function WhenScreen() {
               reaching someone. You set a rule; nobody writes a contract or watches for the event.
             </p>
           </div>
-          {when === "paid" ? (
+          {when === "uniswap" ? (
+            <div className={s.ours} aria-live="polite">
+              <div className={s.oursHead}>
+                <span className="track-voice">ETH on Uniswap, live</span>
+              </div>
+              <p className={s.health}>
+                <span>{poolPrice !== undefined ? usd(poolPrice) : "–"}</span>
+              </p>
+              <dl className={s.oursFacts}>
+                <dt>From</dt>
+                <dd>
+                  Our native ETH/USDC pool on Uniswap v4, Base Sepolia
+                  {pool ? (
+                    <a href={addressUrl("base", pool.poolManager)} target="_blank" rel="noreferrer">
+                      PoolManager <External size={14} />
+                    </a>
+                  ) : null}
+                </dd>
+                <dt>On arrival</dt>
+                <dd>
+                  Swapped to ETH on the same pool
+                  {pool ? (
+                    <a href={addressUrl("base", pool.swapOnArrival)} target="_blank" rel="noreferrer">
+                      SwapOnArrival <External size={14} />
+                    </a>
+                  ) : null}
+                </dd>
+                <dt>EventTrigger</dt>
+                <dd>
+                  <span className={s.lamp} data-status={funds ?? "low"} aria-hidden="true" />
+                  {funds ? FUNDS_TEXT[funds] : "checking"}
+                </dd>
+              </dl>
+            </div>
+          ) : when === "paid" ? (
             <div className={s.ours}>
               <div className={s.oursHead}>
                 <span className="track-voice">When someone is paid</span>
@@ -178,14 +217,22 @@ export function WhenScreen() {
               ))}
             </div>
           </div>
-          {when === "paid" ? <PaidDemo blocked={blocked} /> : <TriggerDemo price={price} blocked={blocked} />}
+          {when === "paid" ? <PaidDemo blocked={blocked} /> : when === "uniswap" ? <UniswapDemo price={poolPrice} blocked={blocked} /> : <TriggerDemo price={price} blocked={blocked} />}
         </div>
       </section>
 
       <section className={`sheet ${w.work}`} aria-labelledby="how-title">
         <div className="wrap">
           <h2 id="how-title">What happens</h2>
-          {when === "paid" ? (
+          {when === "uniswap" ? (
+            <p className={w.laneNote}>
+              Your USDC waits in Clearline&rsquo;s vault on Unichain. EventTrigger, a contract on Reactive Network, reads every trade on the Uniswap
+              v4 pool on Base: each one emits the pool&rsquo;s new price. The first trade that takes ETH under your line releases your money, and
+              Clearline&rsquo;s pool on Base pays it in that same Reactive transaction. With &ldquo;arrive as ETH&rdquo;, it is paid to SwapOnArrival,
+              which swaps it on the same pool and sends you the ETH, all in the payment&rsquo;s transaction. Uniswap decides when, and Uniswap is what it
+              arrives through; Clearline and Reactive are everything between.
+            </p>
+          ) : when === "paid" ? (
             <p className={w.laneNote}>
               Your USDC waits in Clearline&rsquo;s vault on one chain. EventTrigger, a contract on Reactive Network, holds your rule: &ldquo;Clearline pays
               this address on this chain&rdquo;. When such a payment lands, from anyone, it releases your money, and Clearline&rsquo;s pool pays your

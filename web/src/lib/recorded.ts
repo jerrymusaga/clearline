@@ -115,6 +115,13 @@ export type ConditionsData = {
   market: `0x${string}` | null;
   triggerRuns: TriggerRun[];
   reach?: Reach;
+  /** Our Uniswap v4 pool (native ETH / USDC) on Base Sepolia, and SwapOnArrival. */
+  uniswap?: {
+    poolManager: `0x${string}`;
+    swapOnArrival: `0x${string}`;
+    poolKey: { currency0: `0x${string}`; currency1: `0x${string}`; fee: number; tickSpacing: number; hooks: `0x${string}` };
+    poolId: `0x${string}`;
+  } | null;
 };
 
 /** Conditions anyone can name, and EventTrigger's recorded runs; null before they are deployed. */
