@@ -14,6 +14,7 @@ import { sepolia } from "viem/chains";
 import { legClients, lasnaClient } from "./clients.js";
 import { amountPicker, arg, loadNetwork, ROOT, sleep } from "./config.js";
 import { assertFunded } from "./measure.js";
+import { KEY_ABI, PRICE_FIELD, SWAP_TOPIC, UNISWAP, poolId, poolKey, poolPrice, sellEth, usdFor } from "./uniswap.js";
 
 const net = loadNetwork("testnet");
 const base = legClients(net.base, net.keys[0]);
@@ -48,7 +49,7 @@ const triggerAbi = parseAbi(["event Decided(bytes32 indexed standingId, bool pay
 const erc20 = parseAbi(["function approve(address, uint256) returns (bool)"]);
 
 const ANY = 0xa65f96fc951c35ead38878e0f0b7a3c744a6f5ccc1476b313353ce31712313adn;
-const EQ = 0, SLT = 4, SGT = 5;
+const EQ = 0, LT = 2, SLT = 4, SGT = 5;
 const YES = 1n, NO = 2n;
 const RULE = [
   { type: "uint256" }, { type: "address" }, { type: "uint256" }, { type: "uint256" }, { type: "uint8" },
@@ -170,13 +171,13 @@ async function threeChainRun(amount: bigint) {
 }
 
 /** A standing order on `from`'s vault paying `recipient` on the other chain, decided by `rule`. */
-async function openOn(from: typeof base, to: typeof base, recipient: Address, rule: readonly [bigint, Address, bigint, bigint, number, number, bigint, boolean, number], amount: bigint, lockedUntil: bigint) {
+async function openOn(from: typeof base, to: typeof base, recipient: Address, rule: readonly [bigint, Address, bigint, bigint, number, number, bigint, boolean, number], amount: bigint, lockedUntil: bigint, payout: Hex = "0x") {
   await from.client.waitForTransactionReceipt({
     hash: await from.wallet.writeContract({ address: from.leg.token, abi: erc20, functionName: "approve", args: [from.leg.spoke, amount], chain: from.leg.chain, account: from.account }),
   });
   const hash = await from.wallet.writeContract({
     address: from.leg.spoke, abi: spokeAbi, functionName: "openStanding",
-    args: [BigInt(to.leg.chain.id), recipient, amount, trigger, encodeAbiParameters(RULE, rule), "0x", lockedUntil],
+    args: [BigInt(to.leg.chain.id), recipient, amount, trigger, encodeAbiParameters(RULE, rule), payout, lockedUntil],
     chain: from.leg.chain, account: from.account,
   });
   const receipt = await from.client.waitForTransactionReceipt({ hash });
@@ -244,6 +245,52 @@ async function chainRun(amount: bigint) {
   };
 }
 
+/**
+ * Uniswap at both ends: when our Uniswap v4 pool's ETH price falls under a line, pay a fresh "Jessica" on
+ * Base, and the payment arrives as ETH, swapped on the same pool by SwapOnArrival in the payout's
+ * transaction. The line is about 1% under the pool's price; selling a little ETH into the pool crosses it.
+ */
+async function uniswapRun(amount: bigint) {
+  const receiver = json("uniswap-84532.json").swapOnArrival as Address;
+  const key = poolKey();
+  const id = poolId(key);
+  const before = await poolPrice();
+  if (before === 0n) throw new Error("our Uniswap pool is not set up: npm run uniswap -- setup");
+  const line = (before * 995n) / 1000n; // sqrt price 0.5% lower: about 1% under the price
+  const jessica = `0x${keccak256(toHex(`clearline jessica ${Date.now()}`)).slice(26)}` as Address;
+  // at least 90% of the ETH the amount buys at the line, less the route fee and the pool's fee
+  const minOut = (amount * 10n ** 12n * 10n ** 8n * 9n) / (usdFor(line) * 10n);
+  const payout = encodeAbiParameters([...KEY_ABI, { type: "address" }, { type: "uint256" }], [key, jessica, minOut]);
+  const baseHead = await base.client.getBlockNumber();
+  const lasnaFrom = (await lasna.getBlockNumber()) - 5n;
+  const o = await openOn(uni, base, receiver, [BigInt(base.leg.chain.id), UNISWAP.poolManager, SWAP_TOPIC, BigInt(id), PRICE_FIELD, LT, line, false, Number(baseHead)], amount, BigInt(Math.floor(Date.now() / 1000) + 3600), payout);
+  const listening = await waitFor("EventTrigger to listen", async () => {
+    const plan = await lasna.readContract({ address: trigger, abi: parseAbi(["function plans(bytes32) view returns (uint128,uint48,uint32,uint8,uint8,uint8,bool,bool,bytes32,uint256)"]), functionName: "plans", args: [o.standingId] });
+    return plan[5] === 1 && plan[7] ? true : plan[5] === 3 ? false : undefined;
+  }, 180_000);
+  if (!listening) throw new Error("EventTrigger refused the rule");
+  console.log(`listening: pay when the pool's ETH price goes under $${(Number(usdFor(line)) / 1e8).toFixed(2)} (now $${(Number(usdFor(before)) / 1e8).toFixed(2)})`);
+  const swap = await sellEth(parseEther(arg("sell", "0.0004")));
+  const swapBlock = (await base.client.getTransactionReceipt({ hash: swap })).blockNumber;
+  const after = await poolPrice();
+  console.log(`sold ETH into the pool: $${(Number(usdFor(after)) / 1e8).toFixed(2)} now: ${swap}`);
+  const released = await waitFor("the release", async () => (await lasna.getLogs({ address: net.hub, event: hubAbi[2], args: { standingId: o.standingId }, fromBlock: lasnaFrom }))[0]);
+  const from = (await base.client.getBlockNumber()) - 150n;
+  const paid = await waitFor("the payout on Base", async () =>
+    (await base.client.getLogs({ address: base.leg.spoke, event: spokeAbi[3], args: { orderId: released.args.orderId! }, fromBlock: from }))[0]);
+  const receipt = await base.client.getTransactionReceipt({ hash: paid.transactionHash! });
+  const swapped = parseEventLogs({ abi: parseAbi(["event Swapped(bytes32 indexed orderId, address indexed recipient, address tokenOut, uint256 usdcIn, uint256 amountOut)", "event PaidInUsdc(bytes32 indexed orderId, address indexed recipient, uint256 amount, bytes reason)"]), logs: receipt.logs });
+  const eth = await base.client.getBalance({ address: jessica });
+  const blocks = Number(paid.blockNumber! - swapBlock);
+  const how = swapped[0]?.eventName === "Swapped" ? `as ${Number(eth) / 1e18} ETH` : "in USDC (the swap missed its minimum)";
+  console.log(`Jessica paid ${how} on Base ${blocks} blocks (${(blocks * 0.2).toFixed(1)} s) after the swap: ${paid.transactionHash}`);
+  return {
+    mode: "uniswap", amount: amount.toString(), pool: id, line: (Number(usdFor(line)) / 1e8).toFixed(2), observed: (Number(usdFor(after)) / 1e8).toFixed(2),
+    recipient: jessica, receiver, ethOut: eth.toString(), arrivedAs: swapped[0]?.eventName === "Swapped" ? "ETH" : "USDC",
+    opened: tx("uni", o.opened), event: tx("base", swap), decided: tx("lasna", released.transactionHash), outcomeTx: tx("base", paid.transactionHash), baseBlocks: blocks,
+  };
+}
+
 async function priceRun(delta: number, amount: bigint) {
   const now = await base.client.readContract({ address: aggregator, abi: feedAbi, functionName: "latestAnswer" });
   const line = now + BigInt(Math.round(delta * 1e8));
@@ -284,6 +331,8 @@ const result = mode === "price"
     ? await threeChainRun(amount)
     : mode === "chain"
       ? await chainRun(amount)
+      : mode === "uniswap"
+        ? await uniswapRun(amount)
     : await marketRun(arg("outcome", "yes") === "yes" ? YES : NO, amount);
 runs.push(result);
 writeFileSync(out, JSON.stringify({ trigger, market, aggregator, runs }, null, 2) + "\n");

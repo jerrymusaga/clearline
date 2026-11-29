@@ -22,7 +22,8 @@
     "trigger": "tsx src/trigger.ts",
     "callbacks": "tsx src/callbacks.ts",
     "settlement": "tsx src/settlement.ts",
-    "rescue-cost": "tsx src/rescue-cost.ts"
+    "rescue-cost": "tsx src/rescue-cost.ts",
+    "uniswap": "tsx src/uniswap.ts"
   },
   "dependencies": {
     "viem": "^2.21.0"
