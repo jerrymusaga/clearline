@@ -204,6 +204,28 @@ export async function openTestLoan(account: Address, oraclePrice: bigint, onStep
   await sent("base", await wallet.writeContract({ account, chain: base.chain, address: rescue.morpho, abi: morphoAbi, functionName: "borrow", args: [market, amount, 0n, account, account] }));
 }
 
+/** How much more to borrow to take a loan's health just under `line` (3% under it), in USDC units. */
+export function borrowPast(loan: Loan, line: number): bigint {
+  const target = Math.round(line * 0.97 * 10_000);
+  const debtAtTarget = (maxBorrow(loan) * 10_000n) / BigInt(target);
+  return debtAtTarget > loan.debt ? debtAtTarget - loan.debt + 1n : 0n;
+}
+
+/**
+ * Test a protection: borrow enough on Morpho to take the loan's health under the plan's line. The
+ * guard sees the borrow on Base and the reserve on Unichain repays the loan, live.
+ */
+export async function borrowPastLine(account: Address, loan: Loan, line: number, onStep: Step) {
+  if (!rescue || !market) throw new Error("Rescue is not deployed on this network.");
+  const amount = borrowPast(loan, line);
+  if (amount === 0n) throw new Error("The loan is already under its line.");
+  const base = LEGS.base;
+  await switchTo(base);
+  const wallet = await walletClient(base);
+  onStep(`Borrow ${(Number(amount) / 1e6).toFixed(2)} USDC`);
+  await sent("base", await wallet.writeContract({ account, chain: base.chain, address: rescue.morpho, abi: morphoAbi, functionName: "borrow", args: [market, amount, 0n, account, account] }));
+}
+
 /** Whether protecting needs an approval first: one transaction on Unichain when it does not. */
 export async function needsApproval(account: Address, reserve: bigint): Promise<boolean> {
   const allowed = await clients.uni.readContract({ address: LEGS.uni.usdc, abi: erc20Abi, functionName: "allowance", args: [account, LEGS.uni.spoke] });

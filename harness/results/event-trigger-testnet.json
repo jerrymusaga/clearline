@@ -827,6 +827,34 @@
         "tx": "0x36e7c7a400d136d6f0b206029cae17a3278f66ad1869059fb3c7fe8dabde02bd"
       },
       "seconds": 4
+    },
+    {
+      "mode": "uniswap",
+      "amount": "50000000",
+      "pool": "0xb058b0f09667f66baedefd9e0c9a87e5894cc685d6f55cfb72346cefa7edaebf",
+      "line": "1612.42",
+      "observed": "1609.59",
+      "recipient": "0x773a0532c4b8361c3061cd208a3cc1a26b9e217c",
+      "receiver": "0x906EB5222e13af1dBf60d567DfFd2318EC285439",
+      "ethOut": "30711474412845566",
+      "arrivedAs": "ETH",
+      "opened": {
+        "chain": "uni",
+        "tx": "0xcfd27b092bdf08a3512c1b8d755b1213ec4daa7c97ad70468e3e987e04f22a76"
+      },
+      "event": {
+        "chain": "base",
+        "tx": "0x66b266b4b88e3f0a7d7464c77da16e996cefedd0e249c5c6a1b8f795c1007f11"
+      },
+      "decided": {
+        "chain": "lasna",
+        "tx": "0xeffebec239b93ddc9b1a69e3c93217cc3ac3185394fcd8fe1ab338db8ef1c9b1"
+      },
+      "outcomeTx": {
+        "chain": "base",
+        "tx": "0x5a74f1757e7977c57e6d4764f2f60c544b6429d96e165bb0287c6b3f7ee014e6"
+      },
+      "baseBlocks": 6
     }
   ]
 }

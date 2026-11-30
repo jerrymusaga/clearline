@@ -21,6 +21,8 @@ import {
   readRescues,
   releaseFor,
   testBorrow,
+  borrowPast,
+  borrowPastLine,
   testLoan,
   TEST_COLLATERAL,
   type GuardState,
@@ -95,7 +97,7 @@ export function RescueScreen() {
   const [reading] = usePoll(() => readRescues(borrowers).then((list) => ({ key: loansKey, list })), 5_000, loansKey);
   const live = reading?.list;
 
-  const [busy, setBusy] = useState<{ flow: "loan" | "protect" | "cancel"; step: string } | null>(null);
+  const [busy, setBusy] = useState<{ flow: "loan" | "protect" | "cancel" | "test"; step: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opened, setOpened] = useState<{ standingId: Hex; tx: Hex } | null>(null);
   const [reserve, setReserve] = useState(5);
@@ -169,7 +171,7 @@ export function RescueScreen() {
       : null;
 
   const run = useCallback(
-    async (flow: "loan" | "protect" | "cancel", action: (onStep: (step: string) => void) => Promise<void>) => {
+    async (flow: "loan" | "protect" | "cancel" | "test", action: (onStep: (step: string) => void) => Promise<void>) => {
       setError(null);
       setBusy({ flow, step: "Confirm in your wallet" });
       try {
@@ -302,9 +304,11 @@ export function RescueScreen() {
             {me && planOn ? (
               <Protected
                 plan={myPlan!}
+                loan={hasLoan ? myLoan! : null}
                 finalIn={finalIn}
                 busy={busy}
                 onCancel={() => run("cancel", async () => void (await cancelPlan(me, myPlan!.standingId)))}
+                onTest={() => run("test", (onStep) => borrowPastLine(me, myLoan!, myPlan!.trigger, onStep))}
               />
             ) : (
               <>
@@ -505,9 +509,19 @@ function Preview(props: {
   );
 }
 
-function Protected(props: { plan: Plan; finalIn?: number; busy: { flow: string; step: string } | null; onCancel: () => void }) {
-  const { plan, finalIn, busy, onCancel } = props;
+function Protected(props: {
+  plan: Plan;
+  loan: Loan | null;
+  finalIn?: number;
+  busy: { flow: string; step: string } | null;
+  onCancel: () => void;
+  onTest: () => void;
+}) {
+  const { plan, loan, finalIn, busy, onCancel, onTest } = props;
   const spent = plan.remaining === 0n;
+  // Once protected, the visitor can test it: borrow just past the line and watch the reserve repay it.
+  const more = loan ? borrowPast(loan, plan.trigger) : 0n;
+  const testable = !plan.inFlight && !spent && !finalIn && loan !== null && more > 0n;
   return (
     <div className={s.state}>
       {plan.inFlight ? (
@@ -525,6 +539,17 @@ function Protected(props: { plan: Plan; finalIn?: number; busy: { flow: string; 
       ) : (
         <p className={s.status}>Protected. The guard watches your loan from here.</p>
       )}
+      {testable ? (
+        <>
+          <p className={s.sentence}>
+            Test it: borrow {formatUsdc(more)} USDC more and your loan&rsquo;s health falls just under {fixed(plan.trigger)}. The guard sees the
+            borrow, and your reserve on Unichain repays the loan on Base about a second later.
+          </p>
+          <button type="button" className={w.primary} onClick={onTest} disabled={!!busy}>
+            {busy?.flow === "test" ? busy.step : "Borrow past my line"}
+          </button>
+        </>
+      ) : null}
       <button type="button" className={w.secondary} onClick={onCancel} disabled={!!busy}>
         {busy?.flow === "cancel" ? busy.step : "Cancel the plan"}
       </button>
