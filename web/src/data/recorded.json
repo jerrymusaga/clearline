@@ -1118,14 +1118,25 @@
       "payTx": "0x4a5e83fecf9a398fd23c69a3a2403e5b1032cd3ca93b3bb5ef4824be452c1021",
       "openTs": 1795621891,
       "seenMs": 3174
+    },
+    {
+      "orderId": "0xb77a18bc886b4d3d29b67d9b81b7dfb438dcaec7698b5e6fcb6622524452a43d",
+      "direction": "base->uni",
+      "amount": 40,
+      "seconds": 3,
+      "openTx": "0xaaceb784ebb1f9b72ace255a93797c2196a54d8df3e0a25b3b6794cc506f0e9d",
+      "hubTx": "0x008d5c397d1c0095ba38ba68e1c8dea642849fce3cdb0c9585ff47cc520de489",
+      "payTx": "0x814ff61ee22d1ec9c6eccb4e19ac2b5aeda75c45bab355d1466de663b76dcc18",
+      "openTs": 1795941553,
+      "seenMs": 3355
     }
   ],
   "stats": {
-    "count": 100,
+    "count": 101,
     "fastest": 1,
-    "median": 1,
+    "median": 2,
     "slowest": 3,
-    "date": "2026-11-25"
+    "date": "2026-11-29"
   },
   "flows": [
     {
@@ -1767,6 +1778,15 @@
     "eventTrigger": "0x16C9356ad12eaC7BFEfe74d593bce4D2122f4cA5",
     "scheduledPayout": "0xa359529aF597b73D9b78afd18c98F66165758309",
     "market": "0xeD09a258767Ec84BcC0d31a1F5C4568EaF7Ca6B2",
+    "uniswapRun": {
+      "amount": 50,
+      "line": "1612.42",
+      "ethOut": "30711474412845566",
+      "trade": "0x66b266b4b88e3f0a7d7464c77da16e996cefedd0e249c5c6a1b8f795c1007f11",
+      "decided": "0xeffebec239b93ddc9b1a69e3c93217cc3ac3185394fcd8fe1ab338db8ef1c9b1",
+      "paid": "0x5a74f1757e7977c57e6d4764f2f60c544b6429d96e165bb0287c6b3f7ee014e6",
+      "baseBlocks": 6
+    },
     "triggerRuns": [
       {
         "mode": "market",

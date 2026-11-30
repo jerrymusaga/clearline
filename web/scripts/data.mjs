@@ -181,6 +181,11 @@ const conditions = conditionsFile
       eventTrigger: conditionsFile.eventTrigger,
       scheduledPayout: conditionsFile.scheduledPayout,
       market: optional(resolve(root, "deployments", `${prefix}demo-84532.json`))?.market ?? null,
+      // The latest timed Uniswap run: a trade took ETH under the line and the payment arrived as ETH.
+      uniswapRun: (() => {
+        const r = [...(triggerFile?.runs ?? [])].reverse().find((x) => x.mode === "uniswap" && x.arrivedAs === "ETH" && x.baseBlocks != null);
+        return r ? { amount: Number(r.amount) / 1e6, line: r.line, ethOut: r.ethOut, trade: r.event.tx, decided: r.decided.tx, paid: r.outcomeTx.tx, baseBlocks: r.baseBlocks } : null;
+      })(),
       triggerRuns: (triggerFile?.runs ?? []).filter((r) => r.mode === "market" || r.mode === "price").map((r) => ({
         mode: r.mode,
         outcome: r.outcome ?? null,

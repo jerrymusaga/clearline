@@ -5,6 +5,8 @@
  *   npm run uniswap -- setup --eth 0.1 --band 5   create the pool (once) and add liquidity: about 0.1 ETH
  *                                                   and its worth in USDC, within 5% either side of the price
  *   npm run uniswap -- price            the pool's price now
+ *   npm run uniswap -- dip --under 1612.40   sell ETH into the pool in small steps until its price is
+ *                                            under that line (a demo's "ETH dips"; the pool is ours)
  *
  * The addresses are Uniswap's v4 deployments on Base Sepolia (developers.uniswap.org, v4 deployments).
  */
@@ -124,5 +126,15 @@ async function setup() {
 if (process.argv[1]?.endsWith("uniswap.ts")) {
   const cmd = process.argv[2];
   if (cmd === "setup") await setup();
+  else if (cmd === "dip") {
+    const under = sqrtPriceFor(BigInt(Math.round(Number(arg("under", "0")) * 1e8)));
+    if (under === 0n) throw new Error("give the line: --under 1612.40");
+    const step = parseEther(arg("sell", "0.004"));
+    for (let i = 0; i < 25 && (await poolPrice()) >= under; i++) {
+      const h = await sellEth(step);
+      console.log(`sold ${arg("sell", "0.004")} ETH: $${(Number(usdFor(await poolPrice())) / 1e8).toFixed(2)} now (${h})`);
+    }
+    if ((await poolPrice()) >= under) throw new Error("the price did not reach the line");
+  }
   else console.log(`pool ${poolId(poolKey())}: $${(Number(usdFor(await poolPrice())) / 1e8).toFixed(2)}`);
 }

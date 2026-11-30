@@ -114,6 +114,8 @@ export type ConditionsData = {
   scheduledPayout: `0x${string}`;
   market: `0x${string}` | null;
   triggerRuns: TriggerRun[];
+  /** The latest timed Uniswap run: paid on Base as ETH, `baseBlocks` (200 ms each) after the trade. */
+  uniswapRun?: { amount: number; line: string; ethOut: string; trade: `0x${string}`; decided: `0x${string}`; paid: `0x${string}`; baseBlocks: number } | null;
   reach?: Reach;
   /** Our Uniswap v4 pool (native ETH / USDC) on Base Sepolia, and SwapOnArrival. */
   uniswap?: {

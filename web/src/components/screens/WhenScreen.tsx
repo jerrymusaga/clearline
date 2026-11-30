@@ -75,6 +75,7 @@ export function WhenScreen() {
   const { price, updates } = useChainlinkPrice();
   const poolPrice = useUniswapPrice();
   const pool = conditions?.uniswap;
+  const uniRun = conditions?.uniswapRun;
   const funds = useTriggerFunds();
   const [when, setWhen] = useWhen();
   const blocked = funds === "closed" ? "EventTrigger is out of funds, so it hears no events until it is funded again. Nothing can be paid now." : undefined;
@@ -123,6 +124,18 @@ export function WhenScreen() {
                   <span className={s.lamp} data-status={funds ?? "low"} aria-hidden="true" />
                   {funds ? FUNDS_TEXT[funds] : "checking"}
                 </dd>
+                {uniRun ? (
+                  <>
+                    <dt>Last run</dt>
+                    <dd>
+                      Paid <span className={s.timeTrack}>{(uniRun.baseBlocks * 0.2).toFixed(1)} s</span> after the trade, as{" "}
+                      {(Number(uniRun.ethOut) / 1e18).toFixed(4)} ETH
+                      <a href={txUrl("base", uniRun.paid)} target="_blank" rel="noreferrer">
+                        Paid <External size={14} />
+                      </a>
+                    </dd>
+                  </>
+                ) : null}
               </dl>
             </div>
           ) : when === "paid" ? (
