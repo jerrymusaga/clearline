@@ -199,7 +199,7 @@ export function PaidDemo({ blocked }: { blocked?: string }) {
   const q = dir && toSend !== undefined && toSend > 0n ? quote(dir, toSend) : undefined;
   const sendProblem = !q ? undefined : (q.blocked ?? (q.queues ? `${LEGS[other(sendFrom)].name}'s pool can't pay that much right now. Try a smaller amount.` : undefined));
 
-  const name = (a: Address | undefined) => (!a ? "the address you give" : account && a === account ? "you" : shortHash(a));
+  const name = (a: Address | undefined) => (!a ? "the address you give" : account && a.toLowerCase() === account.toLowerCase() ? "you" : shortHash(a));
   const shownAmount = e ? formatUsdc(BigInt(e.amount)) : amountOk ? formatUsdc(amount!) : "The";
   const shownWatched = name(e?.watched ?? watched);
   const shownWatchOn = LEGS[e?.watchOn ?? watchOn].name;

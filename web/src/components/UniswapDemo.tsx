@@ -251,7 +251,7 @@ export function UniswapDemo({ price, blocked }: { price?: bigint; blocked?: stri
   const shownAmount = order ? formatUsdc(BigInt(order.amount)) : amountOk ? formatUsdc(amount!) : "The";
   const shownLine = order ? dollars(BigInt(order.line)) : lineOk ? dollars(line!) : "your line";
   const payee = order?.recipient ?? recipient;
-  const who = !payee ? "the address you give" : account && payee === account ? "you" : shortHash(payee);
+  const who = !payee ? "the address you give" : account && payee.toLowerCase() === account.toLowerCase() ? "you" : shortHash(payee);
   const shownAsEth = order ? order.asEth : asEth;
   const step = !order ? 1 : outcome ? 3 : 2;
 

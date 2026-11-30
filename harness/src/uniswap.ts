@@ -134,7 +134,13 @@ if (process.argv[1]?.endsWith("uniswap.ts")) {
       const h = await sellEth(step);
       console.log(`sold ${arg("sell", "0.004")} ETH: $${(Number(usdFor(await poolPrice())) / 1e8).toFixed(2)} now (${h})`);
     }
-    if ((await poolPrice()) >= under) throw new Error("the price did not reach the line");
+    // a lagging RPC can return the price from before the last swap: read again before concluding
+    let crossed = false;
+    for (let i = 0; i < 5 && !crossed; i++) {
+      crossed = (await poolPrice()) < under;
+      if (!crossed) await new Promise((r) => setTimeout(r, 2000));
+    }
+    if (!crossed) throw new Error("the price did not reach the line");
   }
   else console.log(`pool ${poolId(poolKey())}: $${(Number(usdFor(await poolPrice())) / 1e8).toFixed(2)}`);
 }
