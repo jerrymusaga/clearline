@@ -177,8 +177,8 @@ function timelineTable(entries: Entry[]): string {
 
 
 // ---------------------------------------------------------------------------- the measured table
-// One source for every latency number: the README's table is written here, from the evidence files,
-// between <!-- measured:start --> and <!-- measured:end -->.
+// One source for every latency number: the table in README.md and docs/LATENCY.md is written here, from
+// the evidence files, between <!-- measured:start --> and <!-- measured:end -->.
 
 const readJson = (f: string) => (existsSync(resolve(resultsDir, f)) ? JSON.parse(readFileSync(resolve(resultsDir, f), "utf8")) : undefined);
 const median = (xs: number[]) => {
@@ -191,12 +191,14 @@ type MeasuredRow = { when: string; paid: string; values: number[]; base200: bool
 function measuredRows(): MeasuredRow[] {
   const rows: MeasuredRow[] = [];
   const delivered = latencyRows.filter((r) => r.outcome === "delivered");
-  const instant = delivered.filter((r) => r.instant).map((r) => r.chainLoopS);
   const held = delivered.filter((r) => !r.instant).map((r) => r.chainLoopS);
-  if (instant.length) {
-    const inOne = instant.filter((x) => x <= 1).length;
-    rows.push({ when: "USDC is sent on one chain", paid: "on the other chain, from its pool", values: instant, base200: false, clock: "origin block to payout block",
-      extra: `${Math.round((inOne / instant.length) * 100)}% in 1 s` });
+  // One row per direction: the paying chain's block time shows (Base 200 ms, Unichain 1 s).
+  for (const [dir, when, paid, clock] of [
+    ["uni->base", "USDC is sent on Unichain", "on Base, from its pool", "Unichain block to Base block"],
+    ["base->uni", "USDC is sent on Base", "on Unichain, from its pool", "Base block to Unichain block"],
+  ] as const) {
+    const v = delivered.filter((r) => r.instant && r.direction === dir).map((r) => r.chainLoopS);
+    if (v.length) rows.push({ when, paid, values: v, base200: false, clock });
   }
   if (held.length) rows.push({ when: "A larger transfer, over the instant limit", paid: "after the origin confirms the deposit", values: held, base200: false, clock: "origin block to payout block" });
   const rescue = [
@@ -231,7 +233,8 @@ function measuredTable(): string {
   const rows = measuredRows();
   const lines = rows.map((r) => {
     const v = [...r.values].sort((a, b) => a - b);
-    return `| ${r.when} | ${r.paid} | ${v.length} | **${secs(median(v), r.base200)}** | ${secs(v[0], r.base200)} to ${secs(v[v.length - 1], r.base200)}${r.extra ? `; ${r.extra}` : ""} | ${r.clock} |`;
+    const m = median(v);
+    return `| ${r.when} | ${r.paid} | ${v.length} | **${secs(m, r.base200 || !Number.isInteger(m))}** | ${secs(v[0], r.base200)} to ${secs(v[v.length - 1], r.base200)}${r.extra ? `; ${r.extra}` : ""} | ${r.clock} |`;
   });
   const cb = readJson(`callbacks-${network}.json`);
   const reliability = cb
@@ -244,14 +247,31 @@ function measuredTable(): string {
   ].join("\n") + reliability;
 }
 
-function writeReadmeTable() {
-  const path = resolve(outDir, "README.md");
+// How the runs spread: the share of runs paid within 1, 2 and 3 seconds, on each row's own clock.
+function measuredSpread(): string {
+  const pct = (v: number[], s: number) => `${Math.round((v.filter((x) => x <= s + 1e-9).length / v.length) * 100)}%`;
+  const lines = measuredRows().map((r) => {
+    const v = [...r.values].sort((a, b) => a - b);
+    return `| ${r.when} | ${v.length} | ${pct(v, 1)} | ${pct(v, 2)} | ${pct(v, 3)} | ${secs(v[v.length - 1], r.base200)} |`;
+  });
+  return ["| When | Runs | Within 1 s | Within 2 s | Within 3 s | Slowest |", "|---|---|---|---|---|---|", ...lines].join("\n");
+}
+
+function writeBetween(file: string, tag: string, body: string) {
+  const path = resolve(outDir, file);
   if (!existsSync(path)) return;
   const md = readFileSync(path, "utf8");
-  const start = "<!-- measured:start -->", end = "<!-- measured:end -->";
+  const start = `<!-- ${tag}:start -->`, end = `<!-- ${tag}:end -->`;
   const i = md.indexOf(start), j = md.indexOf(end);
   if (i < 0 || j < i) return;
-  writeFileSync(path, `${md.slice(0, i + start.length)}\n${measuredTable()}\n${md.slice(j)}`);
+  writeFileSync(path, `${md.slice(0, i + start.length)}\n${body}\n${md.slice(j)}`);
+}
+
+function writeReadmeTable() {
+  const table = measuredTable();
+  writeBetween("README.md", "measured", table);
+  writeBetween("docs/LATENCY.md", "measured", table);
+  writeBetween("docs/LATENCY.md", "spread", measuredSpread());
 }
 
 function latencyTable(s: Summary | undefined): string {

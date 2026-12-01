@@ -31,10 +31,11 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 <!-- measured:start -->
 | When | Paid | Runs | Median | Range | Clock |
 |---|---|---|---|---|---|
-| USDC is sent on one chain | on the other chain, from its pool | 173 | **1 s** | 1 s to 5 s; 50% in 1 s | origin block to payout block |
+| USDC is sent on Unichain | on Base, from its pool | 110 | **1 s** | 0 s to 2 s | Unichain block to Base block |
+| USDC is sent on Base | on Unichain, from its pool | 112 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A larger transfer, over the instant limit | after the origin confirms the deposit | 1 | **68 s** | 68 s to 68 s | origin block to payout block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
-| A market on Base resolves | on Base, from an escrow on Unichain | 22 | **1.2 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
+| A market on Base resolves | on Base, from an escrow on Unichain | 29 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 1 | **2 s** | 2 s to 2 s | Ethereum block to Base block |

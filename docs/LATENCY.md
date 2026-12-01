@@ -1,7 +1,69 @@
-# Latency methodology
+# Latency
 
-The track asks for latency "measured across the full loop (origin event → Reactive → callback), not just
-one leg". This page defines exactly what the harness measures and how to reproduce it.
+Every number on this page is a time from an event on one chain to a payment on a chain, read from the
+blocks of both. The table is generated from the evidence in [`harness/results/`](../harness/results/) by
+`npm run judges`, the same table as in the [README](../README.md#latency-measured-across-the-full-loop).
+
+<!-- measured:start -->
+| When | Paid | Runs | Median | Range | Clock |
+|---|---|---|---|---|---|
+| USDC is sent on Unichain | on Base, from its pool | 110 | **1 s** | 0 s to 2 s | Unichain block to Base block |
+| USDC is sent on Base | on Unichain, from its pool | 112 | **2 s** | 1 s to 5 s | Base block to Unichain block |
+| A larger transfer, over the instant limit | after the origin confirms the deposit | 1 | **68 s** | 68 s to 68 s | origin block to payout block |
+| A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
+| A market on Base resolves | on Base, from an escrow on Unichain | 29 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
+| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
+| A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
+| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 1 | **2 s** | 2 s to 2 s | Ethereum block to Base block |
+| Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 6 | **3 s** | 2 s to 6 s | Base block to Unichain block |
+| USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
+| A transfer is paid out | its escrow settles into the origin's pool | 100 | **2 s** | 0 s to 3 s | payout block to settlement block |
+
+**Reliability:** the hub has sent 321 callbacks for 160 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
+<!-- measured:end -->
+
+## How the runs spread
+
+A median hides the slow runs. This is the share of runs paid within 1, 2 and 3 seconds, each on its
+row's clock, and the slowest.
+
+<!-- spread:start -->
+| When | Runs | Within 1 s | Within 2 s | Within 3 s | Slowest |
+|---|---|---|---|---|---|
+| USDC is sent on Unichain | 110 | 95% | 100% | 100% | 2 s |
+| USDC is sent on Base | 112 | 5% | 70% | 99% | 5 s |
+| A larger transfer, over the instant limit | 1 | 0% | 0% | 0% | 68 s |
+| A borrow puts a Morpho loan under its line | 10 | 70% | 100% | 100% | 2.0 s |
+| A market on Base resolves | 29 | 41% | 97% | 100% | 2.6 s |
+| Chainlink's ETH/USD crosses a line | 1 | 0% | 100% | 100% | 1.2 s |
+| A Uniswap v4 trade takes ETH under a line | 1 | 0% | 100% | 100% | 1.2 s |
+| A market resolves on Ethereum Sepolia | 1 | 0% | 100% | 100% | 2 s |
+| Clearline pays someone on Base | 6 | 0% | 33% | 83% | 6 s |
+| USDC lands in a short pool while an LP waits | 12 | 0% | 58% | 100% | 3 s |
+| A transfer is paid out | 100 | 48% | 92% | 100% | 3 s |
+<!-- spread:end -->
+
+## How close to the floor
+
+Every loop has three steps no design can skip: the event's block on its chain, a Lasna block in which a
+reactive contract handles it, and a block on the paying chain that includes the payout. On testnet, over
+3,000 blocks each, Lasna made a block every 1.086 s, Base Sepolia every 0.200 s and Unichain Sepolia
+every 1.000 s.
+
+- **An event on Base, paid on Base** (a market, a price, a Uniswap trade, a rescue): the medians are 5
+  to 6 Base blocks, about one Lasna block plus one Base block. The fastest runs, 3 blocks (0.6 s), are
+  shorter than a Lasna block: the event landed just before Lasna's next one.
+- **What Clearline adds to that:** no step of its own. The condition's decision and the hub's payout
+  request are one Lasna transaction (the condition calls the hub from inside its `react()`), and the
+  payout and any call on arrival are one transaction on the paying chain. A design where the condition
+  emitted an event for a second reactive contract to hear would add a Lasna block, about 1.1 s, to every
+  row.
+- **Transfers** are timed on two chains' clocks, each in whole seconds. Paid on Base, almost every run
+  reads 1 s. Paid on Unichain, the payout waits for Unichain's next block, made once a second, so most
+  runs read 2 s: the difference between the two rows is the paying chain's block time, not Reactive's.
+- **A third chain** (an event on Ethereum Sepolia) adds that chain's 12 s blocks before the event exists,
+  not after: once it is in a block, the loop is the same.
+- **Larger transfers** wait for the origin by design (see Caveats), so they are a separate row.
 
 ## What is measured
 
@@ -53,7 +115,7 @@ timestamps.
 - **Sequential vs burst.** Default runs open one order at a time. `--burst N` opens N concurrent orders per
   round to show behavior under load.
 
-## Rescue
+## Rescue, step by step
 
 A rescue is timed on one chain's clock: from the Base block of the event that put the loan under its
 line, to the Base block of the payout that repaid it. In between, the guard's reaction and Clearline's
@@ -94,60 +156,47 @@ Both recorded rescues were started by a borrow. A rescue started by a price upda
 update on; on the simulator it lands one Reactive loop after the update
 (`test_PriceDropRepaysTheLoanFromTheOtherChainInOneLoop`).
 
-## Benchmarks (v6, testnet)
+## Benchmarks, and what varies
 
-**Rescues.** Ten live rescues of the demo loan on the v6 contracts, one after another
-([`harness/results/benchmark-rescue-testnet.json`](../harness/results/benchmark-rescue-testnet.json)): a
-Morpho borrow put the loan just under its 1.30 line, and Base's pool repaid it to 1.45 with USDC released
-from Unichain. Counted in Base Sepolia blocks from the borrow's block to the repayment's block:
+Each benchmark varies what it can, so the times are not one lucky case repeated:
 
-| | Fastest | Median | Slowest | Mean |
-|---|---|---|---|---|
-| Borrow to repayment, by Base blocks | 0.8 s (4 blocks) | 1.0 s (5 blocks) | 2.0 s (10 blocks) | 1.08 s |
-| By block timestamps | 0 s | 1 s | 2 s | |
+- **Transfers** ([`harness/results/latency-testnet-*.csv`](../harness/results/)): both directions,
+  amounts drawn between 0.50 and 20 USDC, from more than one wallet; each row links the origin, Lasna and
+  payout transactions.
+- **Rescues** ([`benchmark-rescue-varied-testnet.json`](../harness/results/benchmark-rescue-varied-testnet.json)):
+  each run borrows the loan to a random depth under its 1.30 line, from 1.18 to 1.29, and is repaid to
+  1.45. The ten earlier runs at one depth are in
+  [`benchmark-rescue-testnet.json`](../harness/results/benchmark-rescue-testnet.json).
+- **Events** ([`event-trigger-testnet.json`](../harness/results/event-trigger-testnet.json)): markets
+  resolving YES (paid) and NO (refunded in full on Unichain); Chainlink's ETH/USD crossing a line set
+  above and below the current price; a Uniswap v4 trade taking ETH under a line, paid as ETH from 5 to
+  30 USDC; a market on Ethereum Sepolia; one Clearline payment releasing the next on the other chain.
+  The harness makes each event happen only after the hub has confirmed the order's escrow, so each
+  time measures Reactive and the paying chain, not the deposit.
+- **LP withdrawals that waited** ([`benchmark-lp-testnet.json`](../harness/results/benchmark-lp-testnet.json)):
+  a withdrawal larger than the pool's free USDC waits in line on the hub, and is paid when a transfer's
+  escrow settles into that pool; timed from the settlement's block to the LP's payout block.
+- **Settlement** ([`settlement-testnet.json`](../harness/results/settlement-testnet.json)): after each
+  payout, the escrow on the origin settles into that chain's pool.
 
-An earlier batch on a 10 USDC reserve ran it dry after six full rescues and a partial seventh; the guard
-then correctly released nothing. Both batches are in the file.
-
-**EventTrigger.** Standing orders escrowed on Unichain and decided by an event on Base
-([`harness/results/event-trigger-testnet.json`](../harness/results/event-trigger-testnet.json)):
-
-| Event on Base | Outcome | Time |
-|---|---|---|
-| A market resolves YES | paid on Base | 3 Base blocks (0.6 s) after the result's block |
-| A market resolves NO | the whole amount refunded on Unichain | 3 s after the result's block, by the two chains' timestamps |
-| Chainlink ETH/USD updates to $1,636.13, below an order's $1,638.43 line | paid on Base | 6 Base blocks (1.2 s) after the update's block |
-
-The price order was opened from MetaMask on the site, and its rule ignored updates in its first two minutes,
-so the update that paid it came after the escrow was confirmed and the time measures only Reactive and Base.
-
-## Benchmarks (v5, testnet, kept for comparison)
-
-**Rescues.** Ten live rescues of the demo loan, one after another
-([`harness/results/benchmark-rescue-testnet.json`](../harness/results/benchmark-rescue-testnet.json)). Each
-time, a Morpho borrow put the loan just under its 1.30 line and Base's pool repaid it to 1.45 with USDC
-released from Unichain. Counted in Base Sepolia blocks (200 ms each) from the borrow's block to the
-repayment's block:
-
-| | Fastest | Median | Slowest | Mean |
-|---|---|---|---|---|
-| Borrow to repayment, by Base blocks | 0.6 s (3 blocks) | 1.0 s (5 blocks) | 1.6 s (8 blocks) | 1.0 s |
-| By block timestamps | 0 s | 1 s | 2 s | |
-
-**LP withdrawals that waited.** Five withdrawals asked for more than Unichain held free, waited in
-line on the hub, and were paid when a transfer's escrow settled into Unichain's pool
-([`harness/results/benchmark-lp-testnet.json`](../harness/results/benchmark-lp-testnet.json)). From the
-settlement's block to the LP's payout block, both on Unichain: 2 s in all five. A sixth run overlapped
-the rescues, and a rescue's settlement freed the liquidity first; it is left out because it was paired
-with the wrong event.
+Results from the v5 contracts are kept under [`harness/results/deployed-v5/`](../harness/results/) and
+are not in the table.
 
 ## Reproduce
 
+Needs funded keys in `harness/.env` (see [`deployments/testnet.env`](../deployments/testnet.env)).
+Each runner checks that the hub and the paying pool can carry the run before it starts.
+
 ```bash
 cd harness && npm install
-npm run latency -- --network testnet --count 100 --amount 0.5 --interval 2000
-npm run latency -- --network testnet --direction base-uni --count 10 --burst 5
-npm run report -- results/latency-testnet-*.csv   # writes results/summary.{md,json}
+npm run latency -- --network testnet --count 100 --amount 0.5-20 --interval 4000   # transfers
+npm run latency -- --network testnet --direction base-uni --count 10 --burst 5     # under load
+npm run trigger -- --mode market --outcome yes --amount 0.5-5                      # or: price, uniswap, three, chain, paid
+npm run rescue-bench -- --runs 15 --reserve 40
+npm run paths -- --only lpwait --repeat 5                                          # LP withdrawals that wait
+bash bench-all.sh                                                                  # every event benchmark in turn
+npm run callbacks && npm run settlement
+npm run judges                                                                     # regenerates the tables here and in the README
 ```
 
 ## Baselines for comparison

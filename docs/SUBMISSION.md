@@ -22,7 +22,7 @@ Reactive contracts can see every chain and decide, but on their own they cannot 
 
 What runs on them, each measured on testnet:
 
-- **Send:** a transfer, paid on the other chain 1–5 s after the origin block.
+- **Send:** a transfer, paid on the other chain 0–5 s after the origin block.
 - **Rescue:** `RescueGuard` protects a Morpho Blue loan on Base with USDC its owner keeps on Unichain, and repaid it a median of **1.0 s** after the borrow that put it under its line, over 10 live rescues.
 - **Pay when:** `EventTrigger` is a condition anyone can name with a rule instead of a contract. It paid on Base **1.2 s** after a real Chainlink ETH/USD update crossed an order's line, and **0.6 s** after a market resolved YES; a NO refunded the owner on Unichain.
 - **Build:** a guide to writing your own condition, and the gas, loop, cron and reorg rules we learned writing three.
@@ -31,7 +31,7 @@ What runs on them, each measured on testnet:
 
 | | What they do | What the speed is worth to them |
 |---|---|---|
-| Someone moving USDC | Signs once on the origin chain | Funds on the other chain 1–5 s after the origin block; Circle publishes [about 8 s just to attest](https://developers.circle.com/cctp/required-block-confirmations) a CCTP Fast Transfer from Base or Unichain, before the mint |
+| Someone moving USDC | Signs once on the origin chain | Funds on the other chain 0–5 s after the origin block; Circle publishes [about 8 s just to attest](https://developers.circle.com/cctp/required-block-confirmations) a CCTP Fast Transfer from Base or Unichain, before the mint |
 | A liquidity provider | Deposits on either chain and earns the fee | The fee for draining a chain rises in the same reaction that sees it run low, so the pool is not emptied at a stale price |
 | A solver | Pays orders the pool holds back, from its own funds | Repaid on the origin 1 s after its fill by block timestamps, in the one recorded run. On Across a solver waits 30 to 61 minutes. Money waiting to be repaid is money that cannot fill the next order |
 | An app or wallet on a newer chain | Sends its users through one contract | A route needs liquidity and nothing else: no solver network to recruit, no relayer to run |
@@ -40,7 +40,7 @@ What runs on them, each measured on testnet:
 
 ## What one second buys
 
-Measured on testnet over 173 orders: the destination paid **1–5 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 2.99 s after the origin receipt and 5.36 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 35.94 s to show up through those RPCs; by block timestamps that order was paid 1 s after its origin block. Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.
+Measured on testnet over 222 orders: the destination paid **0–5 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 2.80 s after the origin receipt and 5.30 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 35.94 s to show up through those RPCs; by block timestamps that order was paid 1 s after its origin block. Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.
 
 Reactive's previous version [made a block every ~7 seconds](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a callback that goes unanswered is re-sent after 20 s, an unpaid order was refunded 11 s after its deadline in the recorded run, the instant budget refills every second, and a cron sweep runs only while something is in flight.
 
