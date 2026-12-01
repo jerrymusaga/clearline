@@ -5,7 +5,9 @@ const [url = "http://localhost:3124/", out = "press-test.png"] = process.argv.sl
 const browser = await puppeteer.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
 const page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1.25 });
-await page.goto(url, { waitUntil: "networkidle2", timeout: 90000 });
+await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 });
+// the landing never goes quiet (it reads the chains live): wait for the button itself
+await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send one for me"), { timeout: 90000 });
 const t0 = Date.now();
 await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Send one for me")?.click());
 const band = "section[aria-labelledby=press-title]";
