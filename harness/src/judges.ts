@@ -233,11 +233,15 @@ function measuredTable(): string {
     const v = [...r.values].sort((a, b) => a - b);
     return `| ${r.when} | ${r.paid} | ${v.length} | **${secs(median(v), r.base200)}** | ${secs(v[0], r.base200)} to ${secs(v[v.length - 1], r.base200)}${r.extra ? `; ${r.extra}` : ""} | ${r.clock} |`;
   });
+  const cb = readJson(`callbacks-${network}.json`);
+  const reliability = cb
+    ? `\n\n**Reliability:** the hub has sent ${cb.callbacks} callbacks for ${cb.orders} orders on these contracts. ${cb.resent === 0 ? "None needed a second try" : `${cb.resent} needed a second try`}, and ${cb.ended === cb.orders ? "every order ended" : `${cb.ended} of ${cb.orders} orders ended`}: paid and settled, or refunded in full (\`npm run callbacks\`).`
+    : "";
   return [
     "| When | Paid | Runs | Median | Range | Clock |",
     "|---|---|---|---|---|---|",
     ...lines,
-  ].join("\n");
+  ].join("\n") + reliability;
 }
 
 function writeReadmeTable() {

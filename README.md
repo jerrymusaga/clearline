@@ -31,16 +31,18 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 <!-- measured:start -->
 | When | Paid | Runs | Median | Range | Clock |
 |---|---|---|---|---|---|
-| USDC is sent on one chain | on the other chain, from its pool | 168 | **2 s** | 1 s to 5 s; 50% in 1 s | origin block to payout block |
+| USDC is sent on one chain | on the other chain, from its pool | 173 | **1 s** | 1 s to 5 s; 50% in 1 s | origin block to payout block |
 | A larger transfer, over the instant limit | after the origin confirms the deposit | 1 | **68 s** | 68 s to 68 s | origin block to payout block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
-| A market on Base resolves | on Base, from an escrow on Unichain | 21 | **1.2 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
+| A market on Base resolves | on Base, from an escrow on Unichain | 22 | **1.2 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 1 | **2 s** | 2 s to 2 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 6 | **3 s** | 2 s to 6 s | Base block to Unichain block |
 | USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
 | A transfer is paid out | its escrow settles into the origin's pool | 100 | **2 s** | 0 s to 3 s | payout block to settlement block |
+
+**Reliability:** the hub has sent 321 callbacks for 160 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
 <!-- measured:end -->
 
 Every run's transactions, on all three chains, are in [`harness/results/`](harness/results/) and
@@ -279,6 +281,33 @@ day. [Reactive MCP](https://mcp.rnk.dev)'s `get_rc_health` reads the first guard
 
 Spokes ([src/ClearlineSpoke.sol](src/ClearlineSpoke.sol)) accept callbacks only from their chain's
 callback proxy (`onlyServiceProvider`) and only when the injected sender is the hub (`onlyCallbackSender`).
+
+## Where it breaks
+
+What Clearline cannot do, or does slowly, each with the run that shows it:
+
+- **An empty pool means waiting.** A payout the destination cannot cover waits in line and is paid when
+  USDC arrives, or refunded in full on the origin after its deadline. Both are recorded flows in
+  [JUDGES.md](JUDGES.md#5-every-flow-on-chain). The time in the table assumes the pool can pay.
+- **Larger transfers wait for the origin.** Over the instant limit, the hub pays only once the origin has
+  confirmed the deposit, about a minute (the 68 s row in the table). This bounds what a reorg on Base or
+  Unichain could cost the pool.
+- **A hub out of funds hears nothing.** Reactive Network delivers no events to a contract in debt, and
+  does not deliver them later. Orders opened meanwhile sit safely in escrow until announced again; the
+  hub then pays them. We hit this twice; [docs/REACTIVE-NOTES.md](docs/REACTIVE-NOTES.md) has the
+  incidents and the guards we added.
+- **A rule waits for its event.** Chainlink's ETH/USD on Base Sepolia normally updates about every two
+  minutes, and once stood still for over ten. A price rule pays on the first update past its line, not
+  before.
+- **"Someone is paid" counts every Clearline payment to that address**, from anyone, and only payments
+  made through Clearline: plain token transfers do not set it off.
+- **One `EventTrigger` filter holds at most eight orders**, so one event can settle eight orders in a
+  single reaction under Reactive's 900k gas cap; more orders need more filters.
+- **Cross-chain times are in whole seconds.** Each chain's block timestamps have one-second resolution
+  (Base's blocks are counted at 200 ms when both ends are on Base), and Lasna's clock runs about a
+  second off the L2s, so no time is quoted for a single leg.
+- **USDC only, on two testnets, unaudited.** Trust assumptions and owner powers are in
+  [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Repository
 
