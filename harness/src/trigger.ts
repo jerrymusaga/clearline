@@ -298,6 +298,60 @@ async function uniswapRun(amount: bigint) {
   };
 }
 
+/**
+ * Someone is paid: a fresh "Carol" is paid on Unichain, from an escrow held on Base, the moment a fresh
+ * "Bob" is paid on Base. Bob is paid by an ordinary Clearline transfer from Unichain. Times Bob's
+ * transfer (deposit block to payout block) and Carol's payment after Bob's (payout block to payout block).
+ */
+async function paidRun(amount: bigint) {
+  const salt = Date.now().toString();
+  const bob = `0x${keccak256(toHex(`clearline paid bob ${salt}`)).slice(26)}` as Address;
+  const carol = `0x${keccak256(toHex(`clearline paid carol ${salt}`)).slice(26)}` as Address;
+  const lasnaFrom = (await lasna.getBlockNumber()) - 5n;
+  const baseHead = await base.client.getBlockNumber();
+  const lock = BigInt(Math.floor(Date.now() / 1000) + 3600);
+  const o = await openOn(base, uni, carol, [BigInt(base.leg.chain.id), base.leg.spoke, BigInt(toEventSelector("Delivered(bytes32,address,uint256,address)")), ANY, 2, EQ, BigInt(bob), false, Number(baseHead)], amount, lock);
+  const listening = await waitFor("EventTrigger to listen", async () => {
+    const plan = await lasna.readContract({ address: trigger, abi: parseAbi(["function plans(bytes32) view returns (uint128,uint48,uint32,uint8,uint8,uint8,bool,bool,bytes32,uint256)"]), functionName: "plans", args: [o.standingId] });
+    return plan[5] === 1 && plan[7] ? true : plan[5] === 3 ? false : undefined;
+  }, 180_000);
+  if (!listening) throw new Error("EventTrigger refused the rule");
+  // pay Bob on Base with an ordinary transfer from Unichain
+  const sent = amount * 2n;
+  await uni.client.waitForTransactionReceipt({
+    hash: await uni.wallet.writeContract({ address: uni.leg.token, abi: erc20, functionName: "approve", args: [uni.leg.spoke, sent], chain: uni.leg.chain, account: uni.account }),
+  });
+  const openHash = await uni.wallet.writeContract({
+    address: uni.leg.spoke, abi: parseAbi(["function open(uint256 dstChainId, address recipient, uint256 amount, uint64 fillDeadline) returns (bytes32)"]),
+    functionName: "open", args: [BigInt(base.leg.chain.id), bob, sent, BigInt(Math.floor(Date.now() / 1000) + 600)], chain: uni.leg.chain, account: uni.account,
+  });
+  const opened = await uni.client.waitForTransactionReceipt({ hash: openHash });
+  console.log(`a transfer to Bob opened on Unichain: ${openHash}`);
+  const bobPaid = await waitFor("Bob's payment on Base", async () => {
+    const head = await base.client.getBlockNumber();
+    return (await base.client.getLogs({ address: base.leg.spoke, event: spokeAbi[3], args: { recipient: bob }, fromBlock: head - 150n, toBlock: head }))[0];
+  });
+  const released = await waitFor("the release", async () => (await lasna.getLogs({ address: net.hub, event: hubAbi[2], args: { standingId: o.standingId }, fromBlock: lasnaFrom }))[0]);
+  const uniFrom = (await uni.client.getBlockNumber()) - 100n;
+  const carolPaid = await waitFor("Carol's payment on Unichain", async () =>
+    (await uni.client.getLogs({ address: uni.leg.spoke, event: spokeAbi[3], args: { orderId: released.args.orderId! }, fromBlock: uniFrom }))[0]);
+  const [openBlock, bobBlock, carolBlock] = await Promise.all([
+    uni.client.getBlock({ blockNumber: opened.blockNumber }),
+    base.client.getBlock({ blockNumber: bobPaid.blockNumber! }),
+    uni.client.getBlock({ blockNumber: carolPaid.blockNumber! }),
+  ]);
+  const toBob = Number(bobBlock.timestamp - openBlock.timestamp);
+  const toCarol = Number(carolBlock.timestamp - bobBlock.timestamp);
+  console.log(`Bob paid on Base ${toBob} s after the deposit; Carol paid on Unichain ${toCarol} s after Bob: ${carolPaid.transactionHash}`);
+  return {
+    mode: "paid", amount: amount.toString(), bob, carol,
+    escrow: { standingId: o.standingId, opened: tx("base", o.opened) },
+    transfer: { opened: tx("uni", openHash), paid: tx("base", bobPaid.transactionHash), seconds: toBob },
+    next: { release: tx("lasna", released.transactionHash), paid: tx("uni", carolPaid.transactionHash), seconds: toCarol },
+    seconds: toCarol,
+  };
+}
+
 async function priceRun(delta: number, amount: bigint) {
   const now = await base.client.readContract({ address: aggregator, abi: feedAbi, functionName: "latestAnswer" });
   const line = now + BigInt(Math.round(delta * 1e8));
@@ -333,7 +387,7 @@ await assertFunded(lasna, trigger, "EventTrigger", parseEther("0.2"));
 // The paying chain's pool must hold the payment free, or it waits in the queue and the run is not timed.
 // On 2026-11-29 a 50 USDC run queued on a Base pool the morning's runs had drawn down to 8 USDC.
 {
-  const pays = mode === "chain" ? [base, uni] : [base];
+  const pays = mode === "chain" || mode === "paid" ? [base, uni] : [base];
   for (const leg of pays) {
     const free = await leg.client.readContract({ address: leg.leg.spoke, abi: parseAbi(["function liquidity() view returns (uint256)"]), functionName: "liquidity" });
     if (free < amount + amount / 10n) {
@@ -351,6 +405,8 @@ const result = mode === "price"
       ? await chainRun(amount)
       : mode === "uniswap"
         ? await uniswapRun(amount)
+        : mode === "paid"
+          ? await paidRun(amount)
     : await marketRun(arg("outcome", "yes") === "yes" ? YES : NO, amount);
 runs.push(result);
 writeFileSync(out, JSON.stringify({ trigger, market, aggregator, runs }, null, 2) + "\n");
