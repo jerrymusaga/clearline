@@ -4,6 +4,7 @@
 // benchmarks; the deployer only tops up the funder's ETH.
 //   npm run fund-pools -- --network testnet --chain base --eth 0.05
 //   npm run fund-pools -- --network testnet --chain uni --deposit-only   # deposit what the funder holds
+//   npm run fund-pools -- --network testnet --chain base --eth 0.01 --to 0x...   # hand it to a wallet instead
 //   FUNDER_KEY_FILE=~/clearline-demo-recordings/pool-funder.key (the default)
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -36,7 +37,7 @@ const client = createPublicClient({ chain: u.chain, transport });
 const asFunder = createWalletClient({ account: funder, chain: u.chain, transport });
 const asDeployer = createWalletClient({ account: deployer, chain: u.chain, transport });
 
-const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)", "function approve(address, uint256) returns (bool)"]);
+const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)", "function approve(address, uint256) returns (bool)", "function transfer(address, uint256) returns (bool)"]);
 const quoter = parseAbi(["function quoteExactInputSingle((address tokenIn, address tokenOut, uint256 amountIn, uint24 fee, uint160 sqrtPriceLimitX96)) returns (uint256 amountOut, uint160, uint32, uint256)"]);
 const router = parseAbi(["function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96)) payable returns (uint256)"]);
 const transferAbi = parseAbi(["event Transfer(address indexed from, address indexed to, uint256 value)"]);
@@ -81,6 +82,15 @@ if (process.argv.includes("--deposit-only")) {
   console.log(`bought ${formatUnits(amount, 6)} USDC (quoted ${formatUnits(quoted, 6)}): ${swap}`);
 }
 if (amount === 0n) throw new Error("nothing to deposit");
+
+// --to <address>: hand the USDC to a wallet (say, the deployer, for its benchmarks) instead of the pool.
+const to = arg("to", "") as Address | "";
+if (to) {
+  const sent = await asFunder.writeContract({ address: leg.token, abi: erc20, functionName: "transfer", args: [to, amount] });
+  await wait(sent);
+  console.log(`sent ${formatUnits(amount, 6)} USDC to ${to}: ${sent}`);
+  process.exit(0);
+}
 
 await wait(await asFunder.writeContract({ address: leg.token, abi: erc20, functionName: "approve", args: [leg.spoke, amount] }));
 const poolBefore = await spokeLiquidity();
