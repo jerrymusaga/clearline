@@ -7,14 +7,14 @@ blocks of both. The table is generated from the evidence in [`harness/results/`]
 <!-- measured:start -->
 | When | Paid | Runs | Median | Range | Clock |
 |---|---|---|---|---|---|
-| USDC is sent on Unichain | on Base, from its pool | 127 | **1 s** | 0 s to 2 s | Unichain block to Base block |
-| USDC is sent on Base | on Unichain, from its pool | 154 | **2 s** | 1 s to 5 s | Base block to Unichain block |
-| A transfer over the 50 USDC instant limit | held 60 s for the origin to settle, then paid on the other chain | 1 | **68 s** | 68 s to 68 s; paid 8 s after the hold | origin block to payout block |
+| USDC is sent on Unichain | on Base, from its pool | 145 | **1 s** | 0 s to 2 s | Unichain block to Base block |
+| USDC is sent on Base | on Unichain, from its pool | 180 | **2 s** | 1 s to 5 s | Base block to Unichain block |
+| A transfer over the instant allowance | held 60 s for the origin to settle, then paid on the other chain | 1 | **68 s** | 68 s to 68 s; paid 8 s after the hold | origin block to payout block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 34 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
-| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 1 | **2 s** | 2 s to 2 s | Ethereum block to Base block |
+| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 2 | **2 s** | 2 s to 2 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 6 | **3 s** | 2 s to 6 s | Base block to Unichain block |
 | USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
 | A transfer is paid out | its escrow settles into the origin's pool | 100 | **2 s** | 0 s to 3 s | payout block to settlement block |
@@ -30,14 +30,14 @@ row's clock, and the slowest.
 <!-- spread:start -->
 | When | Runs | Within 1 s | Within 2 s | Within 3 s | Slowest |
 |---|---|---|---|---|---|
-| USDC is sent on Unichain | 127 | 94% | 100% | 100% | 2 s |
-| USDC is sent on Base | 154 | 6% | 73% | 99% | 5 s |
-| A transfer over the 50 USDC instant limit | 1 | 0% | 0% | 0% | 68 s |
+| USDC is sent on Unichain | 145 | 95% | 100% | 100% | 2 s |
+| USDC is sent on Base | 180 | 6% | 70% | 99% | 5 s |
+| A transfer over the instant allowance | 1 | 0% | 0% | 0% | 68 s |
 | A borrow puts a Morpho loan under its line | 10 | 70% | 100% | 100% | 2.0 s |
 | A market on Base resolves | 34 | 41% | 97% | 100% | 2.6 s |
 | Chainlink's ETH/USD crosses a line | 1 | 0% | 100% | 100% | 1.2 s |
 | A Uniswap v4 trade takes ETH under a line | 1 | 0% | 100% | 100% | 1.2 s |
-| A market resolves on Ethereum Sepolia | 1 | 0% | 100% | 100% | 2 s |
+| A market resolves on Ethereum Sepolia | 2 | 0% | 100% | 100% | 2 s |
 | Clearline pays someone on Base | 6 | 0% | 33% | 83% | 6 s |
 | USDC lands in a short pool while an LP waits | 12 | 0% | 58% | 100% | 3 s |
 | A transfer is paid out | 100 | 48% | 92% | 100% | 3 s |
@@ -107,7 +107,8 @@ timestamps.
 - **Timestamp resolution.** Block timestamps have one-second resolution. Base Sepolia produces a block every
   200 ms, so several blocks share a timestamp; chain-clock legs are therefore whole seconds.
 - **Instant path only.** Summaries include only orders that took the instant path. Orders over the instant
-  budget (50 USDC at once into each chain, refilling at 0.50 USDC a second) wait `finalityDelay` (60 s) by design, then one more loop: the hub asks the origin spoke whether
+  budget (an owner setting sized to the pool: 50 USDC at once on the testnet pools, refilling at 0.50
+  USDC a second) wait `finalityDelay` (60 s) by design, then one more loop: the hub asks the origin spoke whether
   the escrow is still there, and requests the payout when the answer arrives. They are reported
   separately in the CSV (`instant=false`), and `npm run paths` records one with each step
   (`harness/results/paths-testnet.json`, flow `delayed`). LP deposits wait for the same check before

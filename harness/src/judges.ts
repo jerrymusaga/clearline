@@ -200,11 +200,11 @@ function measuredRows(): MeasuredRow[] {
     const v = delivered.filter((r) => r.instant && r.direction === dir).map((r) => r.chainLoopS);
     if (v.length) rows.push({ key: dir, when, paid, values: v, base200: false, clock });
   }
-  // Over the instant limit the hub holds a payment for finalityDelay (60 s on the testnet hub), then checks
+  // Over the instant allowance the hub holds a payment for finalityDelay (60 s on the testnet hub), then checks
   // the deposit is still on the origin and pays: the row says so, and how long after the hold it was paid.
-  const HOLD_S = 60, INSTANT_LIMIT = "50 USDC";
+  const HOLD_S = 60;
   if (held.length)
-    rows.push({ key: "larger", when: `A transfer over the ${INSTANT_LIMIT} instant limit`, paid: `held ${HOLD_S} s for the origin to settle, then paid on the other chain`,
+    rows.push({ key: "larger", when: "A transfer over the instant allowance", paid: `held ${HOLD_S} s for the origin to settle, then paid on the other chain`,
       values: held, base200: false, clock: "origin block to payout block", extra: `paid ${Math.round(median(held) - HOLD_S)} s after the hold` });
   const rescue = [
     ...((readJson(`rescue-${network}.json`)?.rescues ?? []) as { blockSeconds?: number; seconds: number }[]).map((r) => r.blockSeconds ?? r.seconds),

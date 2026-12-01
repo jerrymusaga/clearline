@@ -31,14 +31,14 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 <!-- measured:start -->
 | When | Paid | Runs | Median | Range | Clock |
 |---|---|---|---|---|---|
-| USDC is sent on Unichain | on Base, from its pool | 127 | **1 s** | 0 s to 2 s | Unichain block to Base block |
-| USDC is sent on Base | on Unichain, from its pool | 154 | **2 s** | 1 s to 5 s | Base block to Unichain block |
-| A transfer over the 50 USDC instant limit | held 60 s for the origin to settle, then paid on the other chain | 1 | **68 s** | 68 s to 68 s; paid 8 s after the hold | origin block to payout block |
+| USDC is sent on Unichain | on Base, from its pool | 145 | **1 s** | 0 s to 2 s | Unichain block to Base block |
+| USDC is sent on Base | on Unichain, from its pool | 180 | **2 s** | 1 s to 5 s | Base block to Unichain block |
+| A transfer over the instant allowance | held 60 s for the origin to settle, then paid on the other chain | 1 | **68 s** | 68 s to 68 s; paid 8 s after the hold | origin block to payout block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 34 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
-| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 1 | **2 s** | 2 s to 2 s | Ethereum block to Base block |
+| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 2 | **2 s** | 2 s to 2 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 6 | **3 s** | 2 s to 6 s | Base block to Unichain block |
 | USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
 | A transfer is paid out | its escrow settles into the origin's pool | 100 | **2 s** | 0 s to 3 s | payout block to settlement block |
@@ -290,11 +290,13 @@ What Clearline cannot do, or does slowly, each with the run that shows it:
 - **An empty pool means waiting.** A payout the destination cannot cover waits in line and is paid when
   USDC arrives, or refunded in full on the origin after its deadline. Both are recorded flows in
   [JUDGES.md](JUDGES.md#5-every-flow-on-chain). The time in the table assumes the pool can pay.
-- **Larger transfers wait for the origin.** Each chain pays up to 50 USDC at once without waiting, an
-  allowance that refills at 0.50 USDC a second. Over it, the hub holds the payment for 60 s, then checks
-  that the deposit is still on the origin and pays (its row in the table). An instant payment is made
-  before the origin is final, so the allowance bounds what a reorg on Base or Unichain could cost the
-  pool; both values are owner settings (`setBudget`, `setTiming`).
+- **Over the instant allowance, a transfer waits for the origin.** An instant payment is made before
+  the origin chain is final, so each pool has an allowance: what it will pay before the deposit is
+  settled. It is an owner setting sized to the pool (`setBudget`): on these testnet pools, which hold
+  faucet USDC, it is 50 USDC at once, refilling at 0.50 USDC a second; a deeper pool takes a larger one.
+  Over it, the hub holds the payment for 60 s (`setTiming`), checks that the deposit is still on the
+  origin, and pays (its row in the table). The allowance bounds what a reorg on Base or Unichain could
+  cost the pool.
 - **A hub out of funds hears nothing.** Reactive Network delivers no events to a contract in debt, and
   does not deliver them later. Orders opened meanwhile sit safely in escrow until announced again; the
   hub then pays them. We hit this twice; [docs/REACTIVE-NOTES.md](docs/REACTIVE-NOTES.md) has the

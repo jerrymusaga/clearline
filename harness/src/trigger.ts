@@ -8,7 +8,7 @@
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, parseAbi, toHex, parseEther, parseEventLogs, toEventSelector, type Address, type Hex, type Log } from "viem";
+import { createPublicClient, createWalletClient, decodeAbiParameters, encodeAbiParameters, http, keccak256, parseAbi, toHex, parseEther, parseEventLogs, toEventSelector, type Address, type Hex, type Log } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 import { legClients, lasnaClient } from "./clients.js";
@@ -303,21 +303,35 @@ async function uniswapRun(amount: bigint) {
  * "Bob" is paid on Base. Bob is paid by an ordinary Clearline transfer from Unichain. Times Bob's
  * transfer (deposit block to payout block) and Carol's payment after Bob's (payout block to payout block).
  */
-async function paidRun(amount: bigint) {
+async function paidRun(amount: bigint, resumeOpened?: Hex) {
   const salt = Date.now().toString();
-  const bob = `0x${keccak256(toHex(`clearline paid bob ${salt}`)).slice(26)}` as Address;
-  const carol = `0x${keccak256(toHex(`clearline paid carol ${salt}`)).slice(26)}` as Address;
+  let bob = `0x${keccak256(toHex(`clearline paid bob ${salt}`)).slice(26)}` as Address;
+  let carol = `0x${keccak256(toHex(`clearline paid carol ${salt}`)).slice(26)}` as Address;
   const lasnaFrom = (await lasna.getBlockNumber()) - 5n;
   const baseHead = await base.client.getBlockNumber();
   const lock = BigInt(Math.floor(Date.now() / 1000) + 3600);
-  const o = await openOn(base, uni, carol, [BigInt(base.leg.chain.id), base.leg.spoke, BigInt(toEventSelector("Delivered(bytes32,address,uint256,address)")), ANY, 2, EQ, BigInt(bob), false, Number(baseHead)], amount, lock);
+  let o: { standingId: Hex; opened: Hex };
+  if (resumeOpened) {
+    // --resume <tx>: Carol's escrow is already open on Base and waiting (Bob's transfer never went out);
+    // Bob, Carol and the amount come from the escrow's own StandingOpened event.
+    const receipt = await base.client.getTransactionReceipt({ hash: resumeOpened });
+    const ev = parseEventLogs({ abi: spokeAbi, eventName: "StandingOpened", logs: receipt.logs })[0].args as unknown as { standingId: Hex; standing: { recipient: Address; amount: bigint; conditionData: Hex } };
+    const rule = decodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint256" }], ev.standing.conditionData);
+    bob = `0x${rule[6].toString(16).padStart(40, "0")}` as Address;
+    carol = ev.standing.recipient;
+    amount = ev.standing.amount;
+    o = { standingId: ev.standingId, opened: resumeOpened };
+    console.log(`resuming escrow ${o.standingId}: Carol ${carol} is paid when Bob ${bob} is`);
+  } else {
+    o = await openOn(base, uni, carol, [BigInt(base.leg.chain.id), base.leg.spoke, BigInt(toEventSelector("Delivered(bytes32,address,uint256,address)")), ANY, 2, EQ, BigInt(bob), false, Number(baseHead)], amount, lock);
+  }
   const listening = await waitFor("EventTrigger to listen", async () => {
     const plan = await lasna.readContract({ address: trigger, abi: parseAbi(["function plans(bytes32) view returns (uint128,uint48,uint32,uint8,uint8,uint8,bool,bool,bytes32,uint256)"]), functionName: "plans", args: [o.standingId] });
     return plan[5] === 1 && plan[7] ? true : plan[5] === 3 ? false : undefined;
   }, 180_000);
   if (!listening) throw new Error("EventTrigger refused the rule");
   // pay Bob on Base with an ordinary transfer from Unichain
-  const sent = amount * 2n;
+  const sent = 500_000n; // 0.50 USDC: the rule needs Bob paid, not paid much
   await uni.client.waitForTransactionReceipt({
     hash: await uni.wallet.writeContract({ address: uni.leg.token, abi: erc20, functionName: "approve", args: [uni.leg.spoke, sent], chain: uni.leg.chain, account: uni.account }),
   });
@@ -406,7 +420,7 @@ const result = mode === "price"
       : mode === "uniswap"
         ? await uniswapRun(amount)
         : mode === "paid"
-          ? await paidRun(amount)
+          ? await paidRun(amount, (arg("resume", "") || undefined) as Hex | undefined)
     : await marketRun(arg("outcome", "yes") === "yes" ? YES : NO, amount);
 runs.push(result);
 writeFileSync(out, JSON.stringify({ trigger, market, aggregator, runs }, null, 2) + "\n");
