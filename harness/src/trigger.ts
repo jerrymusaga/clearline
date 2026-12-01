@@ -150,7 +150,7 @@ async function threeChainRun(amount: bigint) {
   const listening = await waitFor("EventTrigger to listen", async () => {
     const plan = await lasna.readContract({ address: trigger, abi: parseAbi(["function plans(bytes32) view returns (uint128,uint48,uint32,uint8,uint8,uint8,bool,bool,bytes32,uint256)"]), functionName: "plans", args: [o.standingId] });
     return plan[5] === 1 ? true : plan[5] === 3 ? false : undefined;
-  }, 120_000);
+  }, 300_000);
   if (!listening) throw new Error("EventTrigger refused the rule");
   const resolveHash = await ethWallet.writeContract({ address: ethMarket, abi: marketAbi, functionName: "resolve", args: [marketId, YES] });
   const resolved = await eth.waitForTransactionReceipt({ hash: resolveHash });
@@ -214,7 +214,7 @@ async function chainRun(amount: bigint) {
     const listening = await waitFor("EventTrigger to listen", async () => {
       const plan = await lasna.readContract({ address: trigger, abi: parseAbi(["function plans(bytes32) view returns (uint128,uint48,uint32,uint8,uint8,uint8,bool,bool,bytes32,uint256)"]), functionName: "plans", args: [id] });
       return plan[5] === 1 && plan[7] ? true : plan[5] === 3 ? false : undefined;
-    }, 180_000);
+    }, 300_000);
     if (!listening) throw new Error(`EventTrigger refused the rule of ${id}`);
   }
   console.log("both escrows confirmed, EventTrigger listening for both");
@@ -267,7 +267,7 @@ async function uniswapRun(amount: bigint) {
   const listening = await waitFor("EventTrigger to listen", async () => {
     const plan = await lasna.readContract({ address: trigger, abi: parseAbi(["function plans(bytes32) view returns (uint128,uint48,uint32,uint8,uint8,uint8,bool,bool,bytes32,uint256)"]), functionName: "plans", args: [o.standingId] });
     return plan[5] === 1 && plan[7] ? true : plan[5] === 3 ? false : undefined;
-  }, 180_000);
+  }, 300_000);
   if (!listening) throw new Error("EventTrigger refused the rule");
   console.log(`listening: pay when the pool's ETH price goes under $${(Number(usdFor(line)) / 1e8).toFixed(2)} (now $${(Number(usdFor(before)) / 1e8).toFixed(2)})`);
   // sell in small steps until the price is under the line; the swap that crosses it is the event
@@ -328,7 +328,7 @@ async function paidRun(amount: bigint, resumeOpened?: Hex) {
   const listening = await waitFor("EventTrigger to listen", async () => {
     const plan = await lasna.readContract({ address: trigger, abi: parseAbi(["function plans(bytes32) view returns (uint128,uint48,uint32,uint8,uint8,uint8,bool,bool,bytes32,uint256)"]), functionName: "plans", args: [o.standingId] });
     return plan[5] === 1 && plan[7] ? true : plan[5] === 3 ? false : undefined;
-  }, 180_000);
+  }, 300_000);
   if (!listening) throw new Error("EventTrigger refused the rule");
   // pay Bob on Base with an ordinary transfer from Unichain
   const sent = 500_000n; // 0.50 USDC: the rule needs Bob paid, not paid much
