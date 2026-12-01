@@ -1,0 +1,59 @@
+# Clearline
+
+> If it happens there, it's paid here, about a second later. A contract on Reactive Network (Lasna) sees
+> an event on any chain it watches and decides; Clearline holds USDC on Base Sepolia and Unichain Sepolia
+> and pays it on the other chain in the same Reactive transaction. Nobody acts in between.
+
+Built for the Reactive Omni Buildathon, track "Every Second Counts". Testnet only, unaudited. Live app:
+https://useclearline.vercel.app (press "Send one for me" for a no-wallet run).
+
+## What to check first
+
+- README.md: the story, the latency table (generated from the evidence by `npm run judges` in harness/),
+  why the loop needs Reactive Omni, and where it breaks.
+- JUDGES.md: every contract, every recorded flow with transaction links on all three chains, latency.
+- harness/results/: the raw evidence. Each latency CSV row has the origin, Lasna and destination
+  transactions; each JSON file has a `note` saying what it measured and how.
+
+## Claims and the files that prove them
+
+- Transfers between Base Sepolia and Unichain Sepolia, origin block to payout block:
+  harness/results/latency-testnet-*.csv (rows: orderId, openTx, lasnaTx, deliverTx, chainLoopS).
+- Rescues of a Morpho Blue loan from USDC on another chain, borrow block to repayment block:
+  harness/results/rescue-testnet.json, harness/results/benchmark-rescue-varied-testnet.json.
+- Payments decided by an event (a market result, a Chainlink price, a Uniswap v4 trade, an event on
+  Ethereum Sepolia, another Clearline payment): harness/results/event-trigger-testnet.json.
+- LP withdrawals paid the moment liquidity lands: harness/results/benchmark-lp-testnet.json.
+- Every callback acknowledged, every order ended: harness/results/callbacks-testnet.json.
+- Pools made whole after each payout: harness/results/settlement-testnet.json.
+- A rescue's cost against a liquidation's: harness/results/rescue-cost-testnet.json.
+
+## Code
+
+- src/ClearlineSpoke.sol: the vault on each chain (escrow, pool, payouts, LP liquidity).
+- src/ClearlineHub.sol, src/ClearlineHubModule.sol, src/ClearlineHubBase.sol: the reactive hub on Lasna.
+- src/conditions/EventTrigger.sol: pay or refund on one event, by a rule; no contract to write.
+- src/rescue/: RescueGuard (a condition watching Morpho Blue and Chainlink) and RescueReceiver.
+- src/receivers/SwapOnArrival.sol: a payout that arrives as another token, swapped on Uniswap v4.
+- src/erc7683/: the ERC-7683 resolver for solvers.
+- test/: Foundry tests, including a simulated Reactive Network that enforces the 900k gas cap, and
+  invariant tests across both chains.
+- harness/: TypeScript that runs and measures everything on testnet, and generates JUDGES.md.
+- web/: the Next.js site.
+
+## Docs
+
+- docs/README.md: a map of the docs by question.
+- docs/ARCHITECTURE.md: contracts, one transfer step by step, the life of an order.
+- docs/LATENCY.md: how each time is measured and which clock it uses.
+- docs/SECURITY.md: trust assumptions, owner powers, reorg handling.
+- docs/BUILD.md, docs/CONDITIONS.md, docs/EVENT-TRIGGER.md: building on Clearline.
+- docs/REACTIVE-NOTES.md: what running on Lasna taught us.
+
+## Reproduce
+
+- `forge test` (Foundry): the contract tests.
+- `cd harness && npm install && npm run localnet`: three local chains with a relayer standing in for
+  Reactive Network.
+- On testnet (needs funded keys in .env): `npm run latency`, `npm run trigger -- --mode <market|price|
+  uniswap|three|chain|paid>`, `npm run rescue-bench`, `npm run paths`, then `npm run judges`.
