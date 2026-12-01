@@ -2,84 +2,106 @@
 
 [![ci](https://github.com/jerrymusaga/clearline/actions/workflows/ci.yml/badge.svg)](https://github.com/jerrymusaga/clearline/actions/workflows/ci.yml)
 
-**If it happens on one chain, it is paid on the other, about a second later.** A contract on Reactive
-Network watches both chains and decides. Clearline holds the USDC and pays it out on the other chain, in
-the same Reactive transaction. Nobody has to act on the other chain: no relayer, no claim, no bot.
+**If it happens there, it's paid here, about a second later.**
 
-Reactive contracts can see every chain and act on what they see, but on their own they cannot hold money
-or pay on another chain. Clearline is the part that pays: escrows on Base Sepolia and Unichain Sepolia, a
-pool of USDC on each, and a hub on Reactive Lasna that has the other chain pay the moment a reactive
-contract says so.
+- ETH dips on Uniswap on Base. 1.6 s later, USDC held on Unichain is paid on Base and arrives as ETH,
+  swapped on Uniswap in the payment's own transaction.
+- A borrow puts a Morpho loan on Base under its line. A second later, the borrower's USDC on Unichain has
+  repaid it.
+- You send USDC on Unichain. A second later, it is paid on Base.
 
-**Live app: [useclearline.vercel.app](https://useclearline.vercel.app).** Send test USDC from
-your own wallet; on [Pay when](https://useclearline.vercel.app/when), pay someone when a price crosses your
-line or when someone else is paid; protect a loan on [Rescue](https://useclearline.vercel.app/rescue); or open
-[Proof](https://useclearline.vercel.app/results#verify), where your browser checks every transfer
-against the chains.
+A contract on Reactive Network sees the event and decides. Clearline holds the USDC and pays it on the
+other chain, in the same Reactive transaction. Nobody acts in between: no relayer, no bot, no claim.
 
-## Measured on testnet
-
-| When | Decided on Reactive by | Paid | Time |
-|---|---|---|---|
-| You send USDC on one chain | the hub | on the other chain, from its pool | **1 to 3 s** in 100 of 100 transfers, half of them in 1 s (1.64 s on average) |
-| A borrow puts a Morpho loan on Base under its line | `RescueGuard` | repaid on Base, from the borrower's USDC on Unichain | median **1.0 s** over 10 rescues (0.8 to 2.0 s) |
-| Chainlink's ETH/USD on Base crosses a line | `EventTrigger` | on Base, from an escrow on Unichain | **1.2 s** after the update |
-| USDC lands in a short pool while an LP waits to withdraw | the hub | the LP, on that chain | **2 s** after the USDC lands |
-| A market resolves YES on Ethereum Sepolia, a third chain | `EventTrigger` | on Base, from an escrow on Unichain | **2 s** after the Ethereum block |
-| Clearline pays Bob on Base | `EventTrigger` | Carol on Unichain, from an escrow on Base | **2 s** after Bob's payment |
-
-The last two are ordinary standing orders with an `EventTrigger` rule; neither needed a new contract. In
-the last, one market result on Ethereum Sepolia paid Bob, and Bob's payment paid Carol: three chains, two
-payments, nobody acting after the result. Where the event and the payment are both on Base, the time is
-counted in Base Sepolia's 200 ms blocks; otherwise it runs from one chain's block timestamp to the other's.
-Every row's transactions are in [JUDGES.md](JUDGES.md).
-
-## Three building blocks
-
-1. **Transfer.** `open` on either chain; the other chain pays from its pool 1 to 3 s after the deposit's
-   block, half the time in 1 s. Larger orders wait for the origin to confirm the deposit; any order the pool holds
-   back can be filled by a solver through an [ERC-7683](https://eips.ethereum.org/EIPS/eip-7683) resolver.
-2. **Standing order.** USDC escrowed on one chain and released to the other by a condition contract on
-   Reactive Network, which can also call the recipient with data, and lock the order against early
-   cancels. Write your own condition ([docs/CONDITIONS.md](docs/CONDITIONS.md)), or name
-   [`EventTrigger`](docs/EVENT-TRIGGER.md) with a rule and write no contract at all.
-3. **Liquidity.** One pool across both chains, held as shares on the hub. Fees follow the pool's
-   balance between the chains, and a withdrawal the chain cannot cover yet waits in line and is paid the
-   moment USDC lands there.
-
-Send, Pay when, Rescue and Pool on the site are these blocks in use.
-
-[![Clearline's home page: a payment made on Base 1.2 s after Chainlink's ETH/USD crossed its line, with Reactive Network deciding in the middle lane](web/src/app/opengraph-image.png)](https://useclearline.vercel.app)
-
-**Judges:** [JUDGES.md](JUDGES.md) verifies everything in two minutes. The DoraHacks write-up is [docs/SUBMISSION.md](docs/SUBMISSION.md).
-The web app's source is in [web/](web/).
+**Try it in ten seconds, no wallet:** press *Send one for me* on
+[useclearline.vercel.app](https://useclearline.vercel.app). A server sends 0.50 USDC between Base
+Sepolia and Unichain Sepolia from a demo wallet, and your browser times it from the chains. With a
+wallet, [Send](https://useclearline.vercel.app/send), [Pay when](https://useclearline.vercel.app/when) and
+[Rescue](https://useclearline.vercel.app/rescue) do the same with your own money.
 
 Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon/detail), track **Every Second Counts**.
+Judges: [JUDGES.md](JUDGES.md) checks everything in two minutes.
 
-```
- Base Sepolia                     Reactive Lasna                      Unichain Sepolia
- ────────────                     ──────────────                      ────────────────
- an event ──────────────────────► a reactive contract decides
- (a deposit, a borrow,              └─ ClearlineHub.release / payout
-  a price, a result)                   └─ requestCallback ──────────► ClearlineSpoke pays from its pool
-                                                                       (and calls the recipient)
- escrow settles into the pool ◄── requestCallback ◄── Delivered ──────┘
-```
+## Latency, measured across the full loop
 
-## Why this needs Reactive (and what it replaces)
+Every time runs from the block of the event to the block of the payment. Where both are on Base it is
+counted in Base Sepolia's 200 ms blocks; across chains it runs from one chain's block timestamp to the
+other's, in whole seconds. Amounts are varied by the harness and recorded with each run.
 
-Moving value between chains needs someone to notice an event on chain A and act on chain B. Today
-that someone is off-chain:
+<!-- measured:start -->
+| When | Paid | Runs | Median | Range | Clock |
+|---|---|---|---|---|---|
+| USDC is sent on one chain | on the other chain, from its pool | 168 | **2 s** | 1 s to 5 s; 50% in 1 s | origin block to payout block |
+| A larger transfer, over the instant limit | after the origin confirms the deposit | 1 | **68 s** | 68 s to 68 s | origin block to payout block |
+| A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
+| A market on Base resolves | on Base, from an escrow on Unichain | 21 | **1.2 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
+| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
+| A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
+| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 1 | **2 s** | 2 s to 2 s | Ethereum block to Base block |
+| Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 6 | **3 s** | 2 s to 6 s | Base block to Unichain block |
+| USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
+| A transfer is paid out | its escrow settles into the origin's pool | 100 | **2 s** | 0 s to 3 s | payout block to settlement block |
+<!-- measured:end -->
+
+Every run's transactions, on all three chains, are in [`harness/results/`](harness/results/) and
+[JUDGES.md](JUDGES.md); [docs/LATENCY.md](docs/LATENCY.md) has the method. All of it is reproducible:
+`npm run latency`, `npm run trigger`, `npm run rescue-bench` and `npm run paths` in [`harness/`](harness/).
+
+## Why it needs Reactive Omni
+
+Each payment is one loop with three steps:
+
+1. **The event lands in a block:** 200 ms on Base Sepolia, 1 s on Unichain Sepolia.
+2. **A reactive contract on Lasna sees it and decides, in Lasna's next block** (about 1 s, final at once).
+   In that same transaction, Clearline's hub requests the payment.
+3. **The destination vault pays from its pool in its next block.**
+
+So the floor is one Reactive block plus one destination block, and that is what the table measures. Two
+properties of Omni carry the design:
+
+- **About one-second blocks.** The decision costs one second. On pre-Omni Reactive, at about 7 s a block,
+  the same loop would take 7 to 8 s or more (arithmetic, not a measurement).
+- **Instant finality.** A decision on Lasna cannot be reorganized away, so the hub pays the moment it
+  decides. Only the origin chain's own finality needs care: small orders are paid at once from a
+  rate-limited budget, and larger ones wait until the origin confirms the deposit (see
+  [docs/SECURITY.md](docs/SECURITY.md)).
+
+Without Reactive, the same job needs someone off-chain to notice the event and act:
 
 | Approach | Who acts on the destination | Time to funds |
 |---|---|---|
 | Intent bridges (Across, etc.) | a solver fronting its own inventory, repaid later through an optimistic settlement layer | seconds for the user; the solver is repaid 30 to 61 minutes later: the next bundle (one every ~31 min), then a 30-minute challenge window, [read from Across's HubPool on mainnet](harness/src/across.ts) |
 | CCTP Fast Transfer | Circle's attestation service, then someone submits the mint | [about 8 s to attest from Base or Unichain](https://developers.circle.com/cctp/required-block-confirmations), then the mint |
-| **Clearline** | **the hub contract on Reactive Network** | **~1 Reactive block + 1 destination block** |
+| **Clearline** | **the hub contract on Reactive Network** | **one Reactive block plus one destination block** |
 
-Remove Reactive from Clearline and you need a relayer network, a solver network or an attester. With
-Reactive Omni (CometBFT, ~1 s blocks, instant finality), the reactive contract is fast enough to be the
-whole bridge, and anyone can open a route with nothing but liquidity providers.
+## How it works
+
+```
+ Base Sepolia                     Reactive Lasna                      Unichain Sepolia
+ ────────────                     ──────────────                      ────────────────
+ an event ──────────────────────► a reactive contract decides
+ (a deposit, a borrow, a price,     └─ ClearlineHub.release / payout
+  a trade, a result, a payment)        └─ requestCallback ──────────► ClearlineSpoke pays from its pool
+                                                                       (and can call the recipient)
+ escrow settles into the pool ◄── requestCallback ◄── Delivered ──────┘
+```
+
+Three building blocks:
+
+1. **Transfer.** `open` on either chain; the other chain pays from its pool. Larger orders wait for the
+   origin to confirm the deposit; any order the pool holds back can be filled by a solver through an
+   [ERC-7683](https://eips.ethereum.org/EIPS/eip-7683) resolver.
+2. **Standing order.** USDC escrowed on one chain and released to the other by a condition contract on
+   Reactive Network. It can call the recipient on arrival (a Morpho repayment, a Uniswap swap) and lock
+   against early cancels. Write your own condition ([docs/CONDITIONS.md](docs/CONDITIONS.md)), or name
+   [`EventTrigger`](docs/EVENT-TRIGGER.md) with a rule and write no contract at all.
+3. **Liquidity.** One pool across both chains, held as shares on the hub. Fees follow the pool's balance
+   between the chains, and a withdrawal the chain cannot cover yet waits in line and is paid the moment
+   USDC lands there.
+
+Send, Pay when, Rescue and Pool on the site are these blocks in use.
+
+[![Clearline's home page: a payment made on Base 1.2 s after Chainlink's ETH/USD crossed its line, with Reactive Network deciding in the middle lane](web/src/app/opengraph-image.png)](https://useclearline.vercel.app)
 
 ## What Reactive made possible
 
@@ -411,17 +433,11 @@ kept under `harness/results/`.
 
 ## Latency
 
-On testnet, all 100 transfers on the v6 contracts were paid 1 to 3 seconds after their origin block, by
-block timestamps: 50 in 1 s, 36 in 2 s, 14 in 3 s, 1.64 s on average. Unichain to Base was paid in 1 s in
-47 of 50 (1.06 s on average); Base to Unichain mostly in 2 s (2.22 s on average). Ten live rescues repaid
-their loan a median of 1.0 s after the borrow that broke its line (0.8 to 2.0 s, counted in Base's 200 ms
-blocks). EventTrigger paid on Base 1.2 s after a Chainlink update crossed an order's line and 0.6 s after
-a market on Base resolved YES ([benchmarks](docs/LATENCY.md#benchmarks-v6-testnet)); it paid on Base 2 s
-after a market resolved on Ethereum Sepolia, and paid Carol 2 s after Clearline paid Bob. An LP withdrawal
-that waited on a short chain was paid 2 seconds after a transfer's escrow settled there. Measured numbers, generated
-from on-chain evidence, are in [JUDGES.md](JUDGES.md#6-latency). Methodology: [docs/LATENCY.md](docs/LATENCY.md).
-Every measured order records its three transaction hashes (origin open, Lasna react, destination payout),
-so any number can be checked on an explorer.
+The numbers are in the [table at the top](#latency-measured-across-the-full-loop), generated from the
+evidence files by `npm run judges`, so the README, [JUDGES.md](JUDGES.md#6-latency) and the write-up always
+agree. Every measured order records its three transaction hashes (origin open, Lasna reaction,
+destination payout), so any number can be checked on an explorer. Method, clocks and what each figure
+includes: [docs/LATENCY.md](docs/LATENCY.md).
 
 ## Notes from running on Reactive
 

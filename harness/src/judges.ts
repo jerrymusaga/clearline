@@ -175,6 +175,81 @@ function timelineTable(entries: Entry[]): string {
   return ["| time | chain | step | tx |", "|---|---|---|---|", ...rows].join("\n");
 }
 
+
+// ---------------------------------------------------------------------------- the measured table
+// One source for every latency number: the README's table is written here, from the evidence files,
+// between <!-- measured:start --> and <!-- measured:end -->.
+
+const readJson = (f: string) => (existsSync(resolve(resultsDir, f)) ? JSON.parse(readFileSync(resolve(resultsDir, f), "utf8")) : undefined);
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length === 0 ? NaN : s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+};
+const secs = (x: number, base200: boolean) => (base200 ? `${x.toFixed(1)} s` : `${Math.round(x)} s`);
+
+type MeasuredRow = { when: string; paid: string; values: number[]; base200: boolean; clock: string; extra?: string };
+function measuredRows(): MeasuredRow[] {
+  const rows: MeasuredRow[] = [];
+  const delivered = latencyRows.filter((r) => r.outcome === "delivered");
+  const instant = delivered.filter((r) => r.instant).map((r) => r.chainLoopS);
+  const held = delivered.filter((r) => !r.instant).map((r) => r.chainLoopS);
+  if (instant.length) {
+    const inOne = instant.filter((x) => x <= 1).length;
+    rows.push({ when: "USDC is sent on one chain", paid: "on the other chain, from its pool", values: instant, base200: false, clock: "origin block to payout block",
+      extra: `${Math.round((inOne / instant.length) * 100)}% in 1 s` });
+  }
+  if (held.length) rows.push({ when: "A larger transfer, over the instant limit", paid: "after the origin confirms the deposit", values: held, base200: false, clock: "origin block to payout block" });
+  const rescue = [
+    ...((readJson(`rescue-${network}.json`)?.rescues ?? []) as { blockSeconds?: number; seconds: number }[]).map((r) => r.blockSeconds ?? r.seconds),
+    ...((readJson(`benchmark-rescue-varied-${network}.json`)?.runs ?? []) as { seconds: number }[]).map((r) => r.seconds),
+  ];
+  if (rescue.length) rows.push({ when: "A borrow puts a Morpho loan under its line", paid: "repaid on Base from USDC on Unichain", values: rescue, base200: true, clock: "Base blocks (200 ms)" });
+  const ev = (allTriggerRuns ?? []) as Record<string, any>[];
+  const base200 = (mode: string, extra?: (r: Record<string, any>) => boolean) =>
+    ev.filter((r) => r.mode === mode && r.baseBlocks != null && (!extra || extra(r))).map((r) => r.baseBlocks * 0.2);
+  const market = base200("market", (r) => r.outcome === "yes");
+  if (market.length) rows.push({ when: "A market on Base resolves", paid: "on Base, from an escrow on Unichain", values: market, base200: true, clock: "Base blocks (200 ms)" });
+  const price = base200("price");
+  if (price.length) rows.push({ when: "Chainlink's ETH/USD crosses a line", paid: "on Base, from an escrow on Unichain", values: price, base200: true, clock: "Base blocks (200 ms)" });
+  const uniswap = base200("uniswap", (r) => r.arrivedAs === "ETH");
+  if (uniswap.length) rows.push({ when: "A Uniswap v4 trade takes ETH under a line", paid: "on Base as ETH, swapped on arrival", values: uniswap, base200: true, clock: "Base blocks (200 ms)" });
+  const three = ev.filter((r) => r.mode === "three" && r.seconds != null).map((r) => r.seconds as number);
+  if (three.length) rows.push({ when: "A market resolves on Ethereum Sepolia", paid: "on Base, from an escrow on Unichain", values: three, base200: false, clock: "Ethereum block to Base block" });
+  const next = [
+    ...ev.filter((r) => r.mode === "chain" && r.second?.seconds != null).map((r) => r.second.seconds as number),
+    ...ev.filter((r) => r.mode === "paid" && r.next?.seconds != null).map((r) => r.next.seconds as number),
+  ];
+  if (next.length) rows.push({ when: "Clearline pays someone on Base", paid: "the next payment, on Unichain, from an escrow on Base", values: next, base200: false, clock: "Base block to Unichain block" });
+  const lp = ((readJson(`benchmark-lp-${network}.json`)?.runs ?? []) as { seconds: number }[]).map((r) => r.seconds);
+  if (lp.length) rows.push({ when: "USDC lands in a short pool while an LP waits", paid: "the LP, on that chain", values: lp, base200: false, clock: "Unichain blocks (1 s)" });
+  const settle = ((readJson(`settlement-${network}.json`)?.runs ?? []) as { afterPayout: number }[]).map((r) => r.afterPayout);
+  if (settle.length) rows.push({ when: "A transfer is paid out", paid: "its escrow settles into the origin's pool", values: settle, base200: false, clock: "payout block to settlement block" });
+  return rows;
+}
+
+function measuredTable(): string {
+  const rows = measuredRows();
+  const lines = rows.map((r) => {
+    const v = [...r.values].sort((a, b) => a - b);
+    return `| ${r.when} | ${r.paid} | ${v.length} | **${secs(median(v), r.base200)}** | ${secs(v[0], r.base200)} to ${secs(v[v.length - 1], r.base200)}${r.extra ? `; ${r.extra}` : ""} | ${r.clock} |`;
+  });
+  return [
+    "| When | Paid | Runs | Median | Range | Clock |",
+    "|---|---|---|---|---|---|",
+    ...lines,
+  ].join("\n");
+}
+
+function writeReadmeTable() {
+  const path = resolve(outDir, "README.md");
+  if (!existsSync(path)) return;
+  const md = readFileSync(path, "utf8");
+  const start = "<!-- measured:start -->", end = "<!-- measured:end -->";
+  const i = md.indexOf(start), j = md.indexOf(end);
+  if (i < 0 || j < i) return;
+  writeFileSync(path, `${md.slice(0, i + start.length)}\n${measuredTable()}\n${md.slice(j)}`);
+}
+
 function latencyTable(s: Summary | undefined): string {
   if (!s) return PENDING("npm run latency -- --network testnet --count 100 --amount 0.5");
   const m = s.byDirection.all;
@@ -625,6 +700,7 @@ async function main() {
   mkdirSync(resolve(outDir, "docs"), { recursive: true });
   writeFileSync(resolve(outDir, "JUDGES.md"), judgesMd(settings));
   writeFileSync(resolve(outDir, "docs", "SUBMISSION.md"), submissionMd(settings));
+  writeReadmeTable();
   console.log(`wrote ${resolve(outDir, "JUDGES.md")} and ${resolve(outDir, "docs", "SUBMISSION.md")}`);
   console.log(`evidence: deployed=${deployed} paths=${paths.length} latencyRows=${latencyRows.length} botRows=${botRows.length}`);
 }

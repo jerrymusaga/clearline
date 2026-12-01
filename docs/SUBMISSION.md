@@ -22,7 +22,7 @@ Reactive contracts can see every chain and decide, but on their own they cannot 
 
 What runs on them, each measured on testnet:
 
-- **Send:** a transfer, paid on the other chain 1–3 s after the origin block.
+- **Send:** a transfer, paid on the other chain 1–5 s after the origin block.
 - **Rescue:** `RescueGuard` protects a Morpho Blue loan on Base with USDC its owner keeps on Unichain, and repaid it a median of **1.0 s** after the borrow that put it under its line, over 10 live rescues.
 - **Pay when:** `EventTrigger` is a condition anyone can name with a rule instead of a contract. It paid on Base **1.2 s** after a real Chainlink ETH/USD update crossed an order's line, and **0.6 s** after a market resolved YES; a NO refunded the owner on Unichain.
 - **Build:** a guide to writing your own condition, and the gas, loop, cron and reorg rules we learned writing three.
@@ -31,7 +31,7 @@ What runs on them, each measured on testnet:
 
 | | What they do | What the speed is worth to them |
 |---|---|---|
-| Someone moving USDC | Signs once on the origin chain | Funds on the other chain 1–3 s after the origin block; Circle publishes [about 8 s just to attest](https://developers.circle.com/cctp/required-block-confirmations) a CCTP Fast Transfer from Base or Unichain, before the mint |
+| Someone moving USDC | Signs once on the origin chain | Funds on the other chain 1–5 s after the origin block; Circle publishes [about 8 s just to attest](https://developers.circle.com/cctp/required-block-confirmations) a CCTP Fast Transfer from Base or Unichain, before the mint |
 | A liquidity provider | Deposits on either chain and earns the fee | The fee for draining a chain rises in the same reaction that sees it run low, so the pool is not emptied at a stale price |
 | A solver | Pays orders the pool holds back, from its own funds | Repaid on the origin 1 s after its fill by block timestamps, in the one recorded run. On Across a solver waits 30 to 61 minutes. Money waiting to be repaid is money that cannot fill the next order |
 | An app or wallet on a newer chain | Sends its users through one contract | A route needs liquidity and nothing else: no solver network to recruit, no relayer to run |
@@ -40,7 +40,7 @@ What runs on them, each measured on testnet:
 
 ## What one second buys
 
-Measured on testnet over 100 orders: the destination paid **1–3 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 3.08 s after the origin receipt and 5.47 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 35.94 s to show up through those RPCs; by block timestamps that order was paid 1 s after its origin block. Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.
+Measured on testnet over 168 orders: the destination paid **1–5 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 2.99 s after the origin receipt and 5.36 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 35.94 s to show up through those RPCs; by block timestamps that order was paid 1 s after its origin block. Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.
 
 Reactive's previous version [made a block every ~7 seconds](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a callback that goes unanswered is re-sent after 20 s, an unpaid order was refunded 11 s after its deadline in the recorded run, the instant budget refills every second, and a cron sweep runs only while something is in flight.
 
@@ -49,7 +49,7 @@ Reactive's previous version [made a block every ~7 seconds](https://blog.reactiv
 The track is for DeFi where reaction time matters, with every loop running from an event, through Reactive, to a callback. Its [announcement](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/) names four kinds of entry. Clearline is two of them.
 
 - **"Withdrawal queues that settle the moment they can."** A payout the destination cannot cover waits in a first-in first-out queue and is paid by the transaction that brings liquidity back, whether that is an LP deposit or the settlement of an order going the other way. On testnet a queued payout was paid in [0xe2801b…685cc4](https://sepolia.uniscan.xyz/tx/0xe2801b385edb1d47c9b4228100f2ee0f8bdfaeb0043770b2cc4a92b7fc685cc4), the transaction that deposited the missing liquidity. LP withdrawals wait in a line of their own: one that Unichain Sepolia could not cover waited on the hub, and was paid 2 s after a transfer's escrow settled there and freed the liquidity ([0x8b2fdc…f58541](https://sepolia.uniscan.xyz/tx/0x8b2fdca42cffb12933ee6fbb4705fc3e484bfcdc81fd72c13f62fb3bedf58541), then [0x130173…1bf7e5](https://sepolia.uniscan.xyz/tx/0x1301734ec4b730154af3b44decb5019c76c9ab04cb423fe56f41f5a3721bf7e5)).
-- **"Vaults that rebalance as conditions shift."** The two vaults are one pool, and the hub is the only contract that sees both. It reprices a route in the same reaction that sees its destination's inventory change: dearer into a chain that is running low, cheaper out of it. On testnet it requoted 8 times as liquidity left and returned, between 1 and 40 bps ([JUDGES.md, section 6](https://github.com/jerrymusaga/clearline/blob/main/JUDGES.md#6-fees-that-followed-inventory)). The vaults do not move funds between chains themselves; the fee is what brings flow back.
+- **"Vaults that rebalance as conditions shift."** The two vaults are one pool, and the hub is the only contract that sees both. It reprices a route in the same reaction that sees its destination's inventory change: dearer into a chain that is running low, cheaper out of it. On testnet it requoted 12 times as liquidity left and returned, between 1 and 40 bps ([JUDGES.md, section 6](https://github.com/jerrymusaga/clearline/blob/main/JUDGES.md#6-fees-that-followed-inventory)). The vaults do not move funds between chains themselves; the fee is what brings flow back.
 
 ## Safety, stated up front
 
