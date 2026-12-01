@@ -81,11 +81,11 @@
       "key": "three",
       "when": "A market resolves on Ethereum Sepolia",
       "paid": "on Base, from an escrow on Unichain",
-      "runs": 7,
+      "runs": 10,
       "median": "2 s",
       "fastest": "1 s",
       "slowest": "3 s",
-      "within1": 14,
+      "within1": 10,
       "clock": "Ethereum block to Base block"
     },
     {

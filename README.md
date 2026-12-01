@@ -38,7 +38,7 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 | A market on Base resolves | on Base, from an escrow on Unichain | 34 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
-| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 7 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
+| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 10 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 23 | **3 s** | 2 s to 6 s | Base block to Unichain block |
 | USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
 | A transfer is paid out | its escrow settles into the origin's pool | 100 | **2 s** | 0 s to 3 s | payout block to settlement block |
@@ -292,8 +292,8 @@ What Clearline cannot do, or does slowly, each with the run that shows it:
   [JUDGES.md](JUDGES.md#5-every-flow-on-chain). The time in the table assumes the pool can pay.
 - **Over the instant allowance, a transfer waits for the origin.** An instant payment is made before
   the origin chain is final, so each pool has an allowance: what it will pay before the deposit is
-  settled. It is an owner setting sized to the pool (`setBudget`): on these testnet pools, which hold
-  faucet USDC, it is 50 USDC at once, refilling at 0.50 USDC a second; a deeper pool takes a larger one.
+  settled. It is an owner setting sized to the pool (`setBudget`): on these testnet pools it is 500 USDC
+  at once, refilling at 5 USDC a second, about a quarter of the smaller pool; a deeper pool takes more.
   Over it, the hub holds the payment for 60 s (`setTiming`), checks that the deposit is still on the
   origin, and pays (its row in the table). The allowance bounds what a reorg on Base or Unichain could
   cost the pool.
