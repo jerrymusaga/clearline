@@ -23,17 +23,6 @@
       "clock": "Base block to Unichain block"
     },
     {
-      "key": "larger",
-      "when": "A transfer over the instant allowance",
-      "paid": "held 60 s for the origin to settle, then paid on the other chain",
-      "runs": 6,
-      "median": "68 s",
-      "fastest": "66 s",
-      "slowest": "69 s",
-      "within1": 0,
-      "clock": "origin block to payout block"
-    },
-    {
       "key": "rescue",
       "when": "A borrow puts a Morpho loan under its line",
       "paid": "repaid on Base from USDC on Unichain",
@@ -81,18 +70,18 @@
       "key": "three",
       "when": "A market resolves on Ethereum Sepolia",
       "paid": "on Base, from an escrow on Unichain",
-      "runs": 10,
+      "runs": 11,
       "median": "2 s",
       "fastest": "1 s",
       "slowest": "3 s",
-      "within1": 10,
+      "within1": 9,
       "clock": "Ethereum block to Base block"
     },
     {
       "key": "next",
       "when": "Clearline pays someone on Base",
       "paid": "the next payment, on Unichain, from an escrow on Base",
-      "runs": 23,
+      "runs": 24,
       "median": "3 s",
       "fastest": "2 s",
       "slowest": "6 s",
@@ -122,6 +111,14 @@
       "clock": "payout block to settlement block"
     }
   ],
+  "held": {
+    "cap": 500,
+    "hold": 60,
+    "after": 8,
+    "runs": 6,
+    "fastest": 66,
+    "slowest": 69
+  },
   "reliability": {
     "callbacks": 321,
     "orders": 160,

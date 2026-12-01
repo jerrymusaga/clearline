@@ -33,15 +33,16 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 |---|---|---|---|---|---|
 | USDC is sent on Unichain | on Base, from its pool | 182 | **1 s** | 0 s to 2 s | Unichain block to Base block |
 | USDC is sent on Base | on Unichain, from its pool | 223 | **2 s** | 1 s to 5 s | Base block to Unichain block |
-| A transfer over the instant allowance | held 60 s for the origin to settle, then paid on the other chain | 6 | **68 s** | 66 s to 69 s; paid 8 s after the hold | origin block to payout block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 34 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
-| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 10 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
-| Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 23 | **3 s** | 2 s to 6 s | Base block to Unichain block |
+| A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 11 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
+| Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 24 | **3 s** | 2 s to 6 s | Base block to Unichain block |
 | USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
 | A transfer is paid out | its escrow settles into the origin's pool | 100 | **2 s** | 0 s to 3 s | payout block to settlement block |
+
+**Over 500 USDC,** a transfer waits on purpose: the hub holds it 60 s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about 8 s later (6 runs, 66 to 69 s in all). Below that amount, the pool takes the risk and pays at once.
 
 **Reliability:** the hub has sent 321 callbacks for 160 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
 <!-- measured:end -->
@@ -295,7 +296,7 @@ What Clearline cannot do, or does slowly, each with the run that shows it:
   settled. It is an owner setting sized to the pool (`setBudget`): on these testnet pools it is 500 USDC
   at once, refilling at 5 USDC a second, about a quarter of the smaller pool; a deeper pool takes more.
   Over it, the hub holds the payment for 60 s (`setTiming`), checks that the deposit is still on the
-  origin, and pays (its row in the table). The allowance bounds what a reorg on Base or Unichain could
+  origin, and pays (the line under the latency table). The allowance bounds what a reorg on Base or Unichain could
   cost the pool.
 - **A hub out of funds hears nothing.** Reactive Network delivers no events to a contract in debt, and
   does not deliver them later. Orders opened meanwhile sit safely in escrow until announced again; the

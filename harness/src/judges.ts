@@ -234,8 +234,25 @@ function measuredRows(): MeasuredRow[] {
   return rows;
 }
 
-function measuredTable(): string {
-  const rows = measuredRows();
+// Transfers over the instant allowance are a rare, deliberate wait, not a headline time: they leave the
+// table for one plain line under it.
+type HubSettings = Awaited<ReturnType<typeof hubSettings>>;
+const headline = () => measuredRows().filter((r) => r.key !== "larger");
+function heldFacts(settings: HubSettings) {
+  const r = measuredRows().find((x) => x.key === "larger");
+  if (!r) return undefined;
+  const v = [...r.values].sort((a, b) => a - b);
+  const hold = settings?.finality ?? 60;
+  return { cap: settings?.cap ?? 500, hold, after: Math.round(median(v) - hold), runs: v.length, fastest: v[0], slowest: v[v.length - 1] };
+}
+function heldLine(settings: HubSettings): string {
+  const h = heldFacts(settings);
+  if (!h) return "";
+  return `\n\n**Over ${h.cap} USDC,** a transfer waits on purpose: the hub holds it ${h.hold} s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about ${h.after} s later (${h.runs} runs, ${h.fastest} to ${h.slowest} s in all). Below that amount, the pool takes the risk and pays at once.`;
+}
+
+function measuredTable(settings?: HubSettings): string {
+  const rows = headline();
   const lines = rows.map((r) => {
     const v = [...r.values].sort((a, b) => a - b);
     const m = median(v);
@@ -249,13 +266,13 @@ function measuredTable(): string {
     "| When | Paid | Runs | Median | Range | Clock |",
     "|---|---|---|---|---|---|",
     ...lines,
-  ].join("\n") + reliability;
+  ].join("\n") + heldLine(settings) + reliability;
 }
 
 // How the runs spread: the share of runs paid within 1, 2 and 3 seconds, on each row's own clock.
 function measuredSpread(): string {
   const pct = (v: number[], s: number) => `${Math.round((v.filter((x) => x <= s + 1e-9).length / v.length) * 100)}%`;
-  const lines = measuredRows().map((r) => {
+  const lines = headline().map((r) => {
     const v = [...r.values].sort((a, b) => a - b);
     return `| ${r.when} | ${v.length} | ${pct(v, 1)} | ${pct(v, 2)} | ${pct(v, 3)} | ${secs(v[v.length - 1], r.base200)} |`;
   });
@@ -272,19 +289,19 @@ function writeBetween(file: string, tag: string, body: string) {
   writeFileSync(path, `${md.slice(0, i + start.length)}\n${body}\n${md.slice(j)}`);
 }
 
-function writeReadmeTable() {
-  const table = measuredTable();
+function writeReadmeTable(settings: HubSettings) {
+  const table = measuredTable(settings);
   writeBetween("README.md", "measured", table);
   writeBetween("docs/LATENCY.md", "measured", table);
   writeBetween("docs/LATENCY.md", "spread", measuredSpread());
-  writeSiteMeasured();
+  writeSiteMeasured(settings);
 }
 
 // The same rows for the site's Proof page: web/src/data/measured.json.
-function writeSiteMeasured() {
+function writeSiteMeasured(settings: HubSettings) {
   const dir = resolve(outDir, "web", "src", "data");
   if (!existsSync(dir)) return;
-  const rows = measuredRows().map((r) => {
+  const rows = headline().map((r) => {
     const v = [...r.values].sort((a, b) => a - b);
     const m = median(v);
     const within1 = Math.round((v.filter((x) => x <= 1 + 1e-9).length / v.length) * 100);
@@ -293,7 +310,7 @@ function writeSiteMeasured() {
   });
   const cb = readJson(`callbacks-${network}.json`);
   const reliability = cb ? { callbacks: cb.callbacks, orders: cb.orders, resent: cb.resent, ended: cb.ended } : null;
-  writeFileSync(resolve(dir, "measured.json"), JSON.stringify({ rows, reliability }, null, 2) + "\n");
+  writeFileSync(resolve(dir, "measured.json"), JSON.stringify({ rows, held: heldFacts(settings) ?? null, reliability }, null, 2) + "\n");
 }
 
 function latencyTable(s: Summary | undefined): string {
@@ -746,7 +763,7 @@ async function main() {
   mkdirSync(resolve(outDir, "docs"), { recursive: true });
   writeFileSync(resolve(outDir, "JUDGES.md"), judgesMd(settings));
   writeFileSync(resolve(outDir, "docs", "SUBMISSION.md"), submissionMd(settings));
-  writeReadmeTable();
+  writeReadmeTable(settings);
   console.log(`wrote ${resolve(outDir, "JUDGES.md")} and ${resolve(outDir, "docs", "SUBMISSION.md")}`);
   console.log(`evidence: deployed=${deployed} paths=${paths.length} latencyRows=${latencyRows.length} botRows=${botRows.length}`);
 }

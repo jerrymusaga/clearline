@@ -139,4 +139,4 @@ export const step = (f: Flow | undefined, prefix: string): FlowStep | undefined 
 // Every kind of event, timed block to block: written by the harness (`npm run judges`), the same rows as
 // the README's latency table.
 export type MeasuredRow = { key: string; when: string; paid: string; runs: number; median: string; fastest: string; slowest: string; within1: number; clock: string };
-export const measured = measuredData as { rows: MeasuredRow[]; reliability: { callbacks: number; orders: number; resent: number; ended: number } | null };
+export const measured = measuredData as { rows: MeasuredRow[]; held: { cap: number; hold: number; after: number; runs: number; fastest: number; slowest: number } | null; reliability: { callbacks: number; orders: number; resent: number; ended: number } | null };

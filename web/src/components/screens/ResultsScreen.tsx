@@ -110,6 +110,13 @@ export function ResultsScreen() {
                 </tbody>
               </table>
             </div>
+            {measured.held ? (
+              <p className={w.note} style={{ marginTop: "1rem" }}>
+                <strong>Over {measured.held.cap} USDC,</strong> a transfer waits on purpose: the hub holds it {measured.held.hold} s, so that if
+                the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about{" "}
+                {measured.held.after} s later ({measured.held.runs} runs). Below that amount, the pool takes the risk and pays at once.
+              </p>
+            ) : null}
             {measured.reliability ? (
               <p className={w.note} style={{ marginTop: "1rem" }}>
                 The hub has sent {measured.reliability.callbacks.toLocaleString("en-US")} callbacks for{" "}
