@@ -113,6 +113,29 @@ export function UniswapDemo({ price, blocked }: { price?: bigint; blocked?: stri
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | undefined>();
+  // The payee's ETH on Base, read every two seconds: what it was when the money was set aside, and now.
+  const [balance, setBalance] = useState<bigint | undefined>();
+  const [start, setStart] = useState<bigint | undefined>();
+  const watched = order?.recipient;
+  useEffect(() => {
+    if (!watched) return;
+    let stop = false;
+    void (async () => {
+      while (!stop) {
+        try {
+          setBalance(await clients.base.getBalance({ address: watched }));
+        } catch {}
+        await sleep(2000);
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [watched]);
+  useEffect(() => {
+    if (!order) setStart(undefined);
+    else if (start === undefined && balance !== undefined && !outcome) setStart(balance);
+  }, [order, balance, start, outcome]);
 
   useEffect(() => {
     if (!account) return;
@@ -351,6 +374,13 @@ export function UniswapDemo({ price, blocked }: { price?: bigint; blocked?: stri
               {!ready
                 ? "Unichain is confirming the money you set aside, about a minute."
                 : `Listening. ETH on Uniswap is ${price !== undefined ? dollars(price) : "…"}; under ${shownLine} pays.`}
+            </p>
+          ) : null}
+          {order && shownAsEth && balance !== undefined ? (
+            <p className={t.balance} role="status">
+              {who === "you" ? "Your wallet" : `${who}'s wallet`} on Base: {start !== undefined && balance > start ? `${eth(start)} → ` : ""}
+              {eth(balance)}
+              {start !== undefined && balance > start ? <span className={t.gain}>+{eth(balance - start)}</span> : null}
             </p>
           ) : null}
         </li>

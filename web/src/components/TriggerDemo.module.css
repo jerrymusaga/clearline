@@ -261,3 +261,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The payee's ETH on Base, live: the gain is marked in timing yellow when the payment lands. */
+.balance {
+  margin-top: 0.75rem;
+  font-size: var(--step-1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gain {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.4rem;
+  background: var(--time);
+  color: var(--ink);
+}

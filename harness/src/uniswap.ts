@@ -130,9 +130,17 @@ if (process.argv[1]?.endsWith("uniswap.ts")) {
     const under = sqrtPriceFor(BigInt(Math.round(Number(arg("under", "0")) * 1e8)));
     if (under === 0n) throw new Error("give the line: --under 1612.40");
     const step = parseEther(arg("sell", "0.004"));
-    for (let i = 0; i < 25 && (await poolPrice()) >= under; i++) {
+    let last = await poolPrice();
+    for (let i = 0; i < 25 && last >= under; i++) {
       const h = await sellEth(step);
-      console.log(`sold ${arg("sell", "0.004")} ETH: $${(Number(usdFor(await poolPrice())) / 1e8).toFixed(2)} now (${h})`);
+      const now = await poolPrice();
+      console.log(`sold ${arg("sell", "0.004")} ETH: $${(Number(usdFor(now)) / 1e8).toFixed(2)} now (${h})`);
+      // the price rising after our sale means someone bought: a payment swapping on arrival, so the line was crossed
+      if (now > last) {
+        console.log("the price rose after a sale: a payment swapped on arrival, so the line was crossed");
+        process.exit(0);
+      }
+      last = now;
     }
     // a lagging RPC can return the price from before the last swap: read again before concluding
     let crossed = false;
