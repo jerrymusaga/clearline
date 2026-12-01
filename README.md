@@ -31,11 +31,11 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 <!-- measured:start -->
 | When | Paid | Runs | Median | Range | Clock |
 |---|---|---|---|---|---|
-| USDC is sent on Unichain | on Base, from its pool | 113 | **1 s** | 0 s to 2 s | Unichain block to Base block |
-| USDC is sent on Base | on Unichain, from its pool | 115 | **2 s** | 1 s to 5 s | Base block to Unichain block |
-| A larger transfer, over the instant limit | after the origin confirms the deposit | 1 | **68 s** | 68 s to 68 s | origin block to payout block |
+| USDC is sent on Unichain | on Base, from its pool | 127 | **1 s** | 0 s to 2 s | Unichain block to Base block |
+| USDC is sent on Base | on Unichain, from its pool | 154 | **2 s** | 1 s to 5 s | Base block to Unichain block |
+| A transfer over the 50 USDC instant limit | held 60 s for the origin to settle, then paid on the other chain | 1 | **68 s** | 68 s to 68 s; paid 8 s after the hold | origin block to payout block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
-| A market on Base resolves | on Base, from an escrow on Unichain | 30 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
+| A market on Base resolves | on Base, from an escrow on Unichain | 34 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 1 | **2 s** | 2 s to 2 s | Ethereum block to Base block |
@@ -290,9 +290,11 @@ What Clearline cannot do, or does slowly, each with the run that shows it:
 - **An empty pool means waiting.** A payout the destination cannot cover waits in line and is paid when
   USDC arrives, or refunded in full on the origin after its deadline. Both are recorded flows in
   [JUDGES.md](JUDGES.md#5-every-flow-on-chain). The time in the table assumes the pool can pay.
-- **Larger transfers wait for the origin.** Over the instant limit, the hub pays only once the origin has
-  confirmed the deposit, about a minute (the 68 s row in the table). This bounds what a reorg on Base or
-  Unichain could cost the pool.
+- **Larger transfers wait for the origin.** Each chain pays up to 50 USDC at once without waiting, an
+  allowance that refills at 0.50 USDC a second. Over it, the hub holds the payment for 60 s, then checks
+  that the deposit is still on the origin and pays (its row in the table). An instant payment is made
+  before the origin is final, so the allowance bounds what a reorg on Base or Unichain could cost the
+  pool; both values are owner settings (`setBudget`, `setTiming`).
 - **A hub out of funds hears nothing.** Reactive Network delivers no events to a contract in debt, and
   does not deliver them later. Orders opened meanwhile sit safely in escrow until announced again; the
   hub then pays them. We hit this twice; [docs/REACTIVE-NOTES.md](docs/REACTIVE-NOTES.md) has the
