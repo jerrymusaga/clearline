@@ -1,0 +1,108 @@
+/* "Press it yourself": a white band under the hero. One line and a button until pressed; then the
+   run, with its clock in timing yellow on ink once paid. */
+
+.band {
+  background: var(--sheet);
+  color: var(--ink);
+  border-top: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
+  padding-block: 1.25rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+.copy h2 {
+  font-size: 2rem;
+  line-height: 1;
+  margin-bottom: 0.25rem;
+}
+
+.copy p {
+  max-width: 62ch;
+  font-weight: 500;
+}
+
+.go {
+  border: 3px solid var(--ink);
+  background: var(--time);
+  color: var(--ink);
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 1.5rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.75rem 1.5rem 0.6rem;
+  white-space: nowrap;
+  transition: background-color var(--quick), color var(--quick);
+}
+
+.go:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--time);
+}
+
+.go:disabled {
+  background: var(--sheet);
+  color: var(--ink-soft);
+  border-color: var(--rule);
+}
+
+.run {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+}
+
+.clock b {
+  background: var(--ink);
+  color: var(--time);
+  font-family: var(--font-track);
+  font-weight: 800;
+  font-size: 2.5rem;
+  line-height: 1;
+  padding: 0.25rem 0.6rem 0.1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock span {
+  font-weight: 700;
+  font-size: var(--step-1);
+}
+
+.told {
+  margin-top: 0.5rem;
+  max-width: 72ch;
+}
+
+.note {
+  margin-top: 0.5rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.5rem;
+  list-style: none;
+  padding: 0;
+}
+
+.links a {
+  color: var(--track);
+  font-weight: 700;
+}
