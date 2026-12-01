@@ -1,0 +1,131 @@
+{
+  "rows": [
+    {
+      "key": "uni->base",
+      "when": "USDC is sent on Unichain",
+      "paid": "on Base, from its pool",
+      "runs": 113,
+      "median": "1 s",
+      "fastest": "0 s",
+      "slowest": "2 s",
+      "within1": 95,
+      "clock": "Unichain block to Base block"
+    },
+    {
+      "key": "base->uni",
+      "when": "USDC is sent on Base",
+      "paid": "on Unichain, from its pool",
+      "runs": 115,
+      "median": "2 s",
+      "fastest": "1 s",
+      "slowest": "5 s",
+      "within1": 5,
+      "clock": "Base block to Unichain block"
+    },
+    {
+      "key": "larger",
+      "when": "A larger transfer, over the instant limit",
+      "paid": "after the origin confirms the deposit",
+      "runs": 1,
+      "median": "68 s",
+      "fastest": "68 s",
+      "slowest": "68 s",
+      "within1": 0,
+      "clock": "origin block to payout block"
+    },
+    {
+      "key": "rescue",
+      "when": "A borrow puts a Morpho loan under its line",
+      "paid": "repaid on Base from USDC on Unichain",
+      "runs": 10,
+      "median": "1.0 s",
+      "fastest": "0.8 s",
+      "slowest": "2.0 s",
+      "within1": 70,
+      "clock": "Base blocks (200 ms)"
+    },
+    {
+      "key": "market",
+      "when": "A market on Base resolves",
+      "paid": "on Base, from an escrow on Unichain",
+      "runs": 30,
+      "median": "1.2 s",
+      "fastest": "0.6 s",
+      "slowest": "2.6 s",
+      "within1": 40,
+      "clock": "Base blocks (200 ms)"
+    },
+    {
+      "key": "price",
+      "when": "Chainlink's ETH/USD crosses a line",
+      "paid": "on Base, from an escrow on Unichain",
+      "runs": 1,
+      "median": "1.2 s",
+      "fastest": "1.2 s",
+      "slowest": "1.2 s",
+      "within1": 0,
+      "clock": "Base blocks (200 ms)"
+    },
+    {
+      "key": "uniswap",
+      "when": "A Uniswap v4 trade takes ETH under a line",
+      "paid": "on Base as ETH, swapped on arrival",
+      "runs": 1,
+      "median": "1.2 s",
+      "fastest": "1.2 s",
+      "slowest": "1.2 s",
+      "within1": 0,
+      "clock": "Base blocks (200 ms)"
+    },
+    {
+      "key": "three",
+      "when": "A market resolves on Ethereum Sepolia",
+      "paid": "on Base, from an escrow on Unichain",
+      "runs": 1,
+      "median": "2 s",
+      "fastest": "2 s",
+      "slowest": "2 s",
+      "within1": 0,
+      "clock": "Ethereum block to Base block"
+    },
+    {
+      "key": "next",
+      "when": "Clearline pays someone on Base",
+      "paid": "the next payment, on Unichain, from an escrow on Base",
+      "runs": 6,
+      "median": "3 s",
+      "fastest": "2 s",
+      "slowest": "6 s",
+      "within1": 0,
+      "clock": "Base block to Unichain block"
+    },
+    {
+      "key": "lp",
+      "when": "USDC lands in a short pool while an LP waits",
+      "paid": "the LP, on that chain",
+      "runs": 12,
+      "median": "2 s",
+      "fastest": "2 s",
+      "slowest": "3 s",
+      "within1": 0,
+      "clock": "Unichain blocks (1 s)"
+    },
+    {
+      "key": "settle",
+      "when": "A transfer is paid out",
+      "paid": "its escrow settles into the origin's pool",
+      "runs": 100,
+      "median": "2 s",
+      "fastest": "0 s",
+      "slowest": "3 s",
+      "within1": 48,
+      "clock": "payout block to settlement block"
+    }
+  ],
+  "reliability": {
+    "callbacks": 321,
+    "orders": 160,
+    "resent": 0,
+    "ended": 160
+  }
+}

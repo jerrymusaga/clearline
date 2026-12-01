@@ -1,6 +1,6 @@
 import { txUrl } from "@/lib/config";
 import { FLOW_ORDER, FLOW_TEXT, flowSeconds, stepLabel } from "@/lib/flows";
-import { flows, rescue, stats, timed } from "@/lib/recorded";
+import { flows, measured, rescue, timed } from "@/lib/recorded";
 import { External } from "../Icons";
 import { LatestResults } from "../LatestResults";
 import { ResultsRows } from "../ResultsRows";
@@ -15,6 +15,12 @@ const DIRECTIONS = [
   { key: "uni->base", name: "Unichain Sepolia", to: "Base Sepolia" },
 ] as const;
 
+const row = (key: string) => measured.rows.find((r) => r.key === key);
+// "on Base, from its pool" reads as "Paid on Base, from its pool"; "repaid on Base…" stands as it is.
+const paidLine = (paid: string) => (/^(on|after|as) /.test(paid) ? `Paid ${paid}` : paid[0].toUpperCase() + paid.slice(1));
+// "0.8 s" and "2.0 s" read as "0.8–2.0 s": one unit, short enough not to wrap on a phone.
+const range = (fastest: string, slowest: string) => (fastest === slowest ? fastest : `${fastest.replace(/ s$/, "")}–${slowest}`);
+
 export function ResultsScreen() {
   const ordered = FLOW_ORDER.map((id) => flows.find((f) => f.id === id)).filter((f) => f !== undefined);
   // The most transfers paid in any one second, in either direction: the spread's tallest column.
@@ -27,8 +33,8 @@ export function ResultsScreen() {
       <section className={`wrap ${w.band}`} aria-labelledby="results-title">
         <h1 id="results-title">Proof</h1>
         <p className={w.lead}>
-          {stats.count} of {stats.count} transfers were paid {stats.fastest} to {stats.slowest} seconds after their origin block, by block
-          timestamps. Every figure on this page opens the transactions it comes from.
+          USDC sent on Unichain is paid on Base a median {row("uni->base")?.median ?? "1 s"} after its block. Sent on Base, it is paid on
+          Unichain in {row("base->uni")?.median ?? "2 s"}. Every figure on this page opens the transactions it comes from.
         </p>
       </section>
 
@@ -65,6 +71,59 @@ export function ResultsScreen() {
           })}
         </ol>
       </section>
+
+      {measured.rows.length ? (
+        <section className={`sheet ${w.work}`} aria-labelledby="kinds-title">
+          <div className="wrap">
+            <h2 id="kinds-title">Every kind of event</h2>
+            <p className={w.note}>
+              From the block of the event to the block of the payment. Where both are on Base, counted in its 200 ms blocks; otherwise by
+              the two chains&rsquo; block timestamps, in whole seconds.
+            </p>
+            <div className={w.scroll} style={{ marginTop: "1rem" }}>
+              <table className={w.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">When, and what is paid</th>
+                    <th scope="col">Median</th>
+                    <th scope="col">Range</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {measured.rows.map((r) => (
+                    <tr key={r.key}>
+                      <th scope="row">
+                        {r.when}
+                        <span style={{ display: "block", fontWeight: 400, color: "var(--ink-soft)" }}>{paidLine(r.paid)}</span>
+                      </th>
+                      <td>
+                        <strong>{r.median}</strong>
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        {range(r.fastest, r.slowest)}
+                        <span style={{ display: "block", color: "var(--ink-soft)" }}>
+                          {r.runs} {r.runs === 1 ? "run" : "runs"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {measured.reliability ? (
+              <p className={w.note} style={{ marginTop: "1rem" }}>
+                The hub has sent {measured.reliability.callbacks.toLocaleString("en-US")} callbacks for{" "}
+                {measured.reliability.orders.toLocaleString("en-US")} orders.{" "}
+                {measured.reliability.resent === 0 ? "None needed a second try" : `${measured.reliability.resent} needed a second try`},{" "}
+                {measured.reliability.ended === measured.reliability.orders
+                  ? "and every order ended"
+                  : `and ${measured.reliability.ended} of ${measured.reliability.orders} orders ended`}
+                : paid and settled, or refunded in full.
+              </p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <section className={`sheet ${w.work}`} aria-labelledby="latest-title">
         <div className="wrap">

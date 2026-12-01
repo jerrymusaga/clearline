@@ -1,4 +1,5 @@
 import data from "@/data/recorded.json";
+import measuredData from "@/data/measured.json";
 import type { Direction, LegKey } from "./config";
 
 // Typed access to the evidence in src/data/recorded.json (written by `npm run data` from the
@@ -134,3 +135,8 @@ export const flow = (id: string): Flow | undefined => flows.find((f) => f.id ===
 /** The step of a flow whose label starts with `prefix`. */
 export const step = (f: Flow | undefined, prefix: string): FlowStep | undefined =>
   f?.steps.find((s) => s.label.startsWith(prefix));
+
+// Every kind of event, timed block to block: written by the harness (`npm run judges`), the same rows as
+// the README's latency table.
+export type MeasuredRow = { key: string; when: string; paid: string; runs: number; median: string; fastest: string; slowest: string; within1: number; clock: string };
+export const measured = measuredData as { rows: MeasuredRow[]; reliability: { callbacks: number; orders: number; resent: number; ended: number } | null };

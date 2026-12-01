@@ -7,11 +7,11 @@ blocks of both. The table is generated from the evidence in [`harness/results/`]
 <!-- measured:start -->
 | When | Paid | Runs | Median | Range | Clock |
 |---|---|---|---|---|---|
-| USDC is sent on Unichain | on Base, from its pool | 110 | **1 s** | 0 s to 2 s | Unichain block to Base block |
-| USDC is sent on Base | on Unichain, from its pool | 112 | **2 s** | 1 s to 5 s | Base block to Unichain block |
+| USDC is sent on Unichain | on Base, from its pool | 113 | **1 s** | 0 s to 2 s | Unichain block to Base block |
+| USDC is sent on Base | on Unichain, from its pool | 115 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A larger transfer, over the instant limit | after the origin confirms the deposit | 1 | **68 s** | 68 s to 68 s | origin block to payout block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
-| A market on Base resolves | on Base, from an escrow on Unichain | 29 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
+| A market on Base resolves | on Base, from an escrow on Unichain | 30 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 1 | **2 s** | 2 s to 2 s | Ethereum block to Base block |
@@ -30,11 +30,11 @@ row's clock, and the slowest.
 <!-- spread:start -->
 | When | Runs | Within 1 s | Within 2 s | Within 3 s | Slowest |
 |---|---|---|---|---|---|
-| USDC is sent on Unichain | 110 | 95% | 100% | 100% | 2 s |
-| USDC is sent on Base | 112 | 5% | 70% | 99% | 5 s |
+| USDC is sent on Unichain | 113 | 95% | 100% | 100% | 2 s |
+| USDC is sent on Base | 115 | 5% | 70% | 99% | 5 s |
 | A larger transfer, over the instant limit | 1 | 0% | 0% | 0% | 68 s |
 | A borrow puts a Morpho loan under its line | 10 | 70% | 100% | 100% | 2.0 s |
-| A market on Base resolves | 29 | 41% | 97% | 100% | 2.6 s |
+| A market on Base resolves | 30 | 40% | 97% | 100% | 2.6 s |
 | Chainlink's ETH/USD crosses a line | 1 | 0% | 100% | 100% | 1.2 s |
 | A Uniswap v4 trade takes ETH under a line | 1 | 0% | 100% | 100% | 1.2 s |
 | A market resolves on Ethereum Sepolia | 1 | 0% | 100% | 100% | 2 s |

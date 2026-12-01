@@ -187,7 +187,7 @@ const median = (xs: number[]) => {
 };
 const secs = (x: number, base200: boolean) => (base200 ? `${x.toFixed(1)} s` : `${Math.round(x)} s`);
 
-type MeasuredRow = { when: string; paid: string; values: number[]; base200: boolean; clock: string; extra?: string };
+type MeasuredRow = { key: string; when: string; paid: string; values: number[]; base200: boolean; clock: string; extra?: string };
 function measuredRows(): MeasuredRow[] {
   const rows: MeasuredRow[] = [];
   const delivered = latencyRows.filter((r) => r.outcome === "delivered");
@@ -198,34 +198,34 @@ function measuredRows(): MeasuredRow[] {
     ["base->uni", "USDC is sent on Base", "on Unichain, from its pool", "Base block to Unichain block"],
   ] as const) {
     const v = delivered.filter((r) => r.instant && r.direction === dir).map((r) => r.chainLoopS);
-    if (v.length) rows.push({ when, paid, values: v, base200: false, clock });
+    if (v.length) rows.push({ key: dir, when, paid, values: v, base200: false, clock });
   }
-  if (held.length) rows.push({ when: "A larger transfer, over the instant limit", paid: "after the origin confirms the deposit", values: held, base200: false, clock: "origin block to payout block" });
+  if (held.length) rows.push({ key: "larger", when: "A larger transfer, over the instant limit", paid: "after the origin confirms the deposit", values: held, base200: false, clock: "origin block to payout block" });
   const rescue = [
     ...((readJson(`rescue-${network}.json`)?.rescues ?? []) as { blockSeconds?: number; seconds: number }[]).map((r) => r.blockSeconds ?? r.seconds),
     ...((readJson(`benchmark-rescue-varied-${network}.json`)?.runs ?? []) as { seconds: number }[]).map((r) => r.seconds),
   ];
-  if (rescue.length) rows.push({ when: "A borrow puts a Morpho loan under its line", paid: "repaid on Base from USDC on Unichain", values: rescue, base200: true, clock: "Base blocks (200 ms)" });
+  if (rescue.length) rows.push({ key: "rescue", when: "A borrow puts a Morpho loan under its line", paid: "repaid on Base from USDC on Unichain", values: rescue, base200: true, clock: "Base blocks (200 ms)" });
   const ev = (allTriggerRuns ?? []) as Record<string, any>[];
   const base200 = (mode: string, extra?: (r: Record<string, any>) => boolean) =>
     ev.filter((r) => r.mode === mode && r.baseBlocks != null && (!extra || extra(r))).map((r) => r.baseBlocks * 0.2);
   const market = base200("market", (r) => r.outcome === "yes");
-  if (market.length) rows.push({ when: "A market on Base resolves", paid: "on Base, from an escrow on Unichain", values: market, base200: true, clock: "Base blocks (200 ms)" });
+  if (market.length) rows.push({ key: "market", when: "A market on Base resolves", paid: "on Base, from an escrow on Unichain", values: market, base200: true, clock: "Base blocks (200 ms)" });
   const price = base200("price");
-  if (price.length) rows.push({ when: "Chainlink's ETH/USD crosses a line", paid: "on Base, from an escrow on Unichain", values: price, base200: true, clock: "Base blocks (200 ms)" });
+  if (price.length) rows.push({ key: "price", when: "Chainlink's ETH/USD crosses a line", paid: "on Base, from an escrow on Unichain", values: price, base200: true, clock: "Base blocks (200 ms)" });
   const uniswap = base200("uniswap", (r) => r.arrivedAs === "ETH");
-  if (uniswap.length) rows.push({ when: "A Uniswap v4 trade takes ETH under a line", paid: "on Base as ETH, swapped on arrival", values: uniswap, base200: true, clock: "Base blocks (200 ms)" });
+  if (uniswap.length) rows.push({ key: "uniswap", when: "A Uniswap v4 trade takes ETH under a line", paid: "on Base as ETH, swapped on arrival", values: uniswap, base200: true, clock: "Base blocks (200 ms)" });
   const three = ev.filter((r) => r.mode === "three" && r.seconds != null).map((r) => r.seconds as number);
-  if (three.length) rows.push({ when: "A market resolves on Ethereum Sepolia", paid: "on Base, from an escrow on Unichain", values: three, base200: false, clock: "Ethereum block to Base block" });
+  if (three.length) rows.push({ key: "three", when: "A market resolves on Ethereum Sepolia", paid: "on Base, from an escrow on Unichain", values: three, base200: false, clock: "Ethereum block to Base block" });
   const next = [
     ...ev.filter((r) => r.mode === "chain" && r.second?.seconds != null).map((r) => r.second.seconds as number),
     ...ev.filter((r) => r.mode === "paid" && r.next?.seconds != null).map((r) => r.next.seconds as number),
   ];
-  if (next.length) rows.push({ when: "Clearline pays someone on Base", paid: "the next payment, on Unichain, from an escrow on Base", values: next, base200: false, clock: "Base block to Unichain block" });
+  if (next.length) rows.push({ key: "next", when: "Clearline pays someone on Base", paid: "the next payment, on Unichain, from an escrow on Base", values: next, base200: false, clock: "Base block to Unichain block" });
   const lp = ((readJson(`benchmark-lp-${network}.json`)?.runs ?? []) as { seconds: number }[]).map((r) => r.seconds);
-  if (lp.length) rows.push({ when: "USDC lands in a short pool while an LP waits", paid: "the LP, on that chain", values: lp, base200: false, clock: "Unichain blocks (1 s)" });
+  if (lp.length) rows.push({ key: "lp", when: "USDC lands in a short pool while an LP waits", paid: "the LP, on that chain", values: lp, base200: false, clock: "Unichain blocks (1 s)" });
   const settle = ((readJson(`settlement-${network}.json`)?.runs ?? []) as { afterPayout: number }[]).map((r) => r.afterPayout);
-  if (settle.length) rows.push({ when: "A transfer is paid out", paid: "its escrow settles into the origin's pool", values: settle, base200: false, clock: "payout block to settlement block" });
+  if (settle.length) rows.push({ key: "settle", when: "A transfer is paid out", paid: "its escrow settles into the origin's pool", values: settle, base200: false, clock: "payout block to settlement block" });
   return rows;
 }
 
@@ -272,6 +272,23 @@ function writeReadmeTable() {
   writeBetween("README.md", "measured", table);
   writeBetween("docs/LATENCY.md", "measured", table);
   writeBetween("docs/LATENCY.md", "spread", measuredSpread());
+  writeSiteMeasured();
+}
+
+// The same rows for the site's Proof page: web/src/data/measured.json.
+function writeSiteMeasured() {
+  const dir = resolve(outDir, "web", "src", "data");
+  if (!existsSync(dir)) return;
+  const rows = measuredRows().map((r) => {
+    const v = [...r.values].sort((a, b) => a - b);
+    const m = median(v);
+    const within1 = Math.round((v.filter((x) => x <= 1 + 1e-9).length / v.length) * 100);
+    return { key: r.key, when: r.when, paid: r.paid, runs: v.length, median: secs(m, r.base200 || !Number.isInteger(m)),
+      fastest: secs(v[0], r.base200), slowest: secs(v[v.length - 1], r.base200), within1, clock: r.clock };
+  });
+  const cb = readJson(`callbacks-${network}.json`);
+  const reliability = cb ? { callbacks: cb.callbacks, orders: cb.orders, resent: cb.resent, ended: cb.ended } : null;
+  writeFileSync(resolve(dir, "measured.json"), JSON.stringify({ rows, reliability }, null, 2) + "\n");
 }
 
 function latencyTable(s: Summary | undefined): string {
