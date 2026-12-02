@@ -34,6 +34,6 @@ run() {
     if [ "$fails" -ge 3 ]; then echo "3 failures in a row: stopping"; exit 1; fi
   fi
 }
-if [ "$from" = market ]; then for i in $(seq 1 10); do run trigger -- --mode market --outcome yes --amount 100-300; done; fi
+if [ "$from" = market ]; then for i in $(seq 1 ${MARKETS:-10}); do run trigger -- --mode market --outcome yes --amount 100-300; done; fi
 for i in $(seq 1 8); do run trigger -- --mode uniswap --amount 100-250 --sell 0.04; done
 echo "== $(date +%H:%M:%S) all done"

@@ -37,11 +37,11 @@
       "key": "market",
       "when": "A market on Base resolves",
       "paid": "on Base, from an escrow on Unichain",
-      "runs": 35,
+      "runs": 44,
       "median": "1.2 s",
       "fastest": "0.6 s",
       "slowest": "2.6 s",
-      "within1": 43,
+      "within1": 36,
       "clock": "Base blocks (200 ms)"
     },
     {
@@ -59,11 +59,11 @@
       "key": "uniswap",
       "when": "A Uniswap v4 trade takes ETH under a line",
       "paid": "on Base as ETH, swapped on arrival",
-      "runs": 16,
+      "runs": 24,
       "median": "1.4 s",
-      "fastest": "0.8 s",
+      "fastest": "0.6 s",
       "slowest": "2.4 s",
-      "within1": 19,
+      "within1": 33,
       "clock": "Base blocks (200 ms)"
     },
     {
@@ -120,9 +120,9 @@
     "slowest": 72
   },
   "reliability": {
-    "callbacks": 2279,
-    "orders": 1133,
+    "callbacks": 2315,
+    "orders": 1151,
     "resent": 0,
-    "ended": 1133
+    "ended": 1151
   }
 }

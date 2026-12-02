@@ -34,9 +34,9 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 | USDC is sent on Unichain | on Base, from its pool | 439 | **1 s** | 0 s to 2 s | Unichain block to Base block |
 | USDC is sent on Base | on Unichain, from its pool | 475 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 25 | **1.0 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
-| A market on Base resolves | on Base, from an escrow on Unichain | 35 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
+| A market on Base resolves | on Base, from an escrow on Unichain | 44 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 3 | **1.0 s** | 0.8 s to 1.2 s | Base blocks (200 ms) |
-| A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 16 | **1.4 s** | 0.8 s to 2.4 s | Base blocks (200 ms) |
+| A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 24 | **1.4 s** | 0.6 s to 2.4 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 11 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 26 | **3 s** | 2 s to 6 s | Base block to Unichain block |
 | USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
@@ -44,7 +44,7 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 
 **Over 1,500 USDC,** a transfer waits on purpose: the hub holds it 60 s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about 10 s later (6 runs, 65 to 72 s in all). Below that amount, the pool takes the risk and pays at once.
 
-**Reliability:** the hub has sent 2,279 callbacks for 1,133 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
+**Reliability:** the hub has sent 2,315 callbacks for 1,151 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
 <!-- measured:end -->
 
 To check a row by hand, [JUDGES.md](JUDGES.md#check-one-run-per-row) links the run at its median, each
