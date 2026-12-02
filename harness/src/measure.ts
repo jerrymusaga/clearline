@@ -138,10 +138,22 @@ export const HUB_FLOOR = parseEther(process.env.HUB_FLOOR ?? "0.5");
  * On 2026-11-29 a benchmark that checked neither drained the hub into debt in about an hour.
  */
 export async function assertFunded(lasna: Ctx["lasna"], who: Address, name: string, floor = HUB_FLOOR) {
+  // Lasna's RPC drops requests now and then: retry a read rather than count a failed one as zero, which
+  // once stopped a campaign over a hub that held 103 REACT in reserves.
+  const read = async <T>(f: () => Promise<T>): Promise<T> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await f();
+      } catch (e) {
+        if (attempt >= 5) throw e;
+        await sleep(1000 * attempt);
+      }
+    }
+  };
   const [balance, reserves, debt] = await Promise.all([
-    lasna.getBalance({ address: who }),
-    lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "reserves", args: [who] }).catch(() => 0n),
-    lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "debt", args: [who] }).catch(() => 0n),
+    read(() => lasna.getBalance({ address: who })),
+    read(() => lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "reserves", args: [who] })),
+    read(() => lasna.readContract({ address: SYSTEM, abi: payableAbi, functionName: "debt", args: [who] })),
   ]);
   if (debt > 0n) throw new Error(`${name} owes ${formatEther(debt)} REACT and is not reacting: fund it (system depositTo) before going on`);
   if (balance + reserves < floor) {

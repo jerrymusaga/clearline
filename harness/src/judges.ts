@@ -191,51 +191,92 @@ const median = (xs: number[]) => {
 };
 const secs = (x: number, base200: boolean) => (base200 ? `${x.toFixed(1)} s` : `${Math.round(x)} s`);
 
-type MeasuredRow = { key: string; when: string; paid: string; values: number[]; base200: boolean; clock: string; extra?: string };
+/** One step of a recorded run: what happened, on which chain, in which transaction. */
+type Step = { what: string; chain: string; tx: string };
+/** A recorded run: its time, and the transactions that start it, react to it and end it. */
+type Run = { v: number; amount?: number; steps: Step[] };
+type MeasuredRow = { key: string; when: string; paid: string; values: number[]; runs: Run[]; base200: boolean; clock: string; extra?: string };
+const LEG: Record<string, string> = { base: "base", uni: "uni", "base->uni": "base", "uni->base": "uni" };
+const st = (what: string, x?: { chain?: string; tx?: string | null } | null, chain?: string): Step[] =>
+  x?.tx ? [{ what, chain: chain ?? x.chain ?? "", tx: x.tx }] : [];
 function measuredRows(): MeasuredRow[] {
   const rows: MeasuredRow[] = [];
+  const push = (r: Omit<MeasuredRow, "values">) => { if (r.runs.length) rows.push({ ...r, values: r.runs.map((x) => x.v) }); };
   const delivered = latencyRows.filter((r) => r.outcome === "delivered");
-  const held = delivered.filter((r) => !r.instant && Number(r.amount) > heldOver).map((r) => r.chainLoopS);
+  const transfer = (r: Row): Run => {
+    const [from, to] = r.direction.split("->");
+    return { v: r.chainLoopS, amount: Number(r.amount), steps: [...st("sent", { chain: LEG[from], tx: r.openTx }), ...st("Reactive", { chain: "lasna", tx: r.lasnaTx }), ...st("paid", { chain: LEG[to], tx: r.deliverTx })] };
+  };
   // One row per direction: the paying chain's block time shows (Base 200 ms, Unichain 1 s).
   for (const [dir, when, paid, clock] of [
     ["uni->base", "USDC is sent on Unichain", "on Base, from its pool", "Unichain block to Base block"],
     ["base->uni", "USDC is sent on Base", "on Unichain, from its pool", "Base block to Unichain block"],
   ] as const) {
-    const v = delivered.filter((r) => r.instant && r.direction === dir).map((r) => r.chainLoopS);
-    if (v.length) rows.push({ key: dir, when, paid, values: v, base200: false, clock });
+    push({ key: dir, when, paid, runs: delivered.filter((r) => r.instant && r.direction === dir).map(transfer), base200: false, clock });
   }
   // Over the instant allowance the hub holds a payment for finalityDelay (60 s on the testnet hub), then checks
   // the deposit is still on the origin and pays: the row says so, and how long after the hold it was paid.
+  // Only runs above the current allowance count: runs held under an older, smaller one would not back it.
   const HOLD_S = 60;
+  const held = delivered.filter((r) => !r.instant && Number(r.amount) > heldOver).map(transfer);
   if (held.length)
-    rows.push({ key: "larger", when: "A transfer over the instant allowance", paid: `held ${HOLD_S} s for the origin to settle, then paid on the other chain`,
-      values: held, base200: false, clock: "origin block to payout block", extra: `paid ${Math.round(median(held) - HOLD_S)} s after the hold` });
-  const rescue = [
-    ...((readJson(`rescue-${network}.json`)?.rescues ?? []) as { blockSeconds?: number; seconds: number }[]).map((r) => r.blockSeconds ?? r.seconds),
-    ...((readJson(`benchmark-rescue-varied-${network}.json`)?.runs ?? []) as { seconds: number }[]).map((r) => r.seconds),
+    push({ key: "larger", when: "A transfer over the instant allowance", paid: `held ${HOLD_S} s for the origin to settle, then paid on the other chain`,
+      runs: held, base200: false, clock: "origin block to payout block", extra: `paid ${Math.round(median(held.map((r) => r.v)) - HOLD_S)} s after the hold` });
+  const rescue: Run[] = [
+    ...((readJson(`rescue-${network}.json`)?.rescues ?? []) as Record<string, any>[]).map((r) => ({
+      v: r.blockSeconds ?? r.seconds, amount: Number(r.repaidUsdc), steps: [...st("borrow", r.trigger), ...st("Reactive", r.release), ...st("repaid", r.payout)] })),
+    ...((readJson(`benchmark-rescue-varied-${network}.json`)?.runs ?? []) as Record<string, any>[]).map((r) => ({
+      v: r.seconds, amount: r.repaid, steps: [...st("borrow", r.borrow, "base"), ...st("Reactive", { tx: r.release }, "lasna"), ...st("repaid", r.payout, "base")] })),
   ];
-  if (rescue.length) rows.push({ key: "rescue", when: "A borrow puts a Morpho loan under its line", paid: "repaid on Base from USDC on Unichain", values: rescue, base200: true, clock: "Base blocks (200 ms)" });
+  push({ key: "rescue", when: "A borrow puts a Morpho loan under its line", paid: "repaid on Base from USDC on Unichain", runs: rescue, base200: true, clock: "Base blocks (200 ms)" });
   const ev = (allTriggerRuns ?? []) as Record<string, any>[];
-  const base200 = (mode: string, extra?: (r: Record<string, any>) => boolean) =>
-    ev.filter((r) => r.mode === mode && r.baseBlocks != null && (!extra || extra(r))).map((r) => r.baseBlocks * 0.2);
-  const market = base200("market", (r) => r.outcome === "yes");
-  if (market.length) rows.push({ key: "market", when: "A market on Base resolves", paid: "on Base, from an escrow on Unichain", values: market, base200: true, clock: "Base blocks (200 ms)" });
-  const price = base200("price");
-  if (price.length) rows.push({ key: "price", when: "Chainlink's ETH/USD crosses a line", paid: "on Base, from an escrow on Unichain", values: price, base200: true, clock: "Base blocks (200 ms)" });
-  const uniswap = base200("uniswap", (r) => r.arrivedAs === "ETH");
-  if (uniswap.length) rows.push({ key: "uniswap", when: "A Uniswap v4 trade takes ETH under a line", paid: "on Base as ETH, swapped on arrival", values: uniswap, base200: true, clock: "Base blocks (200 ms)" });
-  const three = ev.filter((r) => r.mode === "three" && r.seconds != null).map((r) => r.seconds as number);
-  if (three.length) rows.push({ key: "three", when: "A market resolves on Ethereum Sepolia", paid: "on Base, from an escrow on Unichain", values: three, base200: false, clock: "Ethereum block to Base block" });
-  const next = [
-    ...ev.filter((r) => r.mode === "chain" && r.second?.seconds != null).map((r) => r.second.seconds as number),
-    ...ev.filter((r) => r.mode === "paid" && r.next?.seconds != null).map((r) => r.next.seconds as number),
-  ];
-  if (next.length) rows.push({ key: "next", when: "Clearline pays someone on Base", paid: "the next payment, on Unichain, from an escrow on Base", values: next, base200: false, clock: "Base block to Unichain block" });
-  const lp = ((readJson(`benchmark-lp-${network}.json`)?.runs ?? []) as { seconds: number }[]).map((r) => r.seconds);
-  if (lp.length) rows.push({ key: "lp", when: "USDC lands in a short pool while an LP waits", paid: "the LP, on that chain", values: lp, base200: false, clock: "Unichain blocks (1 s)" });
-  const settle = ((readJson(`settlement-${network}.json`)?.runs ?? []) as { afterPayout: number }[]).map((r) => r.afterPayout);
-  if (settle.length) rows.push({ key: "settle", when: "A transfer is paid out", paid: "its escrow settles into the origin's pool", values: settle, base200: false, clock: "payout block to settlement block" });
+  const triggered = (r: Record<string, any>, event: string): Step[] =>
+    [...st(event, r.event), ...st("Reactive", r.release ?? r.decided), ...st("paid", r.outcomeTx)];
+  const base200 = (mode: string, event: string, extra?: (r: Record<string, any>) => boolean): Run[] =>
+    ev.filter((r) => r.mode === mode && r.baseBlocks != null && (!extra || extra(r))).map((r) => ({ v: r.baseBlocks * 0.2, amount: Number(r.amount) / 1e6, steps: triggered(r, event) }));
+  push({ key: "market", when: "A market on Base resolves", paid: "on Base, from an escrow on Unichain", runs: base200("market", "resolved", (r) => r.outcome === "yes"), base200: true, clock: "Base blocks (200 ms)" });
+  push({ key: "price", when: "Chainlink's ETH/USD crosses a line", paid: "on Base, from an escrow on Unichain", runs: base200("price", "price update"), base200: true, clock: "Base blocks (200 ms)" });
+  push({ key: "uniswap", when: "A Uniswap v4 trade takes ETH under a line", paid: "on Base as ETH, swapped on arrival", runs: base200("uniswap", "trade", (r) => r.arrivedAs === "ETH"), base200: true, clock: "Base blocks (200 ms)" });
+  push({ key: "three", when: "A market resolves on Ethereum Sepolia", paid: "on Base, from an escrow on Unichain", base200: false, clock: "Ethereum block to Base block",
+    runs: ev.filter((r) => r.mode === "three" && r.seconds != null).map((r) => ({ v: r.seconds as number, amount: Number(r.amount) / 1e6, steps: triggered(r, "resolved") })) });
+  push({ key: "next", when: "Clearline pays someone on Base", paid: "the next payment, on Unichain, from an escrow on Base", base200: false, clock: "Base block to Unichain block",
+    runs: [
+      ...ev.filter((r) => r.mode === "chain" && r.second?.seconds != null).map((r) => ({
+        v: r.second.seconds as number, amount: Number(r.amount) / 1e6, steps: [...st("paid on Base", r.first?.paid), ...st("Reactive", r.second.release), ...st("next paid", r.second.paid)] })),
+      ...ev.filter((r) => r.mode === "paid" && r.next?.seconds != null).map((r) => ({
+        v: r.next.seconds as number, amount: Number(r.amount) / 1e6, steps: [...st("paid on Base", r.transfer?.paid), ...st("Reactive", r.next.release), ...st("next paid", r.next.paid)] })),
+    ] });
+  push({ key: "lp", when: "USDC lands in a short pool while an LP waits", paid: "the LP, on that chain", base200: false, clock: "Unichain blocks (1 s)",
+    runs: ((readJson(`benchmark-lp-${network}.json`)?.runs ?? []) as Record<string, any>[]).map((r) => ({
+      v: r.seconds, steps: [...st("USDC lands", r.settled), ...st("LP paid", r.paid)] })) });
+  push({ key: "settle", when: "A transfer is paid out", paid: "its escrow settles into the origin's pool", base200: false, clock: "payout block to settlement block",
+    runs: ((readJson(`settlement-${network}.json`)?.runs ?? []) as Record<string, any>[]).map((r) => ({
+      v: r.afterPayout, steps: st("settled", { tx: r.settleTx }, LEG[r.from] ?? r.from) })) });
   return rows;
+}
+
+/** Of the runs that took `target` (the nearest time to it), the one that moved the most USDC. */
+function runAt(r: MeasuredRow, target: number): Run | undefined {
+  const gap = (x: Run) => Math.abs(x.v - target);
+  const best = Math.min(...r.runs.map(gap));
+  return r.runs.filter((x) => gap(x) === best).sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0))[0];
+}
+
+/** For JUDGES.md: per row of the table, the run at its median and its fastest run, each the largest amount
+ *  at that time, every transaction a link. */
+function checkOneTable(): string {
+  const rows = measuredRows();
+  if (!rows.length) return "";
+  const usd = (a?: number) => (a == null || !Number.isFinite(a) ? "" : `${a.toLocaleString("en-US", { maximumFractionDigits: 2 })} USDC`);
+  const line = (when: string, which: string, run: Run | undefined, base200: boolean) =>
+    run ? `| ${when} | ${which} | ${secs(run.v, base200)} | ${usd(run.amount)} | ${run.steps.map((x) => `${x.what} ${txLink(x.chain, x.tx)}`).join(" → ")} |` : "";
+  const lines = rows.flatMap((r) => {
+    const when = r.key === "larger" ? `A transfer over ${heldOver.toLocaleString("en-US")} USDC` : r.when;
+    const med = runAt(r, median(r.values));
+    const fast = runAt(r, Math.min(...r.values));
+    return [line(when, "median", med, r.base200), fast && med && fast.v < med.v ? line("", "fastest", fast, r.base200) : ""];
+  });
+  return ["| When | Run | Time | Amount | Its transactions |", "|---|---|---|---|---|", ...lines.filter(Boolean)].join("\n");
 }
 
 // Transfers over the instant allowance are a rare, deliberate wait, not a headline time: they leave the
@@ -264,7 +305,7 @@ function measuredTable(settings?: HubSettings): string {
   });
   const cb = readJson(`callbacks-${network}.json`);
   const reliability = cb
-    ? `\n\n**Reliability:** the hub has sent ${cb.callbacks.toLocaleString("en-US")} callbacks for ${cb.orders} orders on these contracts. ${cb.resent === 0 ? "None needed a second try" : `${cb.resent} needed a second try`}, and ${cb.ended === cb.orders ? "every order ended" : `${cb.ended} of ${cb.orders} orders ended`}: paid and settled, or refunded in full (\`npm run callbacks\`).`
+    ? `\n\n**Reliability:** the hub has sent ${cb.callbacks.toLocaleString("en-US")} callbacks for ${cb.orders.toLocaleString("en-US")} orders on these contracts. ${cb.resent === 0 ? "None needed a second try" : `${cb.resent} needed a second try`}, and ${cb.ended === cb.orders ? "every order ended" : `${cb.ended} of ${cb.orders} orders ended`}: paid and settled, or refunded in full (\`npm run callbacks\`).`
     : "";
   return [
     "| When | Paid | Runs | Median | Range | Clock |",
@@ -448,6 +489,14 @@ ${others.length ? others.map((x) => (x.skipped ? skippedFlow(x) : `### ${x.title
 ## 6. Latency
 
 How it is measured: [docs/LATENCY.md](docs/LATENCY.md). Raw rows, with all three transaction hashes per order, are in \`harness/results/\`.
+
+### Check one run per row
+
+For each row of the table, the run at its median and its fastest run; where several runs took that time,
+the one that moved the most USDC. Every transaction links to its explorer, and the time is the same two
+block timestamps the table uses.
+
+${checkOneTable()}
 
 ${latencyTable(latency)}
 

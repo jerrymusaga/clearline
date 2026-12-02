@@ -31,10 +31,10 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 <!-- measured:start -->
 | When | Paid | Runs | Median | Range | Clock |
 |---|---|---|---|---|---|
-| USDC is sent on Unichain | on Base, from its pool | 215 | **1 s** | 0 s to 2 s | Unichain block to Base block |
-| USDC is sent on Base | on Unichain, from its pool | 247 | **2 s** | 1 s to 5 s | Base block to Unichain block |
+| USDC is sent on Unichain | on Base, from its pool | 439 | **1 s** | 0 s to 2 s | Unichain block to Base block |
+| USDC is sent on Base | on Unichain, from its pool | 475 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 25 | **1.0 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
-| A market on Base resolves | on Base, from an escrow on Unichain | 34 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
+| A market on Base resolves | on Base, from an escrow on Unichain | 35 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 3 | **1.0 s** | 0.8 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 16 | **1.4 s** | 0.8 s to 2.4 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 11 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
@@ -44,11 +44,12 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 
 **Over 1,500 USDC,** a transfer waits on purpose: the hub holds it 60 s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about 10 s later (6 runs, 65 to 72 s in all). Below that amount, the pool takes the risk and pays at once.
 
-**Reliability:** the hub has sent 1,241 callbacks for 617 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
+**Reliability:** the hub has sent 2,279 callbacks for 1,133 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
 <!-- measured:end -->
 
-Every run's transactions, on all three chains, are in [`harness/results/`](harness/results/) and
-[JUDGES.md](JUDGES.md); [docs/LATENCY.md](docs/LATENCY.md) has the method. All of it is reproducible:
+To check a row by hand, [JUDGES.md](JUDGES.md#check-one-run-per-row) links the run at its median, each
+transaction on its explorer. Every run's transactions, on all three chains, are in
+[`harness/results/`](harness/results/); [docs/LATENCY.md](docs/LATENCY.md) has the method. All of it is reproducible:
 `npm run latency`, `npm run trigger`, `npm run rescue-bench` and `npm run paths` in [`harness/`](harness/).
 
 ## Why it needs Reactive Omni
@@ -234,7 +235,7 @@ target, gross of Clearline's fee, and `RescueReceiver` on Base repays the loan i
 transaction. The market is WETH/USDC on Morpho Blue's own Base Sepolia deployment, at an 86% LLTV, priced by
 an oracle from Morpho's factory on Chainlink ETH/USD.
 
-A rescue on the v6 contracts, one of the ten in the benchmark:
+A rescue on the v6 contracts, one of the 25 in the benchmarks:
 
 | Step | Chain | Transaction |
 |---|---|---|
@@ -243,7 +244,8 @@ A rescue on the v6 contracts, one of the ten in the benchmark:
 | 5 Base blocks (1.0 s) after the borrow, the receiver repays 1.600332 USDC | Base Sepolia | [`0xe3d7f795…ea34`](https://sepolia.basescan.org/tx/0xe3d7f79572e41ae40ece3e86ca77d3c7880561ad143fc8ccce0816e6e574ea34) |
 | The released part settles from the reserve on Unichain | Unichain Sepolia | [`0x7e35d3ae…9681`](https://sepolia.uniscan.xyz/tx/0x7e35d3ae329fb7808402981ff92ab562d0d371e20826ceebb20da1406ba89681) |
 
-The ten: median 1.0 s, fastest 0.8 s, slowest 2.0 s ([benchmark](harness/results/benchmark-rescue-testnet.json)).
+The 25: median 1.0 s, fastest 0.6 s, slowest 2.0 s ([the first ten](harness/results/rescue-testnet.json),
+[fifteen more, each borrow a different size](harness/results/benchmark-rescue-varied-testnet.json)).
 Earlier deployments' rescues are archived under `harness/results/deployed-v5/` and `deployed-v4/`.
 
 **What watching costs.** Every event a reactive contract hears is a reaction it pays for. The first guard

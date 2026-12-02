@@ -10,8 +10,8 @@
   },
   "poolId": "0xb058b0f09667f66baedefd9e0c9a87e5894cc685d6f55cfb72346cefa7edaebf",
   "range": {
-    "tickLower": -202920,
-    "tickUpper": -201900
+    "tickLower": -203220,
+    "tickUpper": -202200
   },
-  "seeded": "0x4000054ef556522208b629e3658f31bd8caaf34440911b62d1870a3f694e2bb3"
+  "seeded": "0x45ad32d24454fbf72d929059d49f68e0ca7040118ac0ecabf7100619bcd00c9d"
 }

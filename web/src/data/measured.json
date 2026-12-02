@@ -4,18 +4,18 @@
       "key": "uni->base",
       "when": "USDC is sent on Unichain",
       "paid": "on Base, from its pool",
-      "runs": 215,
+      "runs": 439,
       "median": "1 s",
       "fastest": "0 s",
       "slowest": "2 s",
-      "within1": 95,
+      "within1": 96,
       "clock": "Unichain block to Base block"
     },
     {
       "key": "base->uni",
       "when": "USDC is sent on Base",
       "paid": "on Unichain, from its pool",
-      "runs": 247,
+      "runs": 475,
       "median": "2 s",
       "fastest": "1 s",
       "slowest": "5 s",
@@ -37,11 +37,11 @@
       "key": "market",
       "when": "A market on Base resolves",
       "paid": "on Base, from an escrow on Unichain",
-      "runs": 34,
+      "runs": 35,
       "median": "1.2 s",
       "fastest": "0.6 s",
       "slowest": "2.6 s",
-      "within1": 41,
+      "within1": 43,
       "clock": "Base blocks (200 ms)"
     },
     {
@@ -120,9 +120,9 @@
     "slowest": 72
   },
   "reliability": {
-    "callbacks": 1241,
-    "orders": 617,
+    "callbacks": 2279,
+    "orders": 1133,
     "resent": 0,
-    "ended": 617
+    "ended": 1133
   }
 }

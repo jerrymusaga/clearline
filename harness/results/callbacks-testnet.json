@@ -2,20 +2,20 @@
   "note": "Every callback the v6 hub sent for a transfer order, counted from its StageChanged events (attempt > 1 is a re-send after no acknowledgement within retryAfter). An order ends Settled, Refunded, WrittenOff or Dropped; any other last stage is still open.",
   "hub": "0x2CF487db192434d9f84e048d9e97d02c7693Ecd5",
   "fromBlock": "9186584",
-  "toBlock": "9743387",
-  "orders": 617,
-  "ended": 617,
+  "toBlock": "9757793",
+  "orders": 1133,
+  "ended": 1133,
   "open": [],
-  "callbacks": 1241,
+  "callbacks": 2279,
   "resent": 0,
   "stuck": 0,
   "finals": {
-    "Settled": 603,
+    "Settled": 1119,
     "Refunded": 14
   },
   "paths": {
-    "Delivering > Settling > Settled": 592,
-    "Delayed > Confirming > Delivering > Settling > Settled": 7,
+    "Delivering > Settling > Settled": 1102,
+    "Delayed > Confirming > Delivering > Settling > Settled": 13,
     "Delayed > Settling > Settled": 1,
     "Delivering > Queued > Expiring > Refunding > Refunded": 1,
     "Delivering > Queued > Settling > Settled": 3,
@@ -23,15 +23,15 @@
   },
   "byStage": {
     "Delivering": {
-      "sent": 616,
+      "sent": 1132,
       "resent": 0
     },
     "Settling": {
-      "sent": 603,
+      "sent": 1119,
       "resent": 0
     },
     "Confirming": {
-      "sent": 7,
+      "sent": 13,
       "resent": 0
     },
     "Expiring": {
