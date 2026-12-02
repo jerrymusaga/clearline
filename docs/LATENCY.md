@@ -9,9 +9,9 @@ blocks of both. The table is generated from the evidence in [`harness/results/`]
 |---|---|---|---|---|---|
 | USDC is sent on Unichain | on Base, from its pool | 182 | **1 s** | 0 s to 2 s | Unichain block to Base block |
 | USDC is sent on Base | on Unichain, from its pool | 224 | **2 s** | 1 s to 5 s | Base block to Unichain block |
-| A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 10 | **1.0 s** | 0.8 s to 2.0 s | Base blocks (200 ms) |
+| A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 25 | **1.0 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 34 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
-| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 1 | **1.2 s** | 1.2 s to 1.2 s | Base blocks (200 ms) |
+| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 3 | **1.0 s** | 0.8 s to 1.2 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 16 | **1.4 s** | 0.8 s to 2.4 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 11 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 26 | **3 s** | 2 s to 6 s | Base block to Unichain block |
@@ -20,7 +20,7 @@ blocks of both. The table is generated from the evidence in [`harness/results/`]
 
 **Over 500 USDC,** a transfer waits on purpose: the hub holds it 60 s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about 8 s later (6 runs, 66 to 69 s in all). Below that amount, the pool takes the risk and pays at once.
 
-**Reliability:** the hub has sent 321 callbacks for 160 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
+**Reliability:** the hub has sent 1,241 callbacks for 617 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
 <!-- measured:end -->
 
 ## How the runs spread
@@ -33,9 +33,9 @@ row's clock, and the slowest.
 |---|---|---|---|---|---|
 | USDC is sent on Unichain | 182 | 96% | 100% | 100% | 2 s |
 | USDC is sent on Base | 224 | 5% | 73% | 100% | 5 s |
-| A borrow puts a Morpho loan under its line | 10 | 70% | 100% | 100% | 2.0 s |
+| A borrow puts a Morpho loan under its line | 25 | 52% | 100% | 100% | 2.0 s |
 | A market on Base resolves | 34 | 41% | 97% | 100% | 2.6 s |
-| Chainlink's ETH/USD crosses a line | 1 | 0% | 100% | 100% | 1.2 s |
+| Chainlink's ETH/USD crosses a line | 3 | 67% | 100% | 100% | 1.2 s |
 | A Uniswap v4 trade takes ETH under a line | 16 | 19% | 94% | 100% | 2.4 s |
 | A market resolves on Ethereum Sepolia | 11 | 9% | 91% | 100% | 3 s |
 | Clearline pays someone on Base | 26 | 0% | 42% | 96% | 6 s |

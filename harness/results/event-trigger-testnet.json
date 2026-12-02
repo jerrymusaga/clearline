@@ -3040,7 +3040,165 @@
         "tx": "0x387dfc3e8560762132bb7ef07b024220674fab1ac974963656c714e2ead11672"
       },
       "baseBlocks": 4
+    },
+    {
+      "mode": "price",
+      "line": "1659.91882398",
+      "observed": "1659.28804531",
+      "amount": "4120000",
+      "standingId": "0x03a1bc7c1a7d1f73ea6bdee3ab287ad9f612913217f23a6524f79332f7ad3c64",
+      "opened": {
+        "chain": "uni",
+        "tx": "0x4914b095d5dab8feeb8787306f8d22e006afac121884688ae830539efbc41c57"
+      },
+      "confirmed": {
+        "chain": "lasna",
+        "tx": "0x9624470303023ad5075a1df643d9b03c890c874e52c75d6ddee202f1c17968a1"
+      },
+      "event": {
+        "chain": "base",
+        "tx": "0x1e916909ab5d6dd3f168c9a867cfd2e8f4e96d3b57929fea785a8444a6d77b6e"
+      },
+      "decided": {
+        "chain": "lasna",
+        "tx": "0xa7f003178c86858771265ed607974a82a525e9310f86643d4f1a1066c3ddbe5f"
+      },
+      "release": {
+        "chain": "lasna",
+        "tx": "0xc5b0fe84eb118935e161ea595d1e12df40506a69dfd8bb0000690a686f54ee1f"
+      },
+      "outcomeTx": {
+        "chain": "base",
+        "tx": "0x763294503f94b8552f36d79520cc4d84cce7e074f21e49c8a1bed1c590ffdb9a"
+      }
+    },
+    {
+      "mode": "price",
+      "line": "1661.28804531",
+      "observed": "1662.22660063",
+      "amount": "4490000",
+      "standingId": "0xb84d4fad69c4d172b7f28eaaa6c75f837641d84790e683e5393577e34f279e4c",
+      "opened": {
+        "chain": "uni",
+        "tx": "0x0f9beeaad431e77c401c4d30e9f9f3b52a59277174957be51a5620d0860ad25d"
+      },
+      "confirmed": {
+        "chain": "lasna",
+        "tx": "0x5071e1f3e1179fb13e8c3901e347c6985a318ccd57da8c39acf88699c8ebe326"
+      },
+      "event": {
+        "chain": "base",
+        "tx": "0x5a13d60d2e5c49e00623bde1c1537501903a3ce87d573f08a7ad630fa0373685"
+      },
+      "decided": {
+        "chain": "lasna",
+        "tx": "0x2318cf6df7b3b2851d8d79b036366e747bc24c5b546b0dc23fe82818b0bcec1b"
+      },
+      "release": {
+        "chain": "lasna",
+        "tx": "0x2318cf6df7b3b2851d8d79b036366e747bc24c5b546b0dc23fe82818b0bcec1b"
+      },
+      "outcomeTx": {
+        "chain": "base",
+        "tx": "0xe498ff7ed24cf85a86559ec62c01461f74e2b99b6034116d8b77cd2869a4c09b"
+      },
+      "baseBlocks": 4,
+      "seconds": 1
+    },
+    {
+      "mode": "price",
+      "line": "1657.64564629",
+      "observed": "1657.0873992",
+      "amount": "1240000",
+      "standingId": "0x3ad25b94b194d8a479acfc505292415fad7a676a513e12f27f77bb7299578089",
+      "opened": {
+        "chain": "uni",
+        "tx": "0xf921b4c60f7d2e23227ae6557d99d4bc07c67dc50f25e4d7365cce1cd3857595"
+      },
+      "confirmed": {
+        "chain": "lasna",
+        "tx": "0x925f96ad2751150a97d2c63d08992b4b5b16246be172be1abf59ce487ce9a9c7"
+      },
+      "event": {
+        "chain": "base",
+        "tx": "0xad50667918c74c34161b103fa92dfeaf9cfec0dd9f10f262d13df1f1da1d5d7f"
+      },
+      "decided": {
+        "chain": "lasna",
+        "tx": "0x1b3a9e9a1d25e59148119f6823c0738f24f541e2d52e2159bfdedaa95b45d148"
+      },
+      "release": {
+        "chain": "lasna",
+        "tx": "0xe9ddbf90f645eb138fe30452a237c8211e9759d0c0df324efc4648657e3e8ea0"
+      },
+      "outcomeTx": {
+        "chain": "base",
+        "tx": "0xdfb5f2d19be7d65d67f9d0756c1e9f80aa4adf99d4e2fe8eb7e31afa20ca7d42"
+      }
+    },
+    {
+      "mode": "price",
+      "line": "1659.0873992",
+      "observed": "1659.71713153",
+      "amount": "1240000",
+      "standingId": "0x05a6f0a883328a272a810ad3fc78bd0e677ae307fed6d637e1cd1c9a13bdd204",
+      "opened": {
+        "chain": "uni",
+        "tx": "0xfe19eb37cb55895c32ff030e7bc3b60c67d9f85f0725a6d810875b81e721ef54"
+      },
+      "confirmed": {
+        "chain": "lasna",
+        "tx": "0x3443a7ae615c71033134a3b11f32c40bdf11c99f3b7707d7b773511c760d5b12"
+      },
+      "event": {
+        "chain": "base",
+        "tx": "0x121954a416fa74eab6cf05e1e58774419617d2638d9f4c78dd6626aca4c7bd92"
+      },
+      "decided": {
+        "chain": "lasna",
+        "tx": "0x7ea1a1e3a30669cd83fa9857c58eea10d25ce1725366a7cf4058d166a5b0944c"
+      },
+      "release": {
+        "chain": "lasna",
+        "tx": "0x7ea1a1e3a30669cd83fa9857c58eea10d25ce1725366a7cf4058d166a5b0944c"
+      },
+      "outcomeTx": {
+        "chain": "base",
+        "tx": "0x3d5ed967877ee1660cc692b1f1a42ddd6ea98ff359c61463c880ccb214121294"
+      },
+      "baseBlocks": 5,
+      "seconds": 1
+    },
+    {
+      "mode": "price",
+      "line": "1667.53473232",
+      "observed": "1670.02767588",
+      "amount": "3100000",
+      "standingId": "0x6b6058305c0ab5f9cd5e303e190a56beec09c69312c9c1b1a205e87a03228e98",
+      "opened": {
+        "chain": "uni",
+        "tx": "0xb07f2056f9e4c9edc271397c40bc371222d3e17eaf0cb764ed8cc1a9bade045c"
+      },
+      "confirmed": {
+        "chain": "lasna",
+        "tx": "0xcf8e7e002c6e4ba7c781fc2a73b9cdbf6cf5e3677e7aa75961e1993aa5d4b04a"
+      },
+      "event": {
+        "chain": "base",
+        "tx": "0xdc63d5fefbdbb3fe3a96c5f22d034441b102a5301917f5bfcb50ebc5253b7e80"
+      },
+      "decided": {
+        "chain": "lasna",
+        "tx": "0x577a9664a95ae93c0f8798516effa23a6a105fe3344559ad95248b33ccea7169"
+      },
+      "release": {
+        "chain": "lasna",
+        "tx": "0x0ce907a4d2356b7900c771c368673720d1023c579f89bdc8fc3deb37480b0bbf"
+      },
+      "outcomeTx": {
+        "chain": "base",
+        "tx": "0xf3fe5533dc6db2444f10807e29e56abd2469e61b6f6ad4e7717b6f3ec42e3358"
+      }
     }
-  ],
-  "uniswapRecheck": "Every uniswap run's event and baseBlocks recomputed from the chains by npm run recheck-uniswap: the event is the swap that took the pool's price under the order's line (the line read from the order's own rule), checked against the price EventTrigger decided on."
+  ]
 }

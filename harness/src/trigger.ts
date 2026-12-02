@@ -94,8 +94,10 @@ async function open(rule: readonly [bigint, Address, bigint, bigint, number, num
 /** The payout on Base for a released order, timed from the deciding event's Base block. */
 async function payout(standingId: Hex, lasnaFrom: bigint, eventBlock: bigint) {
   const released = await waitFor("the release", async () => (await lasna.getLogs({ address: net.hub, event: hubAbi[2], args: { standingId }, fromBlock: lasnaFrom }))[0]);
+  // Base's RPC refuses ranges over 200 blocks, and the event can be minutes old when the price crossed
+  // before the escrow was confirmed: search in windows
   const paid = await waitFor("the payout on Base", async () =>
-    (await base.client.getLogs({ address: base.leg.spoke, event: spokeAbi[3], args: { orderId: released.args.orderId! }, fromBlock: eventBlock }))[0]);
+    (await logsSince(base.client, { address: base.leg.spoke, event: spokeAbi[3], args: { orderId: released.args.orderId! } }, eventBlock))[0]);
   const [a, b] = await Promise.all([base.client.getBlock({ blockNumber: eventBlock }), base.client.getBlock({ blockNumber: paid.blockNumber! })]);
   const baseBlocks = Number(paid.blockNumber! - eventBlock);
   console.log(`paid ${paid.args.amountOut} on Base ${baseBlocks} blocks (${(baseBlocks * 0.2).toFixed(1)} s) after the event: ${paid.transactionHash}`);

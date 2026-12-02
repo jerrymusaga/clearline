@@ -1,0 +1,284 @@
+{
+  "note": "Rescues at varied depths on the v6 contracts: each run borrows on Morpho Blue to take the protected loan's health to a random point under its 1.30 line (1.18 to 1.29), and RescueGuard repays it from the borrower's reserve on Unichain back to 1.45. Seconds are counted in Base Sepolia's 200 ms blocks, from the borrow's block to the repayment's block. Recorded with npm run rescue-bench.",
+  "hub": "0x2CF487db192434d9f84e048d9e97d02c7693Ecd5",
+  "guard": "0xC968c576a342BD76EEAE292361F79dbeef907A63",
+  "borrower": "0xaA7B6944272a98F29Bd00337A0602080522212B6",
+  "summary": {
+    "count": 15,
+    "median": 1.2,
+    "fastest": 0.6,
+    "slowest": 1.6
+  },
+  "runs": [
+    {
+      "borrow": {
+        "tx": "0x157e69411faaf7444ae8d02f31c28a1643f29b7982c6d65c5f8a5ffb68c3bddb",
+        "block": "66287949"
+      },
+      "release": "0xa60cabf77f75ed3a52878ac022512fe691217ea1e0c7ca30d3d968cbb6ef1b79",
+      "payout": {
+        "tx": "0xd705a48bf0d762cc463024da7d531c0a2ba92f107066a2870a5071b6e15433a0",
+        "block": "66287955"
+      },
+      "healthBefore": 1.7089,
+      "healthUnder": 1.2824,
+      "healthAfter": 1.459,
+      "borrowed": 3.354514,
+      "repaid": 1.6291,
+      "baseBlocks": 6,
+      "seconds": 1.2
+    },
+    {
+      "borrow": {
+        "tx": "0x9a07e35fa1d5b269ce77681921ae29b0f1d57adf7006051d3418a0e2a275e239",
+        "block": "66288138"
+      },
+      "release": "0xbcd5d6f8d866b8317165201536a7b41cc375f543ab7716860339c6911e0b718b",
+      "payout": {
+        "tx": "0x2f9ba6db9780f832cc66596d17a85bcc341e45a4570202efd5d35d3eb15edee6",
+        "block": "66288144"
+      },
+      "healthBefore": 1.459,
+      "healthUnder": 1.2789,
+      "healthAfter": 1.459,
+      "borrowed": 1.664277,
+      "repaid": 1.664277,
+      "baseBlocks": 6,
+      "seconds": 1.2
+    },
+    {
+      "borrow": {
+        "tx": "0xe714af2735882c2c198d36f4950850f419da505f4e56bffd662fb32719b36218",
+        "block": "66288324"
+      },
+      "release": "0xf966894cce689e413ddab3526cba9e43ebcffac15b1b35127429d535b85bc34d",
+      "payout": {
+        "tx": "0x5060b3bb0a1dc9da5d1d44dfd4d07483403faa60a001a587ea3dae4a279306bc",
+        "block": "66288329"
+      },
+      "healthBefore": 1.459,
+      "healthUnder": 1.2285,
+      "healthAfter": 1.459,
+      "borrowed": 2.217146,
+      "repaid": 2.217146,
+      "baseBlocks": 5,
+      "seconds": 1
+    },
+    {
+      "borrow": {
+        "tx": "0x2aff7a8186f5b3d0070caee37856146db6026aaf6afc979a224900dfcb923ab1",
+        "block": "66288522"
+      },
+      "release": "0x64cabd204e6390df7367eb899e5e64b389e1b58a5bfd903f79ced1796fe82d44",
+      "payout": {
+        "tx": "0xbc90ffa3fa2ba49944ac57ba70ec974477d5b4eb6656d2c53d86afaa12e2a942",
+        "block": "66288527"
+      },
+      "healthBefore": 1.454,
+      "healthUnder": 1.2813,
+      "healthAfter": 1.4476,
+      "borrowed": 1.592888,
+      "repaid": 1.540199,
+      "baseBlocks": 5,
+      "seconds": 1
+    },
+    {
+      "borrow": {
+        "tx": "0x07730b99f79e5460312ac27d5e2ba7cb1ab022ca36d286b0ac0fe8e87f9efe7e",
+        "block": "66288723"
+      },
+      "release": "0xd155649e68f2c419e3be30024c69bb0ce6bf7c6ba8dbe24e2600a0529adf0ad0",
+      "payout": {
+        "tx": "0x2eeb34a36259351137c9c56c2dbd81775fdce90755c0168d3f87f525efb425e3",
+        "block": "66288730"
+      },
+      "healthBefore": 1.4476,
+      "healthUnder": 1.2643,
+      "healthAfter": 1.4476,
+      "borrowed": 1.720442,
+      "repaid": 1.720442,
+      "baseBlocks": 7,
+      "seconds": 1.4
+    },
+    {
+      "borrow": {
+        "tx": "0x502dfb56333646c6c2f2ad0d74a976f5fb94f03a60f088ed0247d68caee3c83d",
+        "block": "66289284"
+      },
+      "release": "0xfa26a1babd30c033cd019e396e56e67cd661b5ffe47eb0848f88225a5d99b9f6",
+      "payout": {
+        "tx": "0x1b3bee72e2749677dd1bc17de8df9164b9677a1a7a33ab2997a82cec075f7849",
+        "block": "66289292"
+      },
+      "healthBefore": 1.4476,
+      "healthUnder": 1.2822,
+      "healthAfter": 1.4476,
+      "borrowed": 1.53079,
+      "repaid": 1.53079,
+      "baseBlocks": 8,
+      "seconds": 1.6
+    },
+    {
+      "borrow": {
+        "tx": "0x71109fd081e668631bae74b9e27bd2e4aa7528bd5bd0e0fdb3d55798c70dc426",
+        "block": "66289471"
+      },
+      "release": "0x99b64fbe5ffecaf68c34315e71fc570b8d0e1f69153aa6d14a8d9028ee4a7d06",
+      "payout": {
+        "tx": "0xb8681b0acf7d02c38a5131ea04c0e1f9f30852e154caa8e42f1a91200526bd05",
+        "block": "66289478"
+      },
+      "healthBefore": 1.4476,
+      "healthUnder": 1.2668,
+      "healthAfter": 1.4476,
+      "borrowed": 1.693633,
+      "repaid": 1.693633,
+      "baseBlocks": 7,
+      "seconds": 1.4
+    },
+    {
+      "borrow": {
+        "tx": "0x96dd0831afd4fbf53e0f08365c7f2972750adb3488d4fb52a3760f9d9891b798",
+        "block": "66289919"
+      },
+      "release": "0xd70f359829271d4d0117a477ab88d81c969c17caedf282dc8d41c3111d960096",
+      "payout": {
+        "tx": "0xbe91bb82ebe68fb7cc5795f7004a6b1976217cbeeca716e2efe1a557e3303e07",
+        "block": "66289925"
+      },
+      "healthBefore": 1.4476,
+      "healthUnder": 1.2443,
+      "healthAfter": 1.4476,
+      "borrowed": 1.938799,
+      "repaid": 1.938799,
+      "baseBlocks": 6,
+      "seconds": 1.2
+    },
+    {
+      "borrow": {
+        "tx": "0x40776a7dc25542f111d790aaa0978240d52434c3a1895f0b8161695d2e966e6a",
+        "block": "66290433"
+      },
+      "release": "0x90c83a675810d4c707be6ff11e5452f6ae6c09b1605fde17035facbb2653a1f0",
+      "payout": {
+        "tx": "0x4eed689b518923fcda1f6ca8e7c9fbab9c590b68b6f245e78a8e096757e8a037",
+        "block": "66290437"
+      },
+      "healthBefore": 1.4476,
+      "healthUnder": 1.1888,
+      "healthAfter": 1.4476,
+      "borrowed": 2.58322,
+      "repaid": 2.58322,
+      "baseBlocks": 4,
+      "seconds": 0.8
+    },
+    {
+      "borrow": {
+        "tx": "0x942faf6cd3f89bc211fe37d174ce2db0c91017bce4dc4de24f8d92be0b76b950",
+        "block": "66290717"
+      },
+      "release": "0x3ed63523f087a1f5e3c5d8d51255c81dd2fca2eefa4057dca57c1c878e2ef3bb",
+      "payout": {
+        "tx": "0x394288831c066e47606d11e0d54803a27e7726f8f50e3aa348c3e9bd79812a81",
+        "block": "66290720"
+      },
+      "healthBefore": 1.4454,
+      "healthUnder": 1.2023,
+      "healthAfter": 1.45,
+      "borrowed": 2.399034,
+      "repaid": 2.436622,
+      "baseBlocks": 3,
+      "seconds": 0.6
+    },
+    {
+      "borrow": {
+        "tx": "0x37e699e75495a6735b8e8a849cb3272ee5054653fb57046b0ba930aebb95cc1b",
+        "block": "66290901"
+      },
+      "release": "0x797ebe0d7c1957ce337fc92c11c98b334f46e6101efd4caaa3de5e5aa9f96909",
+      "payout": {
+        "tx": "0x49ad21a7983cd01bb8e44a9677aa5e4c310f26f2460d26698ec4fb1c994d685b",
+        "block": "66290909"
+      },
+      "healthBefore": 1.45,
+      "healthUnder": 1.279,
+      "healthAfter": 1.45,
+      "borrowed": 1.581251,
+      "repaid": 1.581251,
+      "baseBlocks": 8,
+      "seconds": 1.6
+    },
+    {
+      "borrow": {
+        "tx": "0x703c31599eeb89cc1206447e78a412e3d97c0ab902bf50d4699b8f2a3d012019",
+        "block": "66291092"
+      },
+      "release": "0x8627473fd567bf7bceb6ded8b8f70b7a24f5d8f0fcbdd98feddccfc0b1495ef6",
+      "payout": {
+        "tx": "0xc3b51ec8daac3fb55f12db7cb39b0e01367fef6315a9aea6c9280150f3f097aa",
+        "block": "66291095"
+      },
+      "healthBefore": 1.45,
+      "healthUnder": 1.2231,
+      "healthAfter": 1.45,
+      "borrowed": 2.194055,
+      "repaid": 2.194055,
+      "baseBlocks": 3,
+      "seconds": 0.6
+    },
+    {
+      "borrow": {
+        "tx": "0xc424564805574f737851552ffa09bc825c823163d74f86546865cd39b358d91f",
+        "block": "66291277"
+      },
+      "release": "0x2444ef9e779ad1e3f0fefc6f7d47f2c850c9b8d2d58c776c496771d56559f1a2",
+      "payout": {
+        "tx": "0x19f8f9778772171e57104c0879f40e42bc8cd743b2e02956c3d606980f0c82a3",
+        "block": "66291281"
+      },
+      "healthBefore": 1.45,
+      "healthUnder": 1.2457,
+      "healthAfter": 1.45,
+      "borrowed": 1.93968,
+      "repaid": 1.93968,
+      "baseBlocks": 4,
+      "seconds": 0.8
+    },
+    {
+      "borrow": {
+        "tx": "0x360888dbe57cbd1e8c813b585cb1e5520753cc19a690a040056ea60435f0f259",
+        "block": "66291462"
+      },
+      "release": "0xe70c918f0c1c24100aef8db09ac4ad78de9b3d8a9e32cf1c8f518faec5ea3a54",
+      "payout": {
+        "tx": "0x59bfe42ad4d01df9c1d5698359f4a972cef5b56956e6bd0468c7889403a8f1a9",
+        "block": "66291468"
+      },
+      "healthBefore": 1.45,
+      "healthUnder": 1.2498,
+      "healthAfter": 1.45,
+      "borrowed": 1.894518,
+      "repaid": 1.894518,
+      "baseBlocks": 6,
+      "seconds": 1.2
+    },
+    {
+      "borrow": {
+        "tx": "0xcba526e03ca9cf89ee1fed01ba985c2a9649f706bb430abe65d037416fdcea33",
+        "block": "66291643"
+      },
+      "release": "0xa9b881d13a36fc9ee10817e4127f0d5343d1c0921454590d4af8394539820fae",
+      "payout": {
+        "tx": "0x4231144fea9a974c9d82ca37c2fc289b1113904a749d0e7ef489eb37ae045754",
+        "block": "66291650"
+      },
+      "healthBefore": 1.4477,
+      "healthUnder": 1.266,
+      "healthAfter": 1.45,
+      "borrowed": 1.698175,
+      "repaid": 1.7163,
+      "baseBlocks": 7,
+      "seconds": 1.4
+    }
+  ]
+}
