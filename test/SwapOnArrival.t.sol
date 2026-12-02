@@ -53,9 +53,10 @@ contract SwapOnArrivalForkTest is Test {
         vm.createSelectFork(rpc);
         forked = true;
         receiver = new SwapOnArrival(MANAGER, USDC, address(this)); // this test plays the vault
-        // a pool of our own (an unusual fee, so it is certainly new): native ETH and USDC, at $3,000
+        // a pool of our own, native ETH and USDC at $3,000. Its fee is one no one uses: 3333 was the first
+        // choice until the harness made its live benchmark pool with it (npm run uniswap -- setup).
         key = PoolKey({
-            currency0: address(0), currency1: address(USDC), fee: 3333, tickSpacing: 60, hooks: address(0)
+            currency0: address(0), currency1: address(USDC), fee: 4441, tickSpacing: 60, hooks: address(0)
         });
         IPoolManagerInit(address(MANAGER)).initialize(key, ETH_AT_3000);
         deal(address(USDC), address(this), 100_000e6);
@@ -82,7 +83,7 @@ contract SwapOnArrivalForkTest is Test {
         if (!forked) return;
         (bool ok, uint256 gasUsed) = _payout(30e6, abi.encode(key, alice, uint256(0)));
         assertTrue(ok, "payout call");
-        // 30 USDC at about $3,000, less the 0.3333% fee and a little price impact
+        // 30 USDC at about $3,000, less the 0.4441% fee and a little price impact
         assertGt(alice.balance, 0.0098 ether, "ETH arrived");
         assertLt(alice.balance, 0.01 ether);
         assertEq(USDC.balanceOf(address(receiver)), 0, "nothing left behind");

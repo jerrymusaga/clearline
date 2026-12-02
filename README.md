@@ -325,6 +325,7 @@ src/
   conditions/EventTrigger.sol   a condition anyone can name: pay or refund on one event, by a rule
   examples/ScheduledPayout.sol  a minimal condition: pays a standing order out in parts on a schedule
   examples/DemoMarket.sol    a testnet market whose results EventTrigger demos act on
+  receivers/SwapOnArrival.sol   swaps a payout into ETH on Uniswap v4 as it lands, or passes the USDC on
   interfaces/                IClearlineHub, IClearlineSpoke, IClearlineCondition, IClearlineRecipient
   libraries/OrderLib.sol     the order, the standing order and their ids
 test/
@@ -341,39 +342,58 @@ test/
   EventTrigger.t.sol         rules, pay or refund, filters, the gas of the busiest reaction, retries
   Rescue.t.sol               Rescue end to end against Morpho and Chainlink stand-ins: rescues, a crash
                              under 16 loans, the guard's three speeds
+  ScheduledPayout.t.sol      the example condition: one part per period, cancel and refund the rest
+  SwapOnArrival.t.sol        paid as ETH; paid as USDC when the minimum is missed or ETH is refused
   invariant/                 random multi-chain traffic with safety and liveness invariants
 script/
+  setup.sh                   installs the pinned Solidity libraries into lib/ (run once after cloning)
   Deploy.s.sol               DeployHub, DeploySpoke, DeployResolver, ConfigureHub
   deploy.sh                  full testnet deploy, resumable from a failed step
   DeployRescue.s.sol         the guard on Lasna; Morpho's oracle, a market and the receiver on Base
   deploy-rescue.sh           Rescue on top of a deployment
+  DeployConditions.s.sol     EventTrigger and the ScheduledPayout example on Lasna
+  DeploySwapOnArrival.s.sol  the Uniswap v4 receiver on Base
+  Local.s.sol                the same contracts on the local devnet
   verify.sh                  Sourcify verification of every deployed contract
 web/                         the web app: landing page, Send, Pay when, Rescue, Pool, Proof, Build (Next.js)
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
-                             event benchmarks (trigger, rescue-bench), traffic bot, flow recorder
-                             (paths), an ERC-7683 solver, recipes, JUDGES.md / write-up generator
+                             event benchmarks (trigger, rescue-bench, bench-all.sh, bench-big.sh),
+                             traffic bot, flow recorder (paths), an ERC-7683 solver, recipes,
+                             JUDGES.md / write-up generator
 docs/                        BUILD.md (four recipes), ARCHITECTURE.md, LATENCY.md, SECURITY.md,
                              CONDITIONS.md (writing a condition), EVENT-TRIGGER.md, REACTIVE-NOTES.md
                              (what running on Lasna taught us), SUBMISSION.md (generated)
 JUDGES.md                    generated: contracts, every flow with tx links, latency, fee requotes
-.github/workflows/ci.yml     fmt, build, tests, deep invariants, harness typecheck
+.github/workflows/ci.yml     fmt, build, tests, deep invariants, harness and web typecheck, web build
 ```
 
-## Run the tests
+## Build and test
 
-Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
+You need [Foundry](https://getfoundry.sh) (we use forge 1.4.4; it fetches solc 0.8.29 itself) and
+Node 22 for the harness and the web app.
 
 ```bash
-forge test                                   # 203 tests: e2e, unit, fuzz, invariants, standing orders, Rescue, EventTrigger
+git clone https://github.com/jerrymusaga/clearline && cd clearline
+./script/setup.sh            # pinned libraries into lib/: forge-std 1.17.0, OpenZeppelin 5.4.0, reactive-lib-omni
+forge build
+forge test                   # 208 tests: e2e, unit, fuzz, invariants, standing orders, Rescue, EventTrigger
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
 ```
 
-The invariant suite drives random orders, deposits, withdrawals, solver fills, dropped callbacks, lost
-events, a hub that goes into debt, and time jumps across both chains, and checks after every call that
-each spoke's token balance equals its books, that no order is both paid and refunded, and that no token
-is created. After each run it pays the hub's debt, announces again whatever
+The tests run every contract against `test/utils/ReactiveSim.sol`, a simulated Reactive Network:
+subscriptions, `react()` under the 900k gas cap, callback proxies that inject the sender, cron, and
+callbacks that never arrive. The invariant suite drives random orders, deposits, withdrawals, solver
+fills, dropped callbacks, lost events, a hub that goes into debt, and time jumps across both chains, and
+checks after every call that each spoke's token balance equals its books, that no order is both paid and
+refunded, and that no token is created. After each run it pays the hub's debt, announces again whatever
 is still in escrow, lets the network go quiet, and checks that every order resolved and the hub's ledger
 matches both spokes exactly.
+
+Five of them, in `SwapOnArrival.t.sol`, fork Base Sepolia to swap in Uniswap v4's real PoolManager; they
+run when `BASE_SEPOLIA_RPC` is set (`.env` sets it) and pass trivially without it.
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same on every push, plus
+`forge fmt --check`, a typecheck of the harness and the web app, and a production build of the web app.
 
 ## Run it locally (no faucets)
 
@@ -392,38 +412,90 @@ npm run latency -- --direction uni-base --count 1 --amount 600 --timeout 150   #
 
 The local relayer is an approximation for development. **The numbers that count come from testnet.**
 
+## Run the web app
+
+```bash
+cd web && npm install
+npm run dev                  # http://localhost:3000, against the testnet contracts in deployments/
+```
+
+The app reads all three chains from the browser through their public RPCs, so it needs no server for
+watching; sending uses your browser wallet. Addresses and the recorded runs come from
+`src/data/recorded.json`, which `npm run data` rebuilds from `deployments/` and `harness/results/`. The
+landing page's no-wallet demo sends from a separate funded wallet whose key the server reads from
+`DEMO_PRIVATE_KEY` in `web/.env.local` (never the deploy key). Pointing the app at the local devnet, and
+the end-to-end script that sends through the page, are in [web/README.md](web/README.md).
+
 ## Deploy to testnet
 
-1. `cp .env.example .env` and set `PRIVATE_KEY` (a fresh testnet key).
+1. `cp .env.example .env` and set `PRIVATE_KEY` (a fresh testnet key). The rest is filled in: public
+   RPCs, Circle's testnet USDC and Reactive's callback proxies on both chains. The commented hub settings
+   (finality delay, retries, allowance, fee schedule) are optional.
 2. Fund the deployer:
    - **lREACT on Lasna:** from the deployer itself, send ETH to the faucet contract on Ethereum Sepolia
      `0x9b9BB25f1A81078C544C829c5EB7822d747Cf434` or on Base Sepolia `0x2afaFD298b23b62760711756088F75B7409f5967`
      (1 ETH → 100 lREACT, max 5 ETH per transaction) ([docs](https://dev.reactive.network/reactive-mainnet)).
-     The faucet credits the address that sent the ETH, so do not point a public faucet at it. On our
-     runs a deploy took about 0.5 lREACT and each order about 0.1.
-   - **ETH** on Base Sepolia and Unichain Sepolia for gas and for each spoke's callback fees.
-   - **USDC** from [faucet.circle.com](https://faucet.circle.com) on both chains (20 USDC every 2 hours per chain).
+     The faucet credits the address that sent the ETH, so do not point a public faucet at it.
+   - **ETH** on Base Sepolia and Unichain Sepolia for gas and for each spoke's callback fees. Unichain
+     Sepolia ETH can be bridged from Ethereum Sepolia through its `L1StandardBridge`.
+   - **USDC** from [faucet.circle.com](https://faucet.circle.com) on both chains (20 USDC every 2 hours per
+     chain). For more, `npm run fund-pools` buys Circle's testnet USDC with ETH on Uniswap v3 and adds it
+     to a pool.
 3. `./script/deploy.sh` deploys the hub, both spokes and their ERC-7683 resolvers, registers the spokes on
-   the hub and sets the budgets and the fee schedule. Addresses land in `deployments/`. If a step fails
-   (public RPCs do), repeat from it with `FROM=<step> ./script/deploy.sh`; `./script/verify.sh` then
-   verifies all five contracts on Sourcify.
-4. `cd harness && npm run seed -- --network testnet --amount 15`
-5. `npm run latency -- --network testnet --count 50 --amount 0.5`, then
-   `npm run report -- results/latency-testnet-*.csv`. The harness refuses to open an order when the hub
-   is in debt or holds less than one order costs: see "Keep the hub funded" in
-   [docs/SECURITY.md](docs/SECURITY.md#liveness).
-6. `npm run paths -- --network testnet` runs every flow once (instant, delayed, filled by a solver, missed
-   by a hub in debt then announced, expired then refunded, queued then paid, LP deposit and withdrawal)
-   and records its transactions on all three chains. It
-   briefly changes the instant budget and restores it, so pause the traffic bot while it runs.
-7. `./script/deploy-rescue.sh` deploys Rescue on top: the guard on Lasna, funded with lREACT; Morpho's
-   Chainlink oracle, a WETH/USDC market and the receiver on Base; then it points the guard at them.
-   Deposit lREACT for the hub and the guard on Reactive's system contract (`depositTo`): Reactive charges
-   those reserves before a contract's own balance, and Reactive MCP's `get_rc_health` counts only them.
-8. `npm run judges` regenerates [JUDGES.md](JUDGES.md) and [docs/SUBMISSION.md](docs/SUBMISSION.md) from
-   that evidence. Set `REPO_URL`, `VIDEO_URL` and `DASHBOARD_URL` to fill in the links.
+   the hub and sets the instant allowance and the fee schedule. Addresses land in `deployments/`. If a
+   step fails (public RPCs do), repeat from it with `FROM=<step> ./script/deploy.sh`; `./script/verify.sh`
+   then verifies every contract on Sourcify. The allowance defaults to 50 USDC refilling at 0.5 USDC/s
+   (`BUDGET_CAP`, `BUDGET_REFILL`); size it to the pools with the hub's `setBudget(chainId, cap, refill)`.
+4. `./script/deploy-rescue.sh` deploys Rescue on top: the guard on Lasna, Morpho's Chainlink oracle, a
+   WETH/USDC market and the receiver on Base; then it points the guard at them.
+5. EventTrigger and the ScheduledPayout example, on Lasna:
+   `HUB=<hub> forge script script/DeployConditions.s.sol:DeployConditions --rpc-url $LASNA_RPC --broadcast`.
+6. Payouts swapped into ETH on arrival: deploy the receiver with
+   `POOL_MANAGER=0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408 forge script script/DeploySwapOnArrival.s.sol:DeploySwapOnArrival --rpc-url $BASE_SEPOLIA_RPC --broadcast`,
+   then `cd harness && npm install && npm run uniswap -- setup --eth 0.9 --band 5` creates the ETH/USDC
+   v4 pool the benchmarks trade in, with liquidity 5% either side of Chainlink's price.
+7. Fund every reactive contract (the hub, the guard, EventTrigger, ScheduledPayout) with
+   `depositTo(address)` on Reactive's system contract `0x8888888888888888888888888888888888888888`.
+   Reactive charges those reserves before a contract's own balance, and a contract in debt hears nothing
+   until it is paid: see "Keep the hub funded" in [docs/SECURITY.md](docs/SECURITY.md#liveness). A
+   transfer costs the hub about 0.105 lREACT, and the harness refuses to open an order when the hub is in
+   debt or nearly empty.
+8. `npm run seed -- --network testnet --amount 15` (in `harness/`) adds the first liquidity on both
+   chains.
+9. Run the benchmarks below, then `npm run judges` regenerates [JUDGES.md](JUDGES.md), the latency table in
+   this README and [docs/LATENCY.md](docs/LATENCY.md), and [docs/SUBMISSION.md](docs/SUBMISSION.md). Set
+   `REPO_URL`, `VIDEO_URL` and `DASHBOARD_URL` to fill in the links.
 
-### Keep it live until judging
+## Reproduce every number
+
+Each row of the latency table comes from one command in `harness/`, and each run is written to
+`harness/results/` as it finishes, with its transactions.
+
+| Row | Command | Recorded in |
+|---|---|---|
+| USDC sent on Unichain or Base | `npm run latency -- --network testnet --direction balanced --count 300 --amount 0.5-60` | `latency-testnet-*.csv` |
+| Transfers of 1,000 to 1,400 USDC (same two rows) | `npm run latency -- --network testnet --direction balanced --count 8 --amount 1000-1400 --interval 480000` | `latency-testnet-*.csv` |
+| Over the allowance (held) | `npm run latency -- --network testnet --direction balanced --count 6 --amount 1600-1900 --timeout 300` | `latency-testnet-*.csv` |
+| A borrow puts a loan under its line | `npm run rescue-bench -- --runs 15 --reserve 40` | `benchmark-rescue-varied-testnet.json` |
+| A market on Base resolves | `npm run trigger -- --mode market --outcome yes --amount 100-300` | `event-trigger-testnet.json` |
+| Chainlink's ETH/USD crosses a line | `npm run trigger -- --mode price --below 2` (or `--above 2`) | `event-trigger-testnet.json` |
+| A Uniswap v4 trade takes ETH under a line | `npm run trigger -- --mode uniswap --amount 100-250 --sell 0.04` | `event-trigger-testnet.json` |
+| A market resolves on Ethereum Sepolia | `npm run trigger -- --mode three` | `event-trigger-testnet.json` |
+| Clearline pays someone on Base | `npm run trigger -- --mode chain` and `--mode paid` | `event-trigger-testnet.json` |
+| An LP waits for liquidity | `npm run paths -- --network testnet --only lpwait --repeat 10` | `benchmark-lp-testnet.json` |
+| A transfer settles into its origin's pool | `npm run settlement` | `settlement-testnet.json` |
+| Callbacks and orders ended | `npm run callbacks` | `callbacks-testnet.json` |
+
+`bash bench-all.sh` runs every event benchmark in turn from one wallet, so runs never collide on nonces,
+and stops after three failures in a row; `bash bench-big.sh` repeats markets and Uniswap with escrows of
+100 to 300 USDC. `npm run recheck-uniswap` recomputes every recorded Uniswap run from the chains and
+checks it against the price EventTrigger decided on. `npm run paths -- --network testnet` records each
+flow once (instant, held, filled by a solver, missed by a hub in debt then announced again, expired then
+refunded, queued then paid, LP deposit and withdrawal); it briefly changes the instant allowance and
+restores it, so pause other traffic while it runs. `npm run report -- results/latency-testnet-*.csv`
+prints percentiles for any set of transfer runs.
+
+## Keep it live until judging
 
 ```bash
 cd harness
@@ -435,9 +507,10 @@ logs every loop to `results/bot-testnet.csv`, and every 10 orders checks the hub
 spokes' callback funds and debt. With `--topup` it refills them from its own wallet. Run it on a machine
 that does not sleep. Its orders are labeled in JUDGES.md as our own test traffic, never as demand.
 
-The Rescue guard pays for its own reactions too. Keep reserves on it as well as on the hub, and check both
-with `get_rc_health` on [Reactive MCP](https://mcp.rnk.dev): it reports debt, reserves and whether every
-subscription is still active.
+The hub is not the only contract that pays for its reactions. Keep reserves on the Rescue guard and on
+EventTrigger too: while a price or Uniswap order is open, EventTrigger reacts to every update of that
+feed or pool. [Reactive MCP](https://mcp.rnk.dev)'s `get_rc_health` reports each contract's debt,
+reserves and whether every subscription is still active.
 
 ## Deployed contracts
 
