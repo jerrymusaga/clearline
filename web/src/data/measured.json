@@ -4,18 +4,18 @@
       "key": "uni->base",
       "when": "USDC is sent on Unichain",
       "paid": "on Base, from its pool",
-      "runs": 182,
+      "runs": 215,
       "median": "1 s",
       "fastest": "0 s",
       "slowest": "2 s",
-      "within1": 96,
+      "within1": 95,
       "clock": "Unichain block to Base block"
     },
     {
       "key": "base->uni",
       "when": "USDC is sent on Base",
       "paid": "on Unichain, from its pool",
-      "runs": 224,
+      "runs": 247,
       "median": "2 s",
       "fastest": "1 s",
       "slowest": "5 s",
@@ -112,12 +112,12 @@
     }
   ],
   "held": {
-    "cap": 500,
+    "cap": 1500,
     "hold": 60,
-    "after": 8,
+    "after": 10,
     "runs": 6,
-    "fastest": 66,
-    "slowest": 69
+    "fastest": 65,
+    "slowest": 72
   },
   "reliability": {
     "callbacks": 1241,

@@ -103,6 +103,9 @@ function botAddress(): string | undefined {
   return key ? privateKeyToAccount(key as `0x${string}`).address : undefined;
 }
 
+// Held runs count only above the hub's current instant allowance: runs held under an older, smaller one
+// would not back a line that names today's.
+let heldOver = 0;
 async function hubSettings() {
   if (!hubDep) return undefined;
   const rpc = network === "local" ? LOCAL_RPC.lasna : process.env.LASNA_RPC ?? "https://lasna-rpc.rnk.dev/";
@@ -121,6 +124,7 @@ async function hubSettings() {
       ? await c.readContract({ address: hub, abi: hubAbi, functionName: "trackOf", args: [expired.orderId!] }).catch(() => undefined)
       : undefined;
     const refundAfter = track && refunded ? refunded.ts - Number(track.order.fillDeadline) : undefined;
+    heldOver = Number(budget[0]) / 1e6;
     return {
       finality: Number(finality), retryAfter: Number(retryAfter), refundAfter,
       cap: Number(budget[0]) / 1e6, refill: Number(budget[1]) / 1e6,
@@ -191,7 +195,7 @@ type MeasuredRow = { key: string; when: string; paid: string; values: number[]; 
 function measuredRows(): MeasuredRow[] {
   const rows: MeasuredRow[] = [];
   const delivered = latencyRows.filter((r) => r.outcome === "delivered");
-  const held = delivered.filter((r) => !r.instant).map((r) => r.chainLoopS);
+  const held = delivered.filter((r) => !r.instant && Number(r.amount) > heldOver).map((r) => r.chainLoopS);
   // One row per direction: the paying chain's block time shows (Base 200 ms, Unichain 1 s).
   for (const [dir, when, paid, clock] of [
     ["uni->base", "USDC is sent on Unichain", "on Base, from its pool", "Unichain block to Base block"],
@@ -248,7 +252,7 @@ function heldFacts(settings: HubSettings) {
 function heldLine(settings: HubSettings): string {
   const h = heldFacts(settings);
   if (!h) return "";
-  return `\n\n**Over ${h.cap} USDC,** a transfer waits on purpose: the hub holds it ${h.hold} s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about ${h.after} s later (${h.runs} runs, ${h.fastest} to ${h.slowest} s in all). Below that amount, the pool takes the risk and pays at once.`;
+  return `\n\n**Over ${Number(h.cap).toLocaleString("en-US")} USDC,** a transfer waits on purpose: the hub holds it ${h.hold} s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about ${h.after} s later (${h.runs} runs, ${h.fastest} to ${h.slowest} s in all). Below that amount, the pool takes the risk and pays at once.`;
 }
 
 function measuredTable(settings?: HubSettings): string {

@@ -32,8 +32,8 @@ Worst case loss from origin reorgs is bounded by what can be delivered instantly
 
     maxExposure(window) = capacity + refillPerSecond × window
 
-With the testnet settings (500 USDC capacity, 5 USDC/s refill, against pools of about 1,900 and 2,350
-USDC), a 60-second reorg window exposes at most 800 USDC. On mainnet, capacity and refill would be sized against pool depth and the origin chain's actual
+With the testnet settings (1,500 USDC capacity, 5 USDC/s refill, against pools of about 6,400 and 6,800
+USDC), a 60-second reorg window exposes at most 1,800 USDC. On mainnet, capacity and refill would be sized against pool depth and the origin chain's actual
 reorg behavior, and `finalityDelay` against its finality (for OP-stack chains, L1 finalization of the
 batch). This is the same trade CCTP v2 Fast Transfer makes, where Circle backs pre-finality mints with
 its own Fast Transfer Allowance; here the allowance is owned by LPs and enforced on-chain.
