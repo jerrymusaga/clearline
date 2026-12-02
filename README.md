@@ -4,7 +4,7 @@
 
 **If it happens there, it's paid here, about a second later.**
 
-- ETH dips on Uniswap on Base. 1.6 s later, USDC held on Unichain is paid on Base and arrives as ETH,
+- ETH dips on Uniswap on Base. 1.4 s later, USDC held on Unichain is paid on Base and arrives as ETH,
   swapped on Uniswap in the payment's own transaction.
 - A borrow puts a Morpho loan on Base under its line. A second later, the borrower's USDC on Unichain has
   repaid it.
