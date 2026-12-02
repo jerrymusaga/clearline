@@ -13,7 +13,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 import { legClients, lasnaClient } from "./clients.js";
 import { amountPicker, arg, loadNetwork, ROOT, sleep } from "./config.js";
-import { assertFunded } from "./measure.js";
+import { assertFunded, logsSince } from "./measure.js";
 import { KEY_ABI, PRICE_FIELD, SWAP_TOPIC, UNISWAP, band, poolId, poolKey, poolPrice, recentre, sellEth, usdFor } from "./uniswap.js";
 
 const net = loadNetwork("testnet");
@@ -45,6 +45,7 @@ const hubAbi = parseAbi([
   "event StandingConfirmed(bytes32 indexed standingId)",
   "event StandingReleased(bytes32 indexed standingId, bytes32 indexed orderId, uint256 amount, uint256 amountOut)",
 ]);
+const poolSwapAbi = parseAbi(["event Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)"]);
 const triggerAbi = parseAbi(["event Decided(bytes32 indexed standingId, bool pay, uint256 observed)"]);
 const erc20 = parseAbi(["function approve(address, uint256) returns (bool)"]);
 
@@ -279,13 +280,17 @@ async function uniswapRun(amount: bigint) {
   // sell in small steps until the price is under the line; the swap that crosses it is the event
   const step = parseEther(arg("sell", "0.004")); // about five steps to move a 0.1 ETH, ±5% pool by 1%
   let swap: Hex | undefined;
+  let swapBlock = 0n;
   let after = before;
   for (let i = 0; i < 25 && after >= line; i++) {
     swap = await sellEth(step);
-    after = await poolPrice();
+    const r = await base.client.waitForTransactionReceipt({ hash: swap });
+    const ev = parseEventLogs({ abi: poolSwapAbi, eventName: "Swap", logs: r.logs }).find((l) => l.args.id === id);
+    if (!ev) throw new Error(`no Swap event in our pool's sale: ${swap}`);
+    after = ev.args.sqrtPriceX96;
+    swapBlock = r.blockNumber;
   }
   if (!swap || after >= line) throw new Error("the pool's price did not reach the line");
-  const swapBlock = (await base.client.getTransactionReceipt({ hash: swap })).blockNumber;
   console.log(`sold ETH into the pool: $${(Number(usdFor(after)) / 1e8).toFixed(2)} now: ${swap}`);
   const released = await waitFor("the release", async () => (await lasna.getLogs({ address: net.hub, event: hubAbi[2], args: { standingId: o.standingId }, fromBlock: lasnaFrom }))[0]);
   const from = (await base.client.getBlockNumber()) - 150n;
@@ -383,14 +388,8 @@ async function priceRun(delta: number, amount: bigint) {
   const decided = await decision(o.standingId, o.lasnaFrom);
   const observed = BigInt.asIntN(256, decided.args.observed!);
   // the AnswerUpdated that crossed the line: its price is in topic1
-  const update = await waitFor("the crossing update", async () => {
-    const logs: Log[] = [];
-    const tip = await base.client.getBlockNumber();
-    for (let from = head; from <= tip && logs.length === 0; from += 10_000n) {
-      logs.push(...(await base.client.getLogs({ address: aggregator, event: feedAbi[1], args: { current: observed }, fromBlock: from, toBlock: from + 9_999n > tip ? tip : from + 9_999n })));
-    }
-    return logs[0];
-  });
+  const update = await waitFor("the crossing update", async () =>
+    (await logsSince(base.client, { address: aggregator, event: feedAbi[1], args: { current: observed } }, head))[0] as Log | undefined);
   const decidedBlock = (await lasna.getTransactionReceipt({ hash: decided.transactionHash! })).blockNumber;
   const afterConfirm = decidedBlock > confirmedAt;
   console.log(`Chainlink update to ${Number(observed) / 1e8} on Base: ${update.transactionHash}${afterConfirm ? "" : " (crossed before the escrow was confirmed: not timed)"}`);

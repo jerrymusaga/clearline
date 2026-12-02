@@ -40,7 +40,7 @@ What runs on them, each measured on testnet:
 
 ## What one second buys
 
-Measured on testnet over 405 orders: the destination paid **0–5 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 2.84 s after the origin receipt and 5.36 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 35.94 s to show up through those RPCs; by block timestamps that order was paid 1 s after its origin block. Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.
+Measured on testnet over 406 orders: the destination paid **0–5 s after the origin block** in every one, by block timestamps anyone can check on the explorers. Watching from one machine through public RPCs, the payout was visible 2.82 s after the origin receipt and 5.35 s after pressing send (medians), which includes signing and submitting the transaction. The slowest took 35.94 s to show up through those RPCs; by block timestamps that order was paid 1 s after its origin block. Circle publishes about 8 s just to attest a Fast Transfer from Base or Unichain, before its mint is sent.
 
 Reactive's previous version [made a block every ~7 seconds](https://blog.reactive.network/reactive-omni-buildathon-thirty-days-to-find-out-what-one-second-buys/), so a single Reactive block took nearly as long as CCTP Fast's best case. With Omni's ~1-second blocks and instant finality, a bridge with no off-chain parts becomes the fast option instead of the slow one. Fast blocks matter beyond the main loop too: a callback that goes unanswered is re-sent after 20 s, an unpaid order was refunded 11 s after its deadline in the recorded run, the instant budget refills every second, and a cron sweep runs only while something is in flight.
 
@@ -100,7 +100,7 @@ Seven more flows, each with its transactions on all three chains, are in [JUDGES
 
 ## Craft
 
-- **201 tests in public CI**: end-to-end, unit, fuzz and invariants, against a simulated Reactive Network that enforces the 900k reactive gas cap and injects the callback sender the way the real proxy does. Worst-case `react()` uses about 668k (EventTrigger deciding eight orders and paying one) gas.
+- **203 tests in public CI**: end-to-end, unit, fuzz and invariants, against a simulated Reactive Network that enforces the 900k reactive gas cap and injects the callback sender the way the real proxy does. Worst-case `react()` uses about 668k (EventTrigger deciding eight orders and paying one) gas.
 - **Four bugs found by the test suite** and documented, including two that only the invariant runs surfaced.
 - **One command** for a local three-chain devnet, one for a testnet deploy, and a latency harness that records all three transaction hashes for every order.
 
