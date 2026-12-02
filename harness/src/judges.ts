@@ -37,7 +37,7 @@ const repoUrl = process.env.REPO_URL ?? "https://github.com/jerrymusaga/clearlin
 const appUrl = process.env.APP_URL ?? "https://useclearline.vercel.app";
 const videoUrl = process.env.VIDEO_URL ?? "";
 const dashboardUrl = process.env.DASHBOARD_URL ?? "";
-const TEST_COUNT = 201;
+const TEST_COUNT = 203;
 /** Highest react() gas in the suite, against Reactive's 900k cap: the Rescue guard during a crash
  *  that puts 16 loans under their lines at once (`forge test --mt Crash -vv`); the hub's own worst
  *  is 472k, approving a waiting LP withdrawal (`--mt GasCap -vv`). */

@@ -105,6 +105,12 @@ Three building blocks:
 
 Send, Pay when, Rescue and Pool on the site are these blocks in use.
 
+**Build on it.** [docs/BUILD.md](docs/BUILD.md) has four recipes, from no code to your own reactive
+contract, each a file CI checks: pay when an event happens (a rule for `EventTrigger`), send USDC across
+chains, act when the money arrives (`onClearlinePayout`), and decide with your own condition
+(`IClearlineCondition`). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) follows one payment contract by
+contract, and [docs/README.md](docs/README.md) maps every doc by question.
+
 [![Clearline's home page: a payment made on Base 1.2 s after Chainlink's ETH/USD crossed its line, with Reactive Network deciding in the middle lane](web/src/app/opengraph-image.png)](https://useclearline.vercel.app)
 
 ## What Reactive made possible
@@ -124,16 +130,6 @@ Send, Pay when, Rescue and Pool on the site are these blocks in use.
 
 ## What the rail does
 
-- Pays from the pool on the other chain in the next Reactive block, within a per-chain instant budget;
-  larger orders wait until the origin confirms the deposit.
-- Queues a payout the pool cannot cover yet and pays it the moment liquidity returns.
-- Refunds in full on the origin if the deadline passes; an order is never both paid and refunded.
-- Heals itself: re-sends unacknowledged callbacks and catches up after missed events.
-- Prices each route by how scarce its destination is, and lets solvers fill and be repaid in seconds
-  through ERC-7683.
-
-### Details
-
 - **Instant path.** An order within the destination's instant budget is paid on the destination in the
   next Reactive block. The escrow is then released into the pool on the origin.
 - **Finality-delayed path.** Orders above the budget wait `finalityDelay`, then the hub asks the origin
@@ -143,8 +139,7 @@ Send, Pay when, Rescue and Pool on the site are these blocks in use.
   by LPs, on-chain and rate-limited. See [docs/SECURITY.md](docs/SECURITY.md).
 - **Queue.** If the destination is short of liquidity, the payout waits in a FIFO queue and is paid the
   moment liquidity returns (an LP deposit, or the settlement of an order going the other way).
-- **Expiry and refund.** Every order has a deadline (a timestamp; Base Sepolia makes a block every 200 ms).
-  The destination never pays after it; an unpaid order is expired there and refunded in full on the origin.
+- **Expiry and refund.** Every order has a deadline. The destination never pays after it; an unpaid order is expired there and refunded in full on the origin.
   The destination is the single place that decides paid vs expired, so an order can never be both.
 - **Self-healing.** A cron subscription, active only while something is in flight, re-sends any callback
   that was not acknowledged, releases delayed orders, expires late ones and nudges queued payouts. Every
@@ -296,8 +291,8 @@ What Clearline cannot do, or does slowly, each with the run that shows it:
   settled. It is an owner setting sized to the pool (`setBudget`): on these testnet pools it is 500 USDC
   at once, refilling at 5 USDC a second, about a quarter of the smaller pool; a deeper pool takes more.
   Over it, the hub holds the payment for 60 s (`setTiming`), checks that the deposit is still on the
-  origin, and pays (the line under the latency table). The allowance bounds what a reorg on Base or Unichain could
-  cost the pool.
+  origin, and pays (the line under the latency table). The allowance bounds what a reorg on Base or
+  Unichain could cost the pool.
 - **A hub out of funds hears nothing.** Reactive Network delivers no events to a contract in debt, and
   does not deliver them later. Orders opened meanwhile sit safely in escrow until announced again; the
   hub then pays them. We hit this twice; [docs/REACTIVE-NOTES.md](docs/REACTIVE-NOTES.md) has the
@@ -331,6 +326,7 @@ src/
   interfaces/                IClearlineHub, IClearlineSpoke, IClearlineCondition, IClearlineRecipient
   libraries/OrderLib.sol     the order, the standing order and their ids
 test/
+  recipes/                   the BUILD.md recipe contracts, with their tests
   utils/ReactiveSim.sol      simulated Reactive Network: subscriptions, react() under the 900k gas cap,
                              callback proxies with gas limits and sender injection, cron, dropped callbacks
   Clearline.e2e.t.sol        end-to-end flows, failure cases, security, fuzzing
@@ -352,10 +348,11 @@ script/
   verify.sh                  Sourcify verification of every deployed contract
 web/                         the web app: landing page, Send, Pay when, Rescue, Pool, Proof, Build (Next.js)
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
-                             traffic bot, flow recorder (paths), an ERC-7683 solver,
-                             JUDGES.md / write-up generator
-docs/                        SECURITY.md, LATENCY.md, CONDITIONS.md (writing a condition), EVENT-TRIGGER.md,
-                             REACTIVE-NOTES.md (what running on Lasna taught us), SUBMISSION.md (generated)
+                             event benchmarks (trigger, rescue-bench), traffic bot, flow recorder
+                             (paths), an ERC-7683 solver, recipes, JUDGES.md / write-up generator
+docs/                        BUILD.md (four recipes), ARCHITECTURE.md, LATENCY.md, SECURITY.md,
+                             CONDITIONS.md (writing a condition), EVENT-TRIGGER.md, REACTIVE-NOTES.md
+                             (what running on Lasna taught us), SUBMISSION.md (generated)
 JUDGES.md                    generated: contracts, every flow with tx links, latency, fee requotes
 .github/workflows/ci.yml     fmt, build, tests, deep invariants, harness typecheck
 ```
@@ -365,13 +362,14 @@ JUDGES.md                    generated: contracts, every flow with tx links, lat
 Requires [Foundry](https://getfoundry.sh) and solc 0.8.29.
 
 ```bash
-forge test                                   # 201 tests: e2e, unit, fuzz, invariants, standing orders, Rescue, EventTrigger
+forge test                                   # 203 tests: e2e, unit, fuzz, invariants, standing orders, Rescue, EventTrigger
 FOUNDRY_INVARIANT_RUNS=256 FOUNDRY_INVARIANT_DEPTH=64 forge test --mc ClearlineInvariantTest
 ```
 
 The invariant suite drives random orders, deposits, withdrawals, solver fills, dropped callbacks, lost
-events, a hub that goes into debt, and time jumps across both chains and checks, after every call: each spoke's token balance equals its books; no order is both
-paid and refunded; no token is created. After each run it pays the hub's debt, announces again whatever
+events, a hub that goes into debt, and time jumps across both chains, and checks after every call that
+each spoke's token balance equals its books, that no order is both paid and refunded, and that no token
+is created. After each run it pays the hub's debt, announces again whatever
 is still in escrow, lets the network go quiet, and checks that every order resolved and the hub's ledger
 matches both spokes exactly.
 
@@ -465,14 +463,6 @@ are tagged [`deployed-v5`](https://github.com/jerrymusaga/clearline/tree/deploye
 [`deployed-v2`](https://github.com/jerrymusaga/clearline/tree/deployed-v2) and
 [`deployed-2026-11-15`](https://github.com/jerrymusaga/clearline/tree/deployed-2026-11-15). Their measurements are
 kept under `harness/results/`.
-
-## Latency
-
-The numbers are in the [table at the top](#latency-measured-across-the-full-loop), generated from the
-evidence files by `npm run judges`, so the README, [JUDGES.md](JUDGES.md#6-latency) and the write-up always
-agree. Every measured order records its three transaction hashes (origin open, Lasna reaction,
-destination payout), so any number can be checked on an explorer. Method, clocks and what each figure
-includes: [docs/LATENCY.md](docs/LATENCY.md).
 
 ## Notes from running on Reactive
 
