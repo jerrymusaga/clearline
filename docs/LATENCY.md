@@ -1,7 +1,7 @@
 # Latency
 
-Every number on this page is a time from an event on one chain to a payment on a chain, read from the
-blocks of both. The table is generated from the evidence in [`harness/results/`](../harness/results/) by
+The times in the table run from an event on one chain to a payment, read from the block timestamps of
+both chains. The table is generated from the evidence in [`harness/results/`](../harness/results/) by
 `npm run judges`, the same table as in the [README](../README.md#latency-measured-across-the-full-loop).
 
 <!-- measured:start -->
