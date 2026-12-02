@@ -39,6 +39,7 @@ const spokeAbi = parseAbi([
   "event StandingOpened(bytes32 indexed standingId, (uint256 originChainId, address originSpoke, uint256 dstChainId, uint256 nonce, address owner, address recipient, uint256 amount, uint16 feeBps, uint64 lockedUntil, address condition, bytes conditionData, bytes payoutData) standing)",
   "event StandingRefunded(bytes32 indexed standingId, address indexed owner, uint256 amount, uint256 total)",
   "event Delivered(bytes32 indexed orderId, address indexed recipient, uint256 amountOut, address filler)",
+  "function cancelStanding(bytes32 standingId)", // last: the events above are used by index
 ]);
 const hubAbi = parseAbi([
   "function standing(bytes32) view returns (address owner, address condition, uint256 remaining, bool cancelled, uint64 armedAt, uint32 releases, bool confirmed)",
@@ -387,7 +388,20 @@ async function priceRun(delta: number, amount: bigint) {
   const rule = [BigInt(base.leg.chain.id), aggregator, BigInt(toEventSelector("AnswerUpdated(int256,uint256,uint256)")), ANY, 1, delta > 0 ? SGT : SLT, BigInt.asUintN(256, line), false, Number(head)] as const;
   const o = await open(rule, amount, 0n);
   const confirmedAt = o.confirmed ? (await lasna.getTransactionReceipt({ hash: o.confirmed })).blockNumber : 0n;
-  const decided = await decision(o.standingId, o.lasnaFrom);
+  // A price can stay on one side of the line for longer than the wait. A price order has no deadline, and
+  // while it is open EventTrigger reacts to every update of the feed and holds one of the filter's eight
+  // places: cancel it (refunded in full) rather than leave it listening.
+  // The cancel retries for up to 5 minutes: the wait may have ended because the network dropped, and an
+  // order left open keeps EventTrigger listening.
+  const decided = await decision(o.standingId, o.lasnaFrom).catch(async (e) => {
+    const h = await waitFor("the cancel", async () => {
+      const tx = await uni.wallet.writeContract({ address: uni.leg.spoke, abi: spokeAbi, functionName: "cancelStanding", args: [o.standingId], chain: uni.leg.chain, account: uni.account });
+      await uni.client.waitForTransactionReceipt({ hash: tx });
+      return tx;
+    }, 300_000);
+    console.log(`the price did not cross; cancelled the order, refunded in full: ${h}`);
+    throw e;
+  });
   const observed = BigInt.asIntN(256, decided.args.observed!);
   // the AnswerUpdated that crossed the line: its price is in topic1
   const update = await waitFor("the crossing update", async () =>

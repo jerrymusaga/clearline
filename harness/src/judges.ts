@@ -350,11 +350,36 @@ function writeBetween(file: string, tag: string, body: string) {
   writeFileSync(path, `${md.slice(0, i + start.length)}\n${body}\n${md.slice(j)}`);
 }
 
+// The off-chain way to do the same job, timed the same way: a keeper that polls the origin chain for a
+// deposit and pays from its own wallet (npm run keeper). One file per direction, polling interval and RPC.
+function keeperTable(): string {
+  const files = existsSync(resultsDir) ? readdirSync(resultsDir).filter((f) => /^keeper-testnet-(uni-base|base-uni)-\d+ms-[a-z]+\.csv$/.test(f)) : [];
+  if (!files.length) return "";
+  const runs = (f: string) => parseCsv(resolve(resultsDir, f)).map((r) => Number((r as unknown as Record<string, string>).chainLoopS)).filter(Number.isFinite);
+  const cell = (v: number[]) => (v.length ? `**${secs(median(v), false)}** (${v.length} runs, ${secs(Math.min(...v), false)} to ${secs(Math.max(...v), false)})` : "–");
+  const keeperCell = (dir: string, ms: number) => {
+    // the keeper's faster RPC first: the comparison that matters is against the best keeper
+    const found = files.filter((f) => f.startsWith(`keeper-testnet-${dir}-${ms}ms-`)).sort((a, b) => median(runs(a)) - median(runs(b)));
+    if (!found.length) return "–";
+    return found.map((f) => `${cell(runs(f))}${found.length > 1 ? ` on ${f.endsWith("-default.csv") ? "the chains' own RPCs" : "publicnode's"}` : ""}`).join("; ");
+  };
+  const clearline = (dir: string) => cell(latencyRows.filter((r) => r.outcome === "delivered" && r.instant && r.direction === dir.replace("-", "->")).map((r) => r.chainLoopS));
+  const line = (dir: string, label: string) => `| ${label} | ${clearline(dir)} | ${keeperCell(dir, 1000)} | ${keeperCell(dir, 250)} |`;
+  return [
+    "| USDC sent | Clearline: no server | A keeper polling every second | A keeper polling every 250 ms |",
+    "|---|---|---|---|",
+    line("uni-base", "on Unichain, paid on Base"),
+    line("base-uni", "on Base, paid on Unichain"),
+  ].join("\n");
+}
+
 function writeReadmeTable(settings: HubSettings) {
   const table = measuredTable(settings);
   writeBetween("README.md", "measured", table);
   writeBetween("docs/LATENCY.md", "measured", table);
   writeBetween("docs/LATENCY.md", "spread", measuredSpread());
+  writeBetween("README.md", "keeper", keeperTable());
+  writeBetween("docs/LATENCY.md", "keeper", keeperTable());
   writeSiteMeasured(settings);
 }
 

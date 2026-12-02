@@ -11,7 +11,7 @@ both chains. The table is generated from the evidence in [`harness/results/`](..
 | USDC is sent on Base | on Unichain, from its pool | 478 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 25 | **1.0 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 44 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
-| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 3 | **1.0 s** | 0.8 s to 1.2 s | Base blocks (200 ms) |
+| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 6 | **1.4 s** | 0.8 s to 1.8 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 24 | **1.4 s** | 0.6 s to 2.4 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 11 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 26 | **3 s** | 2 s to 6 s | Base block to Unichain block |
@@ -37,7 +37,7 @@ row's clock, and the slowest.
 | USDC is sent on Base | 478 | 5% | 67% | 100% | 5 s |
 | A borrow puts a Morpho loan under its line | 25 | 52% | 100% | 100% | 2.0 s |
 | A market on Base resolves | 44 | 36% | 98% | 100% | 2.6 s |
-| Chainlink's ETH/USD crosses a line | 3 | 67% | 100% | 100% | 1.2 s |
+| Chainlink's ETH/USD crosses a line | 6 | 33% | 100% | 100% | 1.8 s |
 | A Uniswap v4 trade takes ETH under a line | 24 | 33% | 96% | 100% | 2.4 s |
 | A market resolves on Ethereum Sepolia | 11 | 9% | 91% | 100% | 3 s |
 | Clearline pays someone on Base | 26 | 0% | 42% | 96% | 6 s |
@@ -210,6 +210,25 @@ npm run judges                                                                  
 | CCTP Fast Transfer | Circle attests after 1 block confirmation, then someone submits the mint on the destination | about 8 s to attest from Base or Unichain, 20 s from Ethereum ([Circle](https://developers.circle.com/cctp/required-block-confirmations)); the mint comes after |
 | CCTP standard | hard finality | 13–19 min on Ethereum and L2s ([Across](https://across.to/blog/cctpv2)) |
 | Across solver repayment | solver waits for the next repayment bundle, then its challenge window (users are paid by the solver up front) | 30 to 61 minutes: bundles a median 31 minutes apart and a 30-minute window, read from Across's HubPool on Ethereum by `harness/src/across.ts` |
+
+### A polling keeper, measured
+
+The off-chain way to do this job is a keeper: a program that polls the origin chain for a deposit and
+pays the sender on the other chain from its own wallet. We ran one, [`harness/src/keeper.ts`](../harness/src/keeper.ts),
+on the same chains, the same public RPCs and the same clock (deposit block to payout block), with the
+deposit found only in the chain's logs:
+
+<!-- keeper:start -->
+| USDC sent | Clearline: no server | A keeper polling every second | A keeper polling every 250 ms |
+|---|---|---|---|
+| on Unichain, paid on Base | **1 s** (439 runs, 0 s to 2 s) | **2 s** (40 runs, 2 s to 3 s) on publicnode's; **5 s** (40 runs, 4 s to 39 s) on the chains' own RPCs | **3 s** (30 runs, 2 s to 4 s) |
+| on Base, paid on Unichain | **2 s** (478 runs, 1 s to 5 s) | **4 s** (36 runs, 3 s to 5 s) | **3 s** (30 runs, 3 s to 4 s) |
+<!-- keeper:end -->
+
+Polling four times as often did not close the gap. A keeper's time goes to the RPC serving the new
+block's logs and to its own transaction waiting for a block; Reactive sees the event itself, and the
+payment request leaves in the same Lasna transaction. With Clearline there is no keeper to run, fund or
+trust.
 
 ## Local devnet numbers (not a benchmark)
 

@@ -48,11 +48,11 @@
       "key": "price",
       "when": "Chainlink's ETH/USD crosses a line",
       "paid": "on Base, from an escrow on Unichain",
-      "runs": 3,
-      "median": "1.0 s",
+      "runs": 6,
+      "median": "1.4 s",
       "fastest": "0.8 s",
-      "slowest": "1.2 s",
-      "within1": 67,
+      "slowest": "1.8 s",
+      "within1": 33,
       "clock": "Base blocks (200 ms)"
     },
     {

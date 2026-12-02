@@ -12,7 +12,8 @@
 
 A contract on Reactive Network sees the event and decides, and in that same transaction asks the other
 chain to pay. Clearline's vault there pays from its pool in its next block. Nobody acts in between: no
-relayer, no bot, no claim.
+relayer, no bot, no claim. A bot doing the same job is slower: [measured](#why-it-needs-reactive-omni)
+on the same route, a keeper polling every second took a median 2 s where Clearline takes 1 s.
 
 **Try it in ten seconds, no wallet:** press *Send one for me* on
 [useclearline.vercel.app](https://useclearline.vercel.app). A server sends 0.50 USDC between Base
@@ -38,7 +39,7 @@ with each run.
 | USDC is sent on Base | on Unichain, from its pool | 478 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 25 | **1.0 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 44 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
-| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 3 | **1.0 s** | 0.8 s to 1.2 s | Base blocks (200 ms) |
+| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 6 | **1.4 s** | 0.8 s to 1.8 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 24 | **1.4 s** | 0.6 s to 2.4 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 11 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 26 | **3 s** | 2 s to 6 s | Base block to Unichain block |
@@ -83,6 +84,23 @@ Without Reactive, the same job needs someone off-chain to notice the event and a
 | Intent bridges (Across, etc.) | a solver fronting its own inventory, repaid later through an optimistic settlement layer | seconds for the user; the solver is repaid 30 to 61 minutes later: the next bundle (one every ~31 min), then a 30-minute challenge window, [read from Across's HubPool on mainnet](harness/src/across.ts) |
 | CCTP Fast Transfer | Circle's attestation service, then someone submits the mint | [about 8 s to attest from Base or Unichain](https://developers.circle.com/cctp/required-block-confirmations), then the mint |
 | **Clearline** | **the hub contract on Reactive Network** | **one Reactive block plus one destination block** |
+
+The off-chain way to do this job is a keeper: a program that polls the origin chain for a deposit and
+pays the sender on the other chain from its own wallet. We ran one, [`harness/src/keeper.ts`](harness/src/keeper.ts),
+on the same chains, the same public RPCs and the same clock (deposit block to payout block), with the
+deposit found only in the chain's logs:
+
+<!-- keeper:start -->
+| USDC sent | Clearline: no server | A keeper polling every second | A keeper polling every 250 ms |
+|---|---|---|---|
+| on Unichain, paid on Base | **1 s** (439 runs, 0 s to 2 s) | **2 s** (40 runs, 2 s to 3 s) on publicnode's; **5 s** (40 runs, 4 s to 39 s) on the chains' own RPCs | **3 s** (30 runs, 2 s to 4 s) |
+| on Base, paid on Unichain | **2 s** (478 runs, 1 s to 5 s) | **4 s** (36 runs, 3 s to 5 s) | **3 s** (30 runs, 3 s to 4 s) |
+<!-- keeper:end -->
+
+Polling four times as often did not close the gap. A keeper's time goes to the RPC serving the new
+block's logs and to its own transaction waiting for a block; Reactive sees the event itself, and the
+payment request leaves in the same Lasna transaction. With Clearline there is no keeper to run, fund or
+trust.
 
 ## How it works
 
@@ -366,9 +384,10 @@ script/
   verify.sh                  Sourcify verification of every deployed contract
 web/                         the web app: landing page, Send, Pay when, Rescue, Pool, Proof, Build (Next.js)
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
-                             event benchmarks (trigger, rescue-bench, bench-all.sh, bench-big.sh),
-                             traffic bot, flow recorder (paths), an ERC-7683 solver, recipes,
-                             JUDGES.md / write-up generator
+                             event benchmarks (trigger, rescue-bench, bench-all.sh, bench-big.sh,
+                             bench-price.sh), a polling keeper to compare against (keeper), traffic
+                             bot, flow recorder (paths), an ERC-7683 solver, recipes, JUDGES.md /
+                             write-up generator
 docs/                        BUILD.md (four recipes), ARCHITECTURE.md, LATENCY.md, SECURITY.md,
                              CONDITIONS.md (writing a condition), EVENT-TRIGGER.md, REACTIVE-NOTES.md
                              (what running on Lasna taught us), SUBMISSION.md (generated)
@@ -494,6 +513,7 @@ Each row of the latency table comes from one command in `harness/`, and each run
 | An LP waits for liquidity | `npm run paths -- --network testnet --only lpwait --repeat 10` | `benchmark-lp-testnet.json` |
 | A transfer settles into its origin's pool | `npm run settlement` | `settlement-testnet.json` |
 | Callbacks and orders ended | `npm run callbacks` | `callbacks-testnet.json` |
+| A polling keeper doing the same job | `npm run keeper -- --direction uni-base --count 40 --poll 1000` (all five batches: `bash keeper-all.sh`) | `keeper-testnet-*.csv` |
 
 `bash bench-all.sh` runs every event benchmark in turn from one wallet, so runs never collide on nonces,
 and stops after three failures in a row; `bash bench-big.sh` repeats markets and Uniswap with escrows of
