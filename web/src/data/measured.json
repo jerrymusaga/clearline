@@ -15,7 +15,7 @@
       "key": "base->uni",
       "when": "USDC is sent on Base",
       "paid": "on Unichain, from its pool",
-      "runs": 475,
+      "runs": 478,
       "median": "2 s",
       "fastest": "1 s",
       "slowest": "5 s",
@@ -120,9 +120,9 @@
     "slowest": 72
   },
   "reliability": {
-    "callbacks": 2315,
-    "orders": 1151,
+    "callbacks": 2321,
+    "orders": 1154,
     "resent": 0,
-    "ended": 1151
+    "ended": 1154
   }
 }

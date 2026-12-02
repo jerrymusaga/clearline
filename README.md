@@ -8,10 +8,11 @@
   swapped on Uniswap in the payment's own transaction.
 - A borrow puts a Morpho loan on Base under its line. A second later, the borrower's USDC on Unichain has
   repaid it.
-- You send USDC on Unichain. A second later, it is paid on Base.
+- You send USDC on Unichain, 50 cents or 1,370 dollars. A second later, it is paid on Base.
 
-A contract on Reactive Network sees the event and decides. Clearline holds the USDC and pays it on the
-other chain, in the same Reactive transaction. Nobody acts in between: no relayer, no bot, no claim.
+A contract on Reactive Network sees the event and decides, and in that same transaction asks the other
+chain to pay. Clearline's vault there pays from its pool in its next block. Nobody acts in between: no
+relayer, no bot, no claim.
 
 **Try it in ten seconds, no wallet:** press *Send one for me* on
 [useclearline.vercel.app](https://useclearline.vercel.app). A server sends 0.50 USDC between Base
@@ -20,19 +21,21 @@ wallet, [Send](https://useclearline.vercel.app/send), [Pay when](https://useclea
 [Rescue](https://useclearline.vercel.app/rescue) do the same with your own money.
 
 Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon/detail), track **Every Second Counts**.
-Judges: [JUDGES.md](JUDGES.md) checks everything in two minutes.
+Judges: [JUDGES.md](JUDGES.md) has the contracts, one full loop to follow on the explorers, every
+recorded flow, and a linked run for each row of the latency table.
 
 ## Latency, measured across the full loop
 
 Every time runs from the block of the event to the block of the payment. Where both are on Base it is
 counted in Base Sepolia's 200 ms blocks; across chains it runs from one chain's block timestamp to the
-other's, in whole seconds. Amounts are varied by the harness and recorded with each run.
+other's, in whole seconds. Amounts are varied by the harness, from 50 cents to over 1,800 USDC, and recorded
+with each run.
 
 <!-- measured:start -->
 | When | Paid | Runs | Median | Range | Clock |
 |---|---|---|---|---|---|
 | USDC is sent on Unichain | on Base, from its pool | 439 | **1 s** | 0 s to 2 s | Unichain block to Base block |
-| USDC is sent on Base | on Unichain, from its pool | 475 | **2 s** | 1 s to 5 s | Base block to Unichain block |
+| USDC is sent on Base | on Unichain, from its pool | 478 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 25 | **1.0 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 44 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 3 | **1.0 s** | 0.8 s to 1.2 s | Base blocks (200 ms) |
@@ -42,15 +45,17 @@ other's, in whole seconds. Amounts are varied by the harness and recorded with e
 | USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
 | A transfer is paid out | its escrow settles into the origin's pool | 100 | **2 s** | 0 s to 3 s | payout block to settlement block |
 
-**Over 1,500 USDC,** a transfer waits on purpose: the hub holds it 60 s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about 10 s later (6 runs, 65 to 72 s in all). Below that amount, the pool takes the risk and pays at once.
+**Size does not change the time.** 11 transfers of 1,106 to 1,381 USDC were paid in 1 s to Base and 1 to 3 s to Unichain, within the same ranges as the rest.
 
-**Reliability:** the hub has sent 2,315 callbacks for 1,151 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
+**Over 1,500 USDC,** a transfer waits on purpose. The hub holds it 60 s, long enough for a rollback of the deposit on the sending chain to show, checks the deposit is still there, and pays about 10 s later (6 runs, 65 to 72 s in all). Up to 1,500 USDC, the pool takes that risk and pays at once.
+
+**Reliability:** the hub has sent 2,321 callbacks for 1,154 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
 <!-- measured:end -->
 
-To check a row by hand, [JUDGES.md](JUDGES.md#check-one-run-per-row) links the run at its median, each
-transaction on its explorer. Every run's transactions, on all three chains, are in
-[`harness/results/`](harness/results/); [docs/LATENCY.md](docs/LATENCY.md) has the method. All of it is reproducible:
-`npm run latency`, `npm run trigger`, `npm run rescue-bench` and `npm run paths` in [`harness/`](harness/).
+To check a row by hand, [JUDGES.md](JUDGES.md#check-one-run-per-row) links its median run and its
+fastest, each transaction on its explorer. Every run is recorded in [`harness/results/`](harness/results/)
+with its transactions on all three chains, [docs/LATENCY.md](docs/LATENCY.md) has the method, and
+[Reproduce every number](#reproduce-every-number) gives the command behind each row.
 
 ## Why it needs Reactive Omni
 
@@ -68,7 +73,7 @@ properties of Omni carry the design:
   the same loop would take 7 to 8 s or more (arithmetic, not a measurement).
 - **Instant finality.** A decision on Lasna cannot be reorganized away, so the hub pays the moment it
   decides. Only the origin chain's own finality needs care: small orders are paid at once from a
-  rate-limited budget, and larger ones wait until the origin confirms the deposit (see
+  rate-limited allowance, and larger ones wait until the origin confirms the deposit (see
   [docs/SECURITY.md](docs/SECURITY.md)).
 
 Without Reactive, the same job needs someone off-chain to notice the event and act:
@@ -131,17 +136,18 @@ contract, and [docs/README.md](docs/README.md) maps every doc by question.
 
 ## What the rail does
 
-- **Instant path.** An order within the destination's instant budget is paid on the destination in the
-  next Reactive block. The escrow is then released into the pool on the origin.
-- **Finality-delayed path.** Orders above the budget wait `finalityDelay`, then the hub asks the origin
-  whether the escrow is still there and pays only if it is. The budget is
-  a token bucket per destination: it caps how much the pool can lose if an origin deposit is reorganized
-  away after being paid. This is the same trade Circle makes with its Fast Transfer Allowance, but owned
+- **Instant path.** An order within the destination's instant allowance is paid on the destination in
+  the next Reactive block. The escrow is then released into the pool on the origin.
+- **Finality-delayed path.** Orders above the allowance wait `finalityDelay`, then the hub asks the
+  origin whether the escrow is still there and pays only if it is. The allowance is a token bucket per
+  destination (`setBudget`): it caps how much the pool can lose if an origin deposit is reorganized away
+  after being paid. This is the same trade Circle makes with its Fast Transfer Allowance, but owned
   by LPs, on-chain and rate-limited. See [docs/SECURITY.md](docs/SECURITY.md).
 - **Queue.** If the destination is short of liquidity, the payout waits in a FIFO queue and is paid the
   moment liquidity returns (an LP deposit, or the settlement of an order going the other way).
-- **Expiry and refund.** Every order has a deadline. The destination never pays after it; an unpaid order is expired there and refunded in full on the origin.
-  The destination is the single place that decides paid vs expired, so an order can never be both.
+- **Expiry and refund.** Every order has a deadline. The destination never pays after it; an unpaid
+  order is expired there and refunded in full on the origin. The destination is the single place that
+  decides paid vs expired, so an order can never be both.
 - **Self-healing.** A cron subscription, active only while something is in flight, re-sends any callback
   that was not acknowledged, releases delayed orders, expires late ones and nudges queued payouts. Every
   callback is idempotent.
@@ -213,9 +219,10 @@ Reactive Network, the only contract that can release it, and a recipient on the 
 - **Open.** The owner calls `openStanding(dstChainId, recipient, amount, condition, conditionData, payoutData, lockedUntil)`
   on the origin vault. The hub starts tracking it and calls the condition's `onArmed`. Before `lockedUntil`
   the owner cannot cancel, so a recipient can count on the escrow until a result is in.
-- **Release.** From inside its own `react()`, the condition calls `hub.release(standingId, amount)`, and the
-  payout callback goes out in that same Lasna transaction. A release is allowed once the origin has confirmed
-  the escrow (`finalityDelay` after arming), so it needs no instant budget. Each part travels as an order solvers cannot fill.
+- **Release.** From inside its own `react()`, the condition calls `hub.release(standingId, amount)`, and
+  the payout callback goes out in that same Lasna transaction. A release is allowed once the origin has
+  confirmed the escrow (`finalityDelay` after arming), so it needs no instant allowance. Each part
+  travels as an order solvers cannot fill.
 - **Pay and call.** With payout data, the destination vault pays the recipient and then calls
   `onClearlinePayout(orderId, amount, data)` with up to 300,000 gas; the payment stands even if that call
   reverts. A part the destination cannot pay within 5 minutes returns to the order.
@@ -290,8 +297,8 @@ What Clearline cannot do, or does slowly, each with the run that shows it:
   [JUDGES.md](JUDGES.md#5-every-flow-on-chain). The time in the table assumes the pool can pay.
 - **Over the instant allowance, a transfer waits for the origin.** An instant payment is made before
   the origin chain is final, so each pool has an allowance: what it will pay before the deposit is
-  settled. It is an owner setting sized to the pool (`setBudget`): on these testnet pools it is 1,500 USDC
-  at once, refilling at 5 USDC a second, about a quarter of the smaller pool; a deeper pool takes more.
+  settled. It is an owner setting sized to the pools (`setBudget`): on these testnet pools it is 1,500 USDC
+  at once, refilling at 5 USDC a second; a deeper pool can take more.
   Over it, the hub holds the payment for 60 s (`setTiming`), checks that the deposit is still on the
   origin, and pays (the line under the latency table). The allowance bounds what a reorg on Base or
   Unichain could cost the pool.
@@ -301,7 +308,9 @@ What Clearline cannot do, or does slowly, each with the run that shows it:
   incidents and the guards we added.
 - **A rule waits for its event.** Chainlink's ETH/USD on Base Sepolia normally updates about every two
   minutes, and once stood still for over ten. A price rule pays on the first update past its line, not
-  before.
+  before. It is also why the Chainlink row has few runs: when the price crosses while Lasna is still
+  confirming a new escrow (1 to 3 minutes), the order is paid, but there is no clean start to time it
+  from, so the harness leaves it out.
 - **"Someone is paid" counts every Clearline payment to that address**, from anyone, and only payments
   made through Clearline: plain token transfers do not set it off.
 - **One `EventTrigger` filter holds at most eight orders**, so one event can settle eight orders in a
@@ -407,7 +416,7 @@ npm run localnet                      # terminal 1: chains + deploy + relayer
 npm run seed                          # terminal 2: mint test USDC, add liquidity on both chains
 npm run latency -- --count 20         # open orders both ways and time every leg
 npm run latency -- --direction base-uni --count 2 --burst 5
-npm run latency -- --direction uni-base --count 1 --amount 600 --timeout 150   # over budget: delayed path
+npm run latency -- --direction uni-base --count 1 --amount 600 --timeout 150   # over the allowance: held path
 ```
 
 The local relayer is an approximation for development. **The numbers that count come from testnet.**

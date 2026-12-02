@@ -8,7 +8,7 @@ both chains. The table is generated from the evidence in [`harness/results/`](..
 | When | Paid | Runs | Median | Range | Clock |
 |---|---|---|---|---|---|
 | USDC is sent on Unichain | on Base, from its pool | 439 | **1 s** | 0 s to 2 s | Unichain block to Base block |
-| USDC is sent on Base | on Unichain, from its pool | 475 | **2 s** | 1 s to 5 s | Base block to Unichain block |
+| USDC is sent on Base | on Unichain, from its pool | 478 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 25 | **1.0 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 44 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
 | Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 3 | **1.0 s** | 0.8 s to 1.2 s | Base blocks (200 ms) |
@@ -18,9 +18,11 @@ both chains. The table is generated from the evidence in [`harness/results/`](..
 | USDC lands in a short pool while an LP waits | the LP, on that chain | 12 | **2 s** | 2 s to 3 s | Unichain blocks (1 s) |
 | A transfer is paid out | its escrow settles into the origin's pool | 100 | **2 s** | 0 s to 3 s | payout block to settlement block |
 
-**Over 1,500 USDC,** a transfer waits on purpose: the hub holds it 60 s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about 10 s later (6 runs, 65 to 72 s in all). Below that amount, the pool takes the risk and pays at once.
+**Size does not change the time.** 11 transfers of 1,106 to 1,381 USDC were paid in 1 s to Base and 1 to 3 s to Unichain, within the same ranges as the rest.
 
-**Reliability:** the hub has sent 2,315 callbacks for 1,151 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
+**Over 1,500 USDC,** a transfer waits on purpose. The hub holds it 60 s, long enough for a rollback of the deposit on the sending chain to show, checks the deposit is still there, and pays about 10 s later (6 runs, 65 to 72 s in all). Up to 1,500 USDC, the pool takes that risk and pays at once.
+
+**Reliability:** the hub has sent 2,321 callbacks for 1,154 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
 <!-- measured:end -->
 
 ## How the runs spread
@@ -32,7 +34,7 @@ row's clock, and the slowest.
 | When | Runs | Within 1 s | Within 2 s | Within 3 s | Slowest |
 |---|---|---|---|---|---|
 | USDC is sent on Unichain | 439 | 96% | 100% | 100% | 2 s |
-| USDC is sent on Base | 475 | 5% | 67% | 100% | 5 s |
+| USDC is sent on Base | 478 | 5% | 67% | 100% | 5 s |
 | A borrow puts a Morpho loan under its line | 25 | 52% | 100% | 100% | 2.0 s |
 | A market on Base resolves | 44 | 36% | 98% | 100% | 2.6 s |
 | Chainlink's ETH/USD crosses a line | 3 | 67% | 100% | 100% | 1.2 s |
@@ -108,7 +110,7 @@ timestamps.
 - **Timestamp resolution.** Block timestamps have one-second resolution. Base Sepolia produces a block every
   200 ms, so several blocks share a timestamp; chain-clock legs are therefore whole seconds.
 - **Instant path only.** Summaries include only orders that took the instant path. Orders over the instant
-  budget (an owner setting sized to the pool: 1,500 USDC at once on the testnet pools, refilling at 5 USDC
+  allowance (an owner setting sized to the pools, `setBudget`: 1,500 USDC at once on the testnet pools, refilling at 5 USDC
   a second) wait `finalityDelay` (60 s) by design, then one more loop: the hub asks the origin spoke whether
   the escrow is still there, and requests the payout when the answer arrives. They are reported
   separately in the CSV (`instant=false`), and `npm run paths` records one with each step

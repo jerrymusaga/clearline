@@ -42,8 +42,8 @@ The hub moves every order through these stages (the `Stage` enum in
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Delivering: within the instant budget
-    [*] --> Delayed: over the instant budget
+    [*] --> Delivering: within the instant allowance
+    [*] --> Delayed: over the instant allowance
     Delayed --> Confirming: after finalityDelay, ask the origin
     Confirming --> Delivering: the escrow is still there
     Confirming --> Dropped: the escrow is gone (nothing was paid)

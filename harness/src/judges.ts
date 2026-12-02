@@ -293,7 +293,7 @@ function heldFacts(settings: HubSettings) {
 function heldLine(settings: HubSettings): string {
   const h = heldFacts(settings);
   if (!h) return "";
-  return `\n\n**Over ${Number(h.cap).toLocaleString("en-US")} USDC,** a transfer waits on purpose: the hub holds it ${h.hold} s, so that if the chain it was sent from rolled the deposit back, it would show, then checks the deposit is still there and pays it about ${h.after} s later (${h.runs} runs, ${h.fastest} to ${h.slowest} s in all). Below that amount, the pool takes the risk and pays at once.`;
+  return `\n\n**Over ${Number(h.cap).toLocaleString("en-US")} USDC,** a transfer waits on purpose. The hub holds it ${h.hold} s, long enough for a rollback of the deposit on the sending chain to show, checks the deposit is still there, and pays about ${h.after} s later (${h.runs} runs, ${h.fastest} to ${h.slowest} s in all). Up to ${Number(h.cap).toLocaleString("en-US")} USDC, the pool takes that risk and pays at once.`;
 }
 
 function measuredTable(settings?: HubSettings): string {
@@ -311,7 +311,23 @@ function measuredTable(settings?: HubSettings): string {
     "| When | Paid | Runs | Median | Range | Clock |",
     "|---|---|---|---|---|---|",
     ...lines,
-  ].join("\n") + heldLine(settings) + reliability;
+  ].join("\n") + bigLine() + heldLine(settings) + reliability;
+}
+
+// Size does not change the time: the instant transfers of 1,000 USDC or more, by direction, from the
+// same rows as the table, so the sentence cannot drift from the runs.
+function bigLine(): string {
+  const big = latencyRows.filter((r) => r.outcome === "delivered" && r.instant && Number(r.amount) >= 1000);
+  if (big.length < 2) return "";
+  const amounts = big.map((r) => Number(r.amount)).sort((a, b) => a - b);
+  const usd = (x: number) => Math.round(x).toLocaleString("en-US");
+  const span = (dir: string) => {
+    const v = big.filter((r) => r.direction === dir).map((r) => r.chainLoopS).sort((a, b) => a - b);
+    return v.length ? (v[0] === v[v.length - 1] ? `${v[0]} s` : `${v[0]} to ${v[v.length - 1]} s`) : "";
+  };
+  const toBase = span("uni->base"), toUni = span("base->uni");
+  const where = [toBase && `${toBase} to Base`, toUni && `${toUni} to Unichain`].filter(Boolean).join(" and ");
+  return `\n\n**Size does not change the time.** ${big.length} transfers of ${usd(amounts[0])} to ${usd(amounts[amounts.length - 1])} USDC were paid in ${where}, within the same ranges as the rest.`;
 }
 
 // How the runs spread: the share of runs paid within 1, 2 and 3 seconds, on each row's own clock.
