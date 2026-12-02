@@ -7,6 +7,8 @@
  *   npm run uniswap -- price            the pool's price now
  *   npm run uniswap -- dip --under 1612.40   sell ETH into the pool in small steps until its price is
  *                                            under that line (a demo's "ETH dips"; the pool is ours)
+ *   npm run uniswap -- recentre --to 1600 [--usdc 150]   buy ETH with USDC until the price is back at
+ *                                            that level: after many dips the price leaves the band
  *
  * The addresses are Uniswap's v4 deployments on Base Sepolia (developers.uniswap.org, v4 deployments).
  */
@@ -89,6 +91,32 @@ export async function sellEth(eth: bigint): Promise<Hex> {
   return hash;
 }
 
+/** Buy ETH with USDC until the pool's price is back at `toUsd`: one swap with a price limit, so it stops
+ *  at the target and takes only the USDC it needs. After many dips the price leaves the liquidity band. */
+export async function recentre(toUsd: number, usdcMax: bigint): Promise<Hex> {
+  const target = sqrtPriceFor(BigInt(Math.round(toUsd * 1e8)));
+  await base.client.waitForTransactionReceipt({
+    hash: await base.wallet.writeContract({ address: base.leg.token, abi: erc20, functionName: "approve", args: [UNISWAP.swapRouter, usdcMax], chain: base.leg.chain, account: base.account }),
+  });
+  const h = await base.wallet.writeContract({
+    address: UNISWAP.swapRouter, abi: swapAbi, functionName: "swap",
+    args: [poolKey(), { zeroForOne: false, amountSpecified: -usdcMax, sqrtPriceLimitX96: target }, { takeClaims: false, settleUsingBurn: false }, "0x"],
+    chain: base.leg.chain, account: base.account,
+  });
+  const r = await base.client.waitForTransactionReceipt({ hash: h });
+  if (r.status !== "success") throw new Error(`the swap reverted: ${h}`);
+  const [now] = await base.client.readContract({ address: UNISWAP.stateView, abi: stateAbi, functionName: "getSlot0", args: [poolId(poolKey())], blockNumber: r.blockNumber });
+  console.log(`re-centred the pool: bought ETH with up to ${Number(usdcMax) / 1e6} USDC, $${(Number(usdFor(now)) / 1e8).toFixed(2)} now (${h})`);
+  return h;
+}
+
+/** The USD price (8 decimals) at the bottom and middle of our liquidity band, from the recorded range. */
+export function band(): { low: bigint; mid: bigint } {
+  const { tickLower, tickUpper } = record().range as { tickLower: number; tickUpper: number };
+  const at = (tick: number) => BigInt(Math.round(Math.pow(1.0001, tick) * 1e12 * 1e8));
+  return { low: at(tickLower), mid: at(Math.round((tickLower + tickUpper) / 2)) };
+}
+
 async function setup() {
   const key = poolKey();
   if ((await poolPrice()) === 0n) {
@@ -149,6 +177,11 @@ if (process.argv[1]?.endsWith("uniswap.ts")) {
       if (!crossed) await new Promise((r) => setTimeout(r, 2000));
     }
     if (!crossed) throw new Error("the price did not reach the line");
+  }
+  else if (cmd === "recentre") {
+    const to = Number(arg("to", "0"));
+    if (!to) throw new Error("give the price: --to 1600");
+    await recentre(to, BigInt(Math.round(Number(arg("usdc", "150")) * 1e6)));
   }
   else console.log(`pool ${poolId(poolKey())}: $${(Number(usdFor(await poolPrice())) / 1e8).toFixed(2)}`);
 }

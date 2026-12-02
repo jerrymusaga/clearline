@@ -14,7 +14,7 @@ import { sepolia } from "viem/chains";
 import { legClients, lasnaClient } from "./clients.js";
 import { amountPicker, arg, loadNetwork, ROOT, sleep } from "./config.js";
 import { assertFunded } from "./measure.js";
-import { KEY_ABI, PRICE_FIELD, SWAP_TOPIC, UNISWAP, poolId, poolKey, poolPrice, sellEth, usdFor } from "./uniswap.js";
+import { KEY_ABI, PRICE_FIELD, SWAP_TOPIC, UNISWAP, band, poolId, poolKey, poolPrice, recentre, sellEth, usdFor } from "./uniswap.js";
 
 const net = loadNetwork("testnet");
 const base = legClients(net.base, net.keys[0]);
@@ -254,8 +254,14 @@ async function uniswapRun(amount: bigint) {
   const receiver = json("uniswap-84532.json").swapOnArrival as Address;
   const key = poolKey();
   const id = poolId(key);
-  const before = await poolPrice();
+  let before = await poolPrice();
   if (before === 0n) throw new Error("our Uniswap pool is not set up: npm run uniswap -- setup");
+  // Each run dips the price about 1%; near the bottom of our liquidity band, buy it back to the middle first.
+  const { low, mid } = band();
+  if (usdFor(before) < (low * 103n) / 100n) {
+    await recentre(Number(mid) / 1e8, 300_000_000n);
+    before = await poolPrice();
+  }
   const line = (before * 995n) / 1000n; // sqrt price 0.5% lower: about 1% under the price
   const jessica = `0x${keccak256(toHex(`clearline jessica ${Date.now()}`)).slice(26)}` as Address;
   // at least 90% of the ETH the amount buys at the line, less the route fee and the pool's fee
