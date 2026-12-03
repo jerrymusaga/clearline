@@ -39,7 +39,7 @@ with each run.
 | USDC is sent on Base | on Unichain, from its pool | 478 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 25 | **1.0 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 44 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
-| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 6 | **1.4 s** | 0.8 s to 1.8 s | Base blocks (200 ms) |
+| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 7 | **1.2 s** | 0.8 s to 1.8 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 24 | **1.4 s** | 0.6 s to 2.4 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 11 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 26 | **3 s** | 2 s to 6 s | Base block to Unichain block |
@@ -506,7 +506,7 @@ Each row of the latency table comes from one command in `harness/`, and each run
 | Over the allowance (held) | `npm run latency -- --network testnet --direction balanced --count 6 --amount 1600-1900 --timeout 300` | `latency-testnet-*.csv` |
 | A borrow puts a loan under its line | `npm run rescue-bench -- --runs 15 --reserve 40` | `benchmark-rescue-varied-testnet.json` |
 | A market on Base resolves | `npm run trigger -- --mode market --outcome yes --amount 100-300` | `event-trigger-testnet.json` |
-| Chainlink's ETH/USD crosses a line | `npm run trigger -- --mode price --below 2` (or `--above 2`) | `event-trigger-testnet.json` |
+| Chainlink's ETH/USD crosses a line | `npm run trigger -- --mode price --below 1.5` (or `--above 1.5`); unattended: `bash bench-price.sh 20` | `event-trigger-testnet.json` |
 | A Uniswap v4 trade takes ETH under a line | `npm run trigger -- --mode uniswap --amount 100-250 --sell 0.04` | `event-trigger-testnet.json` |
 | A market resolves on Ethereum Sepolia | `npm run trigger -- --mode three` | `event-trigger-testnet.json` |
 | Clearline pays someone on Base | `npm run trigger -- --mode chain` and `--mode paid` | `event-trigger-testnet.json` |

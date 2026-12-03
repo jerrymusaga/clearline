@@ -11,7 +11,7 @@ both chains. The table is generated from the evidence in [`harness/results/`](..
 | USDC is sent on Base | on Unichain, from its pool | 478 | **2 s** | 1 s to 5 s | Base block to Unichain block |
 | A borrow puts a Morpho loan under its line | repaid on Base from USDC on Unichain | 25 | **1.0 s** | 0.6 s to 2.0 s | Base blocks (200 ms) |
 | A market on Base resolves | on Base, from an escrow on Unichain | 44 | **1.2 s** | 0.6 s to 2.6 s | Base blocks (200 ms) |
-| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 6 | **1.4 s** | 0.8 s to 1.8 s | Base blocks (200 ms) |
+| Chainlink's ETH/USD crosses a line | on Base, from an escrow on Unichain | 7 | **1.2 s** | 0.8 s to 1.8 s | Base blocks (200 ms) |
 | A Uniswap v4 trade takes ETH under a line | on Base as ETH, swapped on arrival | 24 | **1.4 s** | 0.6 s to 2.4 s | Base blocks (200 ms) |
 | A market resolves on Ethereum Sepolia | on Base, from an escrow on Unichain | 11 | **2 s** | 1 s to 3 s | Ethereum block to Base block |
 | Clearline pays someone on Base | the next payment, on Unichain, from an escrow on Base | 26 | **3 s** | 2 s to 6 s | Base block to Unichain block |
@@ -37,7 +37,7 @@ row's clock, and the slowest.
 | USDC is sent on Base | 478 | 5% | 67% | 100% | 5 s |
 | A borrow puts a Morpho loan under its line | 25 | 52% | 100% | 100% | 2.0 s |
 | A market on Base resolves | 44 | 36% | 98% | 100% | 2.6 s |
-| Chainlink's ETH/USD crosses a line | 6 | 33% | 100% | 100% | 1.8 s |
+| Chainlink's ETH/USD crosses a line | 7 | 29% | 100% | 100% | 1.8 s |
 | A Uniswap v4 trade takes ETH under a line | 24 | 33% | 96% | 100% | 2.4 s |
 | A market resolves on Ethereum Sepolia | 11 | 9% | 91% | 100% | 3 s |
 | Clearline pays someone on Base | 26 | 0% | 42% | 96% | 6 s |
