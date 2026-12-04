@@ -60,7 +60,7 @@ function buildRuns(): Run[] {
       plain: {
         waits: `You send ${send.amount.toFixed(2)} USDC from ${NAME[from]}.`,
         happens: "Reactive Network sees it arrive.",
-        arrives: `On ${NAME[to]}, ${send.seconds.toFixed(1)} s later.`,
+        arrives: `On ${NAME[to]}, ${send.seconds.toFixed(1)}\u00a0s later.`,
       },
     });
   }
@@ -81,7 +81,7 @@ function buildRuns(): Run[] {
       plain: {
         waits: "USDC set aside on Unichain to protect a loan.",
         happens: "The loan on Base gets risky.",
-        arrives: `It pays the loan down on Base, ${(rescued.blockSeconds ?? rescued.seconds).toFixed(1)} s later.`,
+        arrives: `It pays the loan down on Base, ${(rescued.blockSeconds ?? rescued.seconds).toFixed(1)}\u00a0s later.`,
       },
     });
   }
@@ -103,7 +103,7 @@ function buildRuns(): Run[] {
       plain: {
         waits: "USDC set aside on Unichain.",
         happens: `ETH's price goes ${below ? "below" : "above"} ${money(price.line)}.`,
-        arrives: `Paid out on Base, ${((price.baseBlocks ?? 0) * 0.2).toFixed(1)} s later.`,
+        arrives: `Paid out on Base, ${((price.baseBlocks ?? 0) * 0.2).toFixed(1)}\u00a0s later.`,
       },
     });
   }
@@ -127,7 +127,7 @@ function buildRuns(): Run[] {
       plain: {
         waits: "An LP asks to withdraw, but Unichain's pool is short, so it waits.",
         happens: "A transfer's USDC lands in the pool.",
-        arrives: `The LP is paid on Unichain, ${lp.measured.seconds.toFixed(1)} s later.`,
+        arrives: `The LP is paid on Unichain, ${lp.measured.seconds.toFixed(1)}\u00a0s later.`,
       },
     });
   }

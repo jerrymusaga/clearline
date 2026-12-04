@@ -27,7 +27,8 @@
     "rescue-bench": "tsx src/rescue-bench.ts",
     "fund-pools": "tsx src/fund-pools.ts",
     "recheck-uniswap": "tsx src/recheck-uniswap.ts",
-    "keeper": "tsx src/keeper.ts"
+    "keeper": "tsx src/keeper.ts",
+    "demo": "tsx src/demo.ts"
   },
   "dependencies": {
     "viem": "^2.21.0"

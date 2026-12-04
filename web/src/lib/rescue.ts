@@ -324,6 +324,9 @@ export async function readRescues(borrowers: Address[]): Promise<LiveRescue[]> {
       })),
     );
   }
+  // Newest first: the ranges are read newest first but each range's logs come oldest first, so order
+  // the whole list by block and position rather than by the order the ranges were read in.
+  started.sort((a, b) => (a.blockNumber === b.blockNumber ? b.logIndex - a.logIndex : a.blockNumber > b.blockNumber ? -1 : 1));
   const out: LiveRescue[] = [];
   for (const log of started) {
     const done = complete.get(log.transactionHash);
@@ -363,5 +366,5 @@ export async function readRescues(borrowers: Address[]): Promise<LiveRescue[]> {
     }
     out.push(item);
   }
-  return out.reverse();
+  return out;
 }

@@ -70,6 +70,7 @@ function usePoll<T>(read: () => Promise<T>, ms: number, key: unknown): [T | unde
 const usd = (n: number) => `$${Math.floor(n).toLocaleString("en-US")}`;
 const fixed = (n: number) => (Number.isFinite(n) ? n.toFixed(2) : "–");
 const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
+const same = (a?: string, b?: string) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
 function message(error: unknown): string {
   if (rejected(error)) return "You closed the wallet request.";
@@ -621,8 +622,14 @@ function LoanBox(props: {
 }) {
   const { title, loan, borrower, demo, guard, live, lit, onSeen } = props;
   const latest = live?.find((r) => !!borrower && r.borrower.toLowerCase() === borrower.toLowerCase() && r.payout);
+  // In Base blocks (200 ms) when they are known, as the replay below counts it; whole-second block timestamps
+  // otherwise, which can round 1.8 s up to 2.
   const last = latest
-    ? { seconds: latest.seconds, repaid: latest.repaid !== undefined ? formatUsdc(latest.repaid) : undefined, tx: latest.payout! }
+    ? {
+        seconds: latest.blocks !== undefined ? (latest.blocks * 0.2).toFixed(1) : latest.seconds,
+        repaid: latest.repaid !== undefined ? formatUsdc(latest.repaid) : undefined,
+        tx: latest.payout!,
+      }
     : demo && recorded?.rescues[0]
       ? { seconds: recorded.rescues[0].seconds, repaid: recorded.rescues[0].repaid.toString(), tx: recorded.rescues[0].payout }
       : null;
@@ -677,7 +684,8 @@ function History({ live, lit, me, ours }: { live?: LiveRescue[]; lit: string[]; 
   const rows = [
     ...(live ?? []).map((r) => ({
       key: r.orderId,
-      whose: r.borrower === me ? "Yours" : r.borrower === ours ? "Demo" : "A loan",
+      // a wallet may report its address in lower case; logs carry it checksummed
+      whose: same(r.borrower, me) ? "Yours" : same(r.borrower, ours) ? "Demo" : "A loan",
       seconds: r.seconds,
       repaid: r.repaid !== undefined ? formatUsdc(r.repaid) : undefined,
       trigger: r.trigger,
