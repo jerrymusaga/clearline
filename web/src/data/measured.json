@@ -120,9 +120,9 @@
     "slowest": 72
   },
   "reliability": {
-    "callbacks": 2321,
-    "orders": 1154,
+    "callbacks": 2366,
+    "orders": 1176,
     "resent": 0,
-    "ended": 1154
+    "ended": 1176
   }
 }

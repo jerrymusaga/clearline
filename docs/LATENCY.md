@@ -22,7 +22,7 @@ both chains. The table is generated from the evidence in [`harness/results/`](..
 
 **Over 1,500 USDC,** a transfer waits on purpose. The hub holds it 60 s, long enough for a rollback of the deposit on the sending chain to show, checks the deposit is still there, and pays about 10 s later (6 runs, 65 to 72 s in all). Up to 1,500 USDC, the pool takes that risk and pays at once.
 
-**Reliability:** the hub has sent 2,321 callbacks for 1,154 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
+**Reliability:** the hub has sent 2,366 callbacks for 1,176 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
 <!-- measured:end -->
 
 ## How the runs spread

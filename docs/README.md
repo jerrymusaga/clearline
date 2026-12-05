@@ -12,5 +12,4 @@ Then, by question:
 | Whether it is safe, and what the owner can do | [SECURITY.md](SECURITY.md) |
 | What it cannot do | [README: Where it breaks](../README.md#where-it-breaks) |
 | What running on Reactive Lasna taught us, and what we would ask of it | [REACTIVE-NOTES.md](REACTIVE-NOTES.md) |
-| The DoraHacks write-up | [SUBMISSION.md](SUBMISSION.md) |
 | A plain-text guide for AI reviewers | [`llms.txt`](../llms.txt) |

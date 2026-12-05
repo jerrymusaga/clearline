@@ -15,6 +15,8 @@ chain to pay. Clearline's vault there pays from its pool in its next block. Nobo
 relayer, no bot, no claim. A bot doing the same job is slower: [measured](#why-it-needs-reactive-omni)
 on the same route, a keeper polling every second took a median 2 s where Clearline takes 1 s.
 
+**Watch it:** [the demo video, 2:30](https://youtu.be/-7LGuugFXek).
+
 **Try it in ten seconds, no wallet:** press *Send one for me* on
 [useclearline.vercel.app](https://useclearline.vercel.app). A server sends 0.50 USDC between Base
 Sepolia and Unichain Sepolia from a demo wallet, and your browser times it from the chains. With a
@@ -50,7 +52,7 @@ with each run.
 
 **Over 1,500 USDC,** a transfer waits on purpose. The hub holds it 60 s, long enough for a rollback of the deposit on the sending chain to show, checks the deposit is still there, and pays about 10 s later (6 runs, 65 to 72 s in all). Up to 1,500 USDC, the pool takes that risk and pays at once.
 
-**Reliability:** the hub has sent 2,321 callbacks for 1,154 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
+**Reliability:** the hub has sent 2,366 callbacks for 1,176 orders on these contracts. None needed a second try, and every order ended: paid and settled, or refunded in full (`npm run callbacks`).
 <!-- measured:end -->
 
 To check a row by hand, [JUDGES.md](JUDGES.md#check-one-run-per-row) links its median run and its
@@ -386,11 +388,11 @@ web/                         the web app: landing page, Send, Pay when, Rescue, 
 harness/                     TypeScript: local devnet, relayer stand-in, seeding, latency harness,
                              event benchmarks (trigger, rescue-bench, bench-all.sh, bench-big.sh,
                              bench-price.sh), a polling keeper to compare against (keeper), traffic
-                             bot, flow recorder (paths), an ERC-7683 solver, recipes, JUDGES.md /
-                             write-up generator
+                             bot, flow recorder (paths), an ERC-7683 solver, recipes, and the generator
+                             of JUDGES.md and the latency tables
 docs/                        BUILD.md (four recipes), ARCHITECTURE.md, LATENCY.md, SECURITY.md,
                              CONDITIONS.md (writing a condition), EVENT-TRIGGER.md, REACTIVE-NOTES.md
-                             (what running on Lasna taught us), SUBMISSION.md (generated)
+                             (what running on Lasna taught us)
 JUDGES.md                    generated: contracts, every flow with tx links, latency, fee requotes
 .github/workflows/ci.yml     fmt, build, tests, deep invariants, harness and web typecheck, web build
 ```
@@ -490,9 +492,8 @@ the end-to-end script that sends through the page, are in [web/README.md](web/RE
    debt or nearly empty.
 8. `npm run seed -- --network testnet --amount 15` (in `harness/`) adds the first liquidity on both
    chains.
-9. Run the benchmarks below, then `npm run judges` regenerates [JUDGES.md](JUDGES.md), the latency table in
-   this README and [docs/LATENCY.md](docs/LATENCY.md), and [docs/SUBMISSION.md](docs/SUBMISSION.md). Set
-   `REPO_URL`, `VIDEO_URL` and `DASHBOARD_URL` to fill in the links.
+9. Run the benchmarks below, then `npm run judges` regenerates [JUDGES.md](JUDGES.md) and the latency tables
+   in this README and [docs/LATENCY.md](docs/LATENCY.md). Set `REPO_URL` to point its links at a fork.
 
 ## Reproduce every number
 
